@@ -28,6 +28,7 @@ class AuthClient {
   }
 
   static const _refreshKey = 'snap.auth.refresh';
+  static const _ownerKey = 'snap.auth.owner';
   final Uri endpoint;
   final FlutterSecureStorage _storage;
   String? _accessToken;
@@ -89,6 +90,7 @@ class AuthClient {
       if (error.status != 401) rethrow;
       _accessToken = null;
       await _storage.delete(key: _refreshKey);
+      await _storage.delete(key: _ownerKey);
       return null;
     }
     return _email();
@@ -126,8 +128,14 @@ class AuthClient {
     return _email();
   }
 
-  Future<String> _email() async =>
-      (await _call('auth/me', bearer: _accessToken))['email'] as String;
+  Future<String> _email() async {
+    final profile = await _call('auth/me', bearer: _accessToken);
+    final scope = '${endpoint.origin}/${profile['id']}';
+    await _storage.write(key: _ownerKey, value: scope);
+    return profile['email'] as String;
+  }
+
+  Future<String?> rememberedOwner() => _storage.read(key: _ownerKey);
 
   Future<void> _saveSession(Map<String, dynamic> session) async {
     await _storage.write(
@@ -160,20 +168,31 @@ class AuthClient {
     );
   }
 
-  Future<void> recordOperation(Map<String, dynamic> entry) async {
-    await _authorized('operations', payload: entry);
+  Future<void> recordOperation(
+    Map<String, dynamic> entry, {
+    String? owner,
+  }) async {
+    await _authorized('operations', payload: entry, owner: owner);
   }
 
   Future<Map<String, dynamic>> _authorized(
     String path, {
     Map<String, dynamic>? payload,
     String? method,
+    String? owner,
   }) async {
     if (_accessToken == null && await restore() == null) {
       throw const AuthFailure(401);
     }
-    Future<Map<String, dynamic>> send() =>
-        _call(path, bearer: _accessToken, method: method, payload: payload);
+    Future<Map<String, dynamic>> send() async {
+      final token = _accessToken;
+      if (owner != null &&
+          (owner != await rememberedOwner() || token != _accessToken)) {
+        throw const AuthFailure(401);
+      }
+      return _call(path, bearer: token, method: method, payload: payload);
+    }
+
     try {
       return await send();
     } on AuthFailure catch (error) {
@@ -188,6 +207,7 @@ class AuthClient {
       await _call('auth/session/logout', payload: {'refresh_token': refresh});
     }
     await _storage.delete(key: _refreshKey);
+    await _storage.delete(key: _ownerKey);
     _accessToken = null;
   }
 }

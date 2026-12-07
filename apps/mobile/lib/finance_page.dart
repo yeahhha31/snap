@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:intl/intl.dart';
@@ -6,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'auth_client.dart';
 import 'auth_page.dart';
 import 'l10n/app_localizations.dart';
+import 'offline_journal.dart';
 
 typedef _Entry = Map<String, dynamic>;
 
@@ -72,11 +75,53 @@ class _FinancePageState extends State<FinancePage> {
   bool _needsLogin = false;
   bool _failed = false;
   bool _openedQuickEntry = false;
+  bool _offline = false;
+  bool _conflict = false;
+  DateTime? _lastSync;
+  List<_Entry> _pending = [];
+  Timer? _retry;
+  late final _journal = OfflineJournal.openOnDevice();
 
   @override
   void initState() {
     super.initState();
     _load();
+    _retry = Timer.periodic(const Duration(seconds: 15), (_) {
+      if ((_pending.isNotEmpty && !_conflict) || _offline) _load();
+    });
+  }
+
+  @override
+  void dispose() {
+    _retry?.cancel();
+    super.dispose();
+  }
+
+  bool _transient(Object error) =>
+      error is SocketException ||
+      error is TimeoutException ||
+      error is HttpException ||
+      error is HandshakeException ||
+      (error is AuthFailure && (error.status >= 500 || error.status == 429));
+
+  Future<bool> _flush(OfflineJournal journal, String scope) async {
+    var conflict = false;
+    for (final entry in await journal.pending(scope)) {
+      try {
+        await widget.client.recordOperation(entry, owner: scope);
+        await journal.acknowledge(scope, entry['client_id'] as String);
+      } on AuthFailure catch (error) {
+        if (![400, 403, 404, 409, 422].contains(error.status)) rethrow;
+        conflict = true;
+      }
+    }
+    return conflict;
+  }
+
+  Future<void> _record(_Entry entry) async {
+    final scope = await widget.client.rememberedOwner();
+    if (scope == null) throw const AuthFailure(401);
+    await (await _journal).enqueue(scope, entry);
   }
 
   Future<void> _load({bool append = false}) async {
@@ -86,40 +131,91 @@ class _FinancePageState extends State<FinancePage> {
       _needsLogin = false;
       _failed = false;
     });
+    String? scope;
+    OfflineJournal? journal;
     try {
+      journal = await _journal;
+      scope = await widget.client.rememberedOwner();
+      final conflict = !append && scope != null
+          ? await _flush(journal, scope)
+          : _conflict;
       final accounts = append ? _accounts : await widget.client.accounts();
       final page = await widget.client.operations(
         before: append ? _cursor : null,
       );
+      final operations = [
+        if (append) ..._operations,
+        ...(page['items'] as List).cast<_Entry>(),
+      ];
+      final currentScope = await widget.client.rememberedOwner();
+      if (scope != null && scope != currentScope) throw const AuthFailure(401);
+      scope = currentScope;
+      final now = DateTime.now();
+      if (scope != null && !append) {
+        await journal.cache(
+          scope,
+          LedgerSnapshot(
+            accounts: accounts,
+            operations: operations,
+            syncedAt: now,
+          ),
+        );
+      }
+      final pending = scope == null ? <_Entry>[] : await journal.pending(scope);
       if (!mounted) return;
       setState(() {
         _accounts = accounts;
-        _operations = [
-          if (append) ..._operations,
-          ...(page['items'] as List).cast<_Entry>(),
-        ];
+        _operations = operations;
         _cursor = page['next_before'] as int?;
+        _pending = pending;
+        _offline = false;
+        _conflict = conflict;
+        _lastSync = now;
       });
-      if (widget.quickEntry &&
-          !_openedQuickEntry &&
-          accounts.any((row) => row['archived'] != true)) {
-        _openedQuickEntry = true;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _editor();
-        });
-      }
-    } on AuthFailure catch (error) {
-      if (mounted) {
+      _maybeQuickEntry();
+    } on Exception catch (error) {
+      if (!mounted) return;
+      if (_transient(error) && journal != null && scope != null) {
+        try {
+          if (scope != await widget.client.rememberedOwner()) {
+            throw const AuthFailure(401);
+          }
+          final cache = await journal.snapshot(scope);
+          final pending = await journal.pending(scope);
+          if (!mounted) return;
+          setState(() {
+            _accounts = cache?.accounts ?? [];
+            _operations = cache?.operations ?? [];
+            _pending = pending;
+            _lastSync = cache?.syncedAt;
+            _offline = true;
+            _cursor = null;
+          });
+          _maybeQuickEntry();
+        } on Exception {
+          if (mounted) setState(() => _failed = true);
+        }
+      } else {
         setState(() {
-          _needsLogin = error.status == 401;
+          _needsLogin = error is AuthFailure && error.status == 401;
           _failed = !_needsLogin;
         });
       }
-    } on Exception {
-      if (mounted) setState(() => _failed = true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  void _maybeQuickEntry() {
+    if (!widget.quickEntry ||
+        _openedQuickEntry ||
+        !_accounts.any((row) => row['archived'] != true)) {
+      return;
+    }
+    _openedQuickEntry = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _editor();
+    });
   }
 
   Future<void> _editor({bool account = false, _Entry? existing}) async {
@@ -130,6 +226,7 @@ class _FinancePageState extends State<FinancePage> {
           accounts: _accounts.where((row) => row['archived'] != true).toList(),
           account: account,
           existing: existing,
+          record: _record,
         ),
       ),
     );
@@ -165,13 +262,26 @@ class _FinancePageState extends State<FinancePage> {
               Text(text.authUnavailable),
               TextButton(onPressed: _load, child: Text(text.financeRefresh)),
             ] else if (!_busy || _accounts.isNotEmpty) ...[
+              if (_offline) Text(text.syncOffline),
+              if (_lastSync case final time?)
+                Text(
+                  '${text.syncLast}: ${DateFormat.yMd(locale).add_jm().format(time.toLocal())}',
+                ),
+              if (_pending.isNotEmpty)
+                Text('${text.syncPending}: ${_pending.length}'),
+              if (_conflict) Text(text.syncConflict),
+              if (_offline || _pending.isNotEmpty)
+                TextButton(
+                  onPressed: _busy ? null : _load,
+                  child: Text(text.financeRefresh),
+                ),
               for (final account in _accounts)
                 ListTile(
                   title: Text(account['name'] as String),
                   trailing: account['archived'] == true
                       ? Text(text.financeArchived)
                       : null,
-                  onTap: _busy
+                  onTap: _offline || _busy
                       ? null
                       : () => _editor(account: true, existing: account),
                   subtitle: Text(
@@ -183,7 +293,9 @@ class _FinancePageState extends State<FinancePage> {
                   ),
                 ),
               OutlinedButton(
-                onPressed: _busy ? null : () => _editor(account: true),
+                onPressed: _offline || _busy
+                    ? null
+                    : () => _editor(account: true),
                 child: Text(text.financeAddAccount),
               ),
               if (_accounts.any((row) => row['archived'] != true))
@@ -196,7 +308,21 @@ class _FinancePageState extends State<FinancePage> {
                 text.historyTitle,
                 style: Theme.of(context).textTheme.titleLarge,
               ),
-              if (_operations.isEmpty) Text(text.historyDescription),
+              if (_operations.isEmpty && _pending.isEmpty)
+                Text(text.historyDescription),
+              for (final operation in _pending.reversed)
+                ListTile(
+                  title: Text(kinds[operation['kind']]!),
+                  subtitle: Text(text.syncPending),
+                  trailing: Text(
+                    _format(
+                      operation['amount_minor'] as int,
+                      byId[operation['account_id']]?['currency'] as String? ??
+                          '',
+                      locale,
+                    ),
+                  ),
+                ),
               for (final operation in _operations)
                 ListTile(
                   title: Text(kinds[operation['kind']]!),
@@ -231,12 +357,14 @@ class _FinanceEditor extends StatefulWidget {
     required this.accounts,
     required this.account,
     this.existing,
+    required this.record,
   });
 
   final AuthClient client;
   final List<_Entry> accounts;
   final bool account;
   final _Entry? existing;
+  final Future<void> Function(_Entry) record;
 
   @override
   State<_FinanceEditor> createState() => _FinanceEditorState();
@@ -312,7 +440,7 @@ class _FinanceEditorState extends State<_FinanceEditor> {
           });
         }
       } else {
-        await widget.client.recordOperation({
+        await widget.record({
           'client_id': _idValue,
           'kind': _kind,
           'account_id': _source,

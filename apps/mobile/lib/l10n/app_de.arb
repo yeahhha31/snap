@@ -104,5 +104,9 @@
   "financeAccountType": "Kontotyp",
   "financeForBalance": "Im Gesamtsaldo berücksichtigen",
   "financeForBudget": "Im Tagesbudget berücksichtigen",
-  "financeArchived": "Archiviert"
+  "financeArchived": "Archiviert",
+  "syncOffline": "Offline. Neue Buchungen werden auf diesem Gerät gespeichert.",
+  "syncLast": "Letzte Synchronisierung",
+  "syncPending": "Wartet auf Synchronisierung",
+  "syncConflict": "Eine Buchung konnte nicht synchronisiert werden. Sie ist auf dem Gerät gespeichert."
 }

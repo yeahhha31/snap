@@ -104,5 +104,9 @@
   "financeAccountType": "Тып рахунку",
   "financeForBalance": "Уключаць у агульны баланс",
   "financeForBudget": "Уключаць у дзённы бюджэт",
-  "financeArchived": "У архіве"
+  "financeArchived": "У архіве",
+  "syncOffline": "Афлайн. Новыя аперацыі захоўваюцца на гэтай прыладзе.",
+  "syncLast": "Апошняя сінхранізацыя",
+  "syncPending": "Чакае сінхранізацыі",
+  "syncConflict": "Аперацыю не ўдалося сінхранізаваць. Яна захавана на прыладзе."
 }

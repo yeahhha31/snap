@@ -104,5 +104,9 @@
   "financeAccountType": "Typ konta",
   "financeForBalance": "Uwzględniaj w saldzie ogólnym",
   "financeForBudget": "Uwzględniaj w budżecie dziennym",
-  "financeArchived": "Zarchiwizowane"
+  "financeArchived": "Zarchiwizowane",
+  "syncOffline": "Tryb offline. Nowe operacje są zapisywane na tym urządzeniu.",
+  "syncLast": "Ostatnia synchronizacja",
+  "syncPending": "Oczekuje na synchronizację",
+  "syncConflict": "Nie udało się zsynchronizować operacji. Jest zapisana na urządzeniu."
 }
