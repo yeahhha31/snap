@@ -4,11 +4,14 @@ import 'auth_client.dart';
 import 'auth_page.dart';
 import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
+import 'local_finances.dart';
+import 'local_ledger.dart';
 
 class SnapShell extends StatefulWidget {
   const SnapShell({
     super.key,
     this.auth,
+    this.ledger,
     required this.themeMode,
     required this.language,
     required this.onThemeChanged,
@@ -16,6 +19,7 @@ class SnapShell extends StatefulWidget {
   });
 
   final AuthClient? auth;
+  final LocalLedger? ledger;
   final ThemeMode themeMode;
   final String language;
   final ValueChanged<ThemeMode> onThemeChanged;
@@ -28,10 +32,21 @@ class SnapShell extends StatefulWidget {
 class _SnapShellState extends State<SnapShell> {
   static const _quickIndex = 2;
   int _destination = 0;
+  bool _quickOpen = false;
 
-  void _selectDestination(int index) {
+  Future<void> _selectDestination(int index) async {
     if (index != _quickIndex) {
       setState(() => _destination = index);
+      return;
+    }
+    if (widget.ledger case final ledger?) {
+      if (_quickOpen) return;
+      _quickOpen = true;
+      try {
+        await openLocalQuickAdd(context, ledger);
+      } finally {
+        _quickOpen = false;
+      }
       return;
     }
     if (widget.auth != null) {
@@ -82,67 +97,102 @@ class _SnapShellState extends State<SnapShell> {
   @override
   Widget build(BuildContext context) {
     final text = AppLocalizations.of(context)!;
+    final ledger = widget.ledger;
+    final preferences = _Preferences(
+      auth: widget.auth,
+      deviceLedger: ledger != null,
+      themeMode: widget.themeMode,
+      language: widget.language,
+      onThemeChanged: widget.onThemeChanged,
+      onLanguageChanged: widget.onLanguageChanged,
+    );
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: IndexedStack(
-          index: _destination,
-          children: [
-            _Overview(
-              heading: text.homeTitle,
-              description: text.homeDescription,
-              action: widget.auth == null ? null : _openFinance,
-              icon: Icons.account_balance_wallet_outlined,
-            ),
-            _Overview(
-              heading: text.historyTitle,
-              description: text.historyDescription,
-              action: widget.auth == null ? null : _openFinance,
-              icon: Icons.receipt_long_outlined,
-            ),
-            const SizedBox.shrink(),
-            _Overview(
-              heading: text.goalsTitle,
-              description: text.goalsDescription,
-              icon: Icons.savings_outlined,
-            ),
-            _Preferences(
-              auth: widget.auth,
-              themeMode: widget.themeMode,
-              language: widget.language,
-              onThemeChanged: widget.onThemeChanged,
-              onLanguageChanged: widget.onLanguageChanged,
-            ),
-          ],
-        ),
+        child: ledger != null
+            ? IndexedStack(
+                index: _destination == 4 ? 1 : 0,
+                children: [
+                  LocalFinances(
+                    ledger: ledger,
+                    section: switch (_destination) {
+                      1 => LocalSection.history,
+                      3 => LocalSection.goals,
+                      _ => LocalSection.home,
+                    },
+                    onHistory: () => _selectDestination(1),
+                    onPreferences: () => _selectDestination(4),
+                  ),
+                  preferences,
+                ],
+              )
+            : IndexedStack(
+                index: _destination,
+                children: [
+                  _Overview(
+                    heading: text.homeTitle,
+                    description: text.homeDescription,
+                    action: widget.auth == null ? null : _openFinance,
+                    icon: Icons.account_balance_wallet_outlined,
+                  ),
+                  _Overview(
+                    heading: text.historyTitle,
+                    description: text.historyDescription,
+                    action: widget.auth == null ? null : _openFinance,
+                    icon: Icons.receipt_long_outlined,
+                  ),
+                  const SizedBox.shrink(),
+                  _Overview(
+                    heading: text.goalsTitle,
+                    description: text.goalsDescription,
+                    icon: Icons.savings_outlined,
+                  ),
+                  preferences,
+                ],
+              ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _destination,
-        onDestinationSelected: _selectDestination,
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home),
-            label: text.home,
+      bottomNavigationBar: SafeArea(
+        top: false,
+        bottom: ledger != null,
+        child: Padding(
+          padding: ledger == null
+              ? EdgeInsets.zero
+              : const EdgeInsets.fromLTRB(14, 0, 14, 8),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(ledger == null ? 0 : 28),
+            child: NavigationBar(
+              labelBehavior: ledger == null
+                  ? null
+                  : NavigationDestinationLabelBehavior.alwaysShow,
+              selectedIndex: _destination,
+              onDestinationSelected: _selectDestination,
+              destinations: [
+                NavigationDestination(
+                  icon: const Icon(Icons.home_outlined),
+                  selectedIcon: const Icon(Icons.home),
+                  label: text.home,
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.receipt_long_outlined),
+                  label: text.history,
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.add_circle, size: 32),
+                  tooltip: text.quickAdd,
+                  label: text.quickAdd,
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.savings_outlined),
+                  label: text.goals,
+                ),
+                NavigationDestination(
+                  icon: const Icon(Icons.more_horiz),
+                  label: text.more,
+                ),
+              ],
+            ),
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.receipt_long_outlined),
-            label: text.history,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.add_circle, size: 32),
-            tooltip: text.quickAdd,
-            label: text.quickAdd,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.savings_outlined),
-            label: text.goals,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.more_horiz),
-            label: text.more,
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -193,6 +243,7 @@ class _Overview extends StatelessWidget {
 class _Preferences extends StatelessWidget {
   const _Preferences({
     required this.auth,
+    required this.deviceLedger,
     required this.themeMode,
     required this.language,
     required this.onThemeChanged,
@@ -209,6 +260,7 @@ class _Preferences extends StatelessWidget {
   };
 
   final AuthClient? auth;
+  final bool deviceLedger;
   final ThemeMode themeMode;
   final String language;
   final ValueChanged<ThemeMode> onThemeChanged;
@@ -222,11 +274,18 @@ class _Preferences extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (deviceLedger)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(text.deviceStorage),
+            ),
           if (auth case final client?) ...[
             Card(
               child: ListTile(
                 leading: const Icon(Icons.person_outline),
-                title: Text(text.authAccount),
+                title: Text(
+                  deviceLedger ? text.cloudAccount : text.authAccount,
+                ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
@@ -235,6 +294,18 @@ class _Preferences extends StatelessWidget {
                 ),
               ),
             ),
+            if (deviceLedger)
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.cloud_outlined),
+                  title: Text(text.cloudLedger),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => FinancePage(client: client),
+                    ),
+                  ),
+                ),
+              ),
             const SizedBox(height: 12),
           ],
           _PreferenceMenu<ThemeMode>(

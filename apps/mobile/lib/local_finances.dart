@@ -1,0 +1,557 @@
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'finance_page.dart';
+import 'l10n/app_localizations.dart';
+import 'local_ledger.dart';
+import 'offline_journal.dart';
+
+enum LocalSection { home, history, goals }
+
+class LocalFinances extends StatefulWidget {
+  const LocalFinances({
+    super.key,
+    required this.ledger,
+    required this.section,
+    required this.onHistory,
+    required this.onPreferences,
+  });
+
+  final LocalLedger ledger;
+  final LocalSection section;
+  final VoidCallback onHistory;
+  final VoidCallback onPreferences;
+
+  @override
+  State<LocalFinances> createState() => _LocalFinancesState();
+}
+
+Future<bool?> _openEditor(
+  BuildContext context,
+  LocalLedger ledger, {
+  List<JournalEntry> accounts = const [],
+  bool account = false,
+  JournalEntry? existing,
+  String kind = 'expense',
+  String? destination,
+  bool goal = false,
+}) => Navigator.of(context).push<bool>(
+  MaterialPageRoute(
+    builder: (_) => FinanceEditor(
+      createAccount: ledger.createAccount,
+      updateAccount: ledger.updateAccount,
+      record: ledger.record,
+      accounts: accounts,
+      account: account,
+      existing: existing,
+      initialKind: kind,
+      initialDestination: destination,
+      goal: goal,
+      allowNote: true,
+    ),
+  ),
+);
+
+Future<void> openLocalQuickAdd(BuildContext context, LocalLedger ledger) async {
+  final text = AppLocalizations.of(context)!;
+  final LedgerSnapshot? data;
+  try {
+    data = await ledger.read();
+  } on Exception {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(text.localLoadFailed)));
+    }
+    return;
+  }
+  if (!context.mounted) return;
+  final accounts = _active(data?.accounts ?? []);
+  final kinds = operationKinds(text);
+  final currencies = accounts.map((row) => row['currency']).toSet();
+  final options = {
+    if (accounts.isEmpty) 'account': (Icons.add_card, text.financeAddAccount),
+    if (accounts.isNotEmpty) ...{
+      'expense': (Icons.arrow_upward, kinds['expense']!),
+      'income': (Icons.arrow_downward, kinds['income']!),
+      if (accounts.length > currencies.length)
+        'transfer': (Icons.swap_horiz, kinds['transfer']!),
+      if (currencies.length > 1)
+        'exchange': (Icons.currency_exchange, kinds['exchange']!),
+    },
+  };
+  final choice = await showModalBottomSheet<String>(
+    context: context,
+    useSafeArea: true,
+    builder: (context) => SafeArea(
+      top: false,
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: Text(
+              text.quickAdd,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
+          for (final option in options.entries)
+            ListTile(
+              leading: Icon(option.value.$1),
+              title: Text(option.value.$2),
+              onTap: () => Navigator.pop(context, option.key),
+            ),
+        ],
+      ),
+    ),
+  );
+  if (choice == null || !context.mounted) return;
+  await _openEditor(
+    context,
+    ledger,
+    account: choice == 'account',
+    kind: choice == 'account' ? 'expense' : choice,
+    accounts: accounts,
+  );
+}
+
+List<JournalEntry> _active(List<JournalEntry> accounts) =>
+    accounts.where((row) => row['archived'] != true).toList();
+
+List<JournalEntry> _ordered(List<JournalEntry> operations) {
+  final ordered = [...operations]
+    ..sort((first, second) {
+      final byDate = DateTime.parse(second['occurred_at'] as String)
+          .compareTo(DateTime.parse(first['occurred_at'] as String));
+      if (byDate != 0) return byDate;
+      return (second['client_id'] as String).compareTo(
+        first['client_id'] as String,
+      );
+    });
+  return ordered;
+}
+
+class _LocalFinancesState extends State<LocalFinances> {
+  late Future<LedgerSnapshot?> _data = widget.ledger.read();
+  bool _hidden = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.ledger.addListener(_reload);
+  }
+
+  @override
+  void dispose() {
+    widget.ledger.removeListener(_reload);
+    super.dispose();
+  }
+
+  void _reload() {
+    final updated = widget.ledger.read();
+    setState(() {
+      _data = updated;
+    });
+  }
+
+  void _account({JournalEntry? entry, bool goal = false}) => _openEditor(
+    context,
+    widget.ledger,
+    account: true,
+    existing: entry,
+    goal: goal,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final text = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    return FutureBuilder<LedgerSnapshot?>(
+      future: _data,
+      builder: (context, snapshot) {
+        final accounts = snapshot.data?.accounts ?? [];
+        final operations = _ordered(snapshot.data?.operations ?? []);
+        final section = widget.section;
+        return ListView(
+          key: PageStorageKey(section),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+          children: [
+            if (section == LocalSection.home)
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(r'$nap', style: theme.textTheme.headlineMedium),
+                  ),
+                  IconButton(
+                    tooltip: text.preferences,
+                    onPressed: widget.onPreferences,
+                    icon: const Icon(Icons.account_circle_outlined),
+                  ),
+                ],
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Text(
+                  section == LocalSection.history
+                      ? text.historyTitle
+                      : text.goalsTitle,
+                  style: theme.textTheme.headlineMedium,
+                ),
+              ),
+            const SizedBox(height: 12),
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData)
+              const LinearProgressIndicator()
+            else if (snapshot.hasError) ...[
+              Text(text.localLoadFailed),
+              TextButton(onPressed: _reload, child: Text(text.financeRefresh)),
+            ] else
+              ...switch (section) {
+                LocalSection.home => _home(accounts, operations, text),
+                LocalSection.history => _history(accounts, operations, text),
+                LocalSection.goals => _goals(accounts, text),
+              },
+          ],
+        );
+      },
+    );
+  }
+
+  List<Widget> _home(
+    List<JournalEntry> accounts,
+    List<JournalEntry> operations,
+    AppLocalizations text,
+  ) {
+    final theme = Theme.of(context);
+    final active = _active(accounts);
+    final activeTotals = <String, (int, int)>{};
+    for (final row in active) {
+      final currency = row['currency'] as String;
+      final balance = row['balance_minor'] as int;
+      final previous = activeTotals[currency] ?? (0, 0);
+      activeTotals[currency] = (
+        previous.$1 + (row['include_in_balance'] == true ? balance : 0),
+        previous.$2 + (row['include_in_budget'] == true ? balance : 0),
+      );
+    }
+    final now = DateTime.now();
+    final monthEnd = DateTime(now.year, now.month + 1, 0);
+    final daysLeft = monthEnd.day - now.day + 1;
+    final byId = {for (final row in accounts) row['id']: row};
+    final monthEntries = operations.where((entry) {
+      final date = DateTime.parse(entry['occurred_at'] as String).toLocal();
+      return date.year == now.year &&
+          date.month == now.month &&
+          !date.isAfter(now);
+    });
+    final cashFlow = <String, (int, int)>{};
+    for (final entry in monthEntries) {
+      final kind = entry['kind'];
+      if (kind != 'income' && kind != 'expense') continue;
+      final currency = byId[entry['account_id']]!['currency'] as String;
+      final amount = entry['amount_minor'] as int;
+      final previous = cashFlow[currency] ?? (0, 0);
+      cashFlow[currency] = (
+        previous.$1 + (kind == 'income' ? amount : 0),
+        previous.$2 + (kind == 'expense' ? amount : 0),
+      );
+    }
+    return [
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: Text(text.totalBalance)),
+                  IconButton(
+                    tooltip: _hidden ? text.showAmounts : text.hideAmounts,
+                    onPressed: () => setState(() => _hidden = !_hidden),
+                    icon: Icon(
+                      _hidden
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                    ),
+                  ),
+                ],
+              ),
+              if (activeTotals.isEmpty)
+                Text('—', style: theme.textTheme.displaySmall),
+              for (final total in activeTotals.entries)
+                Text(
+                  _money(total.value.$1, total.key),
+                  style: theme.textTheme.displaySmall,
+                ),
+            ],
+          ),
+        ),
+      ),
+      if (activeTotals.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        Card(
+          child: Column(
+            children: [
+              for (final total in activeTotals.entries)
+                ListTile(
+                  leading: const Icon(Icons.calendar_today_outlined),
+                  title: Text(text.dailyBudget),
+                  subtitle: Text(text.toMonthEnd),
+                  trailing: Text(
+                    _money(
+                      (total.value.$2 - total.value.$2 % daysLeft) ~/ daysLeft,
+                      total.key,
+                    ),
+                    style: TextStyle(
+                      color: total.value.$2 < 0
+                          ? theme.colorScheme.error
+                          : null,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+      if (cashFlow.isNotEmpty) ...[
+        const SizedBox(height: 20),
+        Text(text.thisMonth, style: theme.textTheme.titleLarge),
+        const SizedBox(height: 8),
+        for (final flow in cashFlow.entries) ...[
+          Card(
+            child: Row(
+              children: [
+                Expanded(
+                  child: _flow(
+                    text.financeIncome,
+                    flow.value.$1,
+                    flow.key,
+                    true,
+                  ),
+                ),
+                Expanded(
+                  child: _flow(
+                    text.financeExpense,
+                    flow.value.$2,
+                    flow.key,
+                    false,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ],
+      const SizedBox(height: 16),
+      _sectionHeading(
+        text.accountList,
+        Icons.add,
+        text.financeAddAccount,
+        () => _account(),
+      ),
+      if (accounts.isEmpty)
+        OutlinedButton.icon(
+          onPressed: () => _account(),
+          icon: const Icon(Icons.add),
+          label: Text(text.financeAddAccount),
+        )
+      else
+        Card(
+          child: Column(
+            children: [
+              for (final row in accounts)
+                ListTile(
+                  leading: Icon(
+                    row['goal_target_minor'] != null
+                        ? Icons.savings_outlined
+                        : Icons.account_balance_wallet_outlined,
+                  ),
+                  title: Text(row['name'] as String),
+                  subtitle: row['archived'] == true
+                      ? Text(text.financeArchived)
+                      : null,
+                  trailing: Text(
+                    _money(
+                      row['balance_minor'] as int,
+                      row['currency'] as String,
+                    ),
+                  ),
+                  onTap: () => _account(
+                    entry: row,
+                    goal: row['goal_target_minor'] != null,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      if (operations.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        _sectionHeading(
+          text.recentOperations,
+          Icons.chevron_right,
+          text.history,
+          widget.onHistory,
+        ),
+        ..._history(accounts, operations.take(3).toList(), text),
+      ],
+    ];
+  }
+
+  List<Widget> _history(
+    List<JournalEntry> accounts,
+    List<JournalEntry> operations,
+    AppLocalizations text,
+  ) {
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final dateFormat = DateFormat.yMMMd(locale);
+    final byId = {for (final row in accounts) row['id']: row};
+    final kinds = operationKinds(text);
+    if (operations.isEmpty) return [Text(text.historyDescription)];
+    return [
+      Card(
+        child: Column(
+          children: [
+            for (final entry in operations)
+              ListTile(
+                leading: Icon(switch (entry['kind']) {
+                  'income' => Icons.arrow_downward,
+                  'expense' => Icons.arrow_upward,
+                  _ => Icons.swap_horiz,
+                }),
+                title: Text(entry['note'] as String? ?? kinds[entry['kind']]!),
+                subtitle: Text(
+                  [
+                    if (entry['note'] != null) kinds[entry['kind']]!,
+                    byId[entry['account_id']]!['name'] as String,
+                    if (entry['destination_id'] != null)
+                      byId[entry['destination_id']]!['name'] as String,
+                    dateFormat.format(
+                      DateTime.parse(entry['occurred_at'] as String).toLocal(),
+                    ),
+                  ].join(' · '),
+                ),
+                trailing: Text(
+                  _money(
+                    (entry['kind'] == 'expense' ? -1 : 1) *
+                        (entry['amount_minor'] as int),
+                    byId[entry['account_id']]!['currency'] as String,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _goals(List<JournalEntry> accounts, AppLocalizations text) {
+    final goals = accounts.where((row) => row['goal_target_minor'] != null);
+    return [
+      if (goals.isEmpty) Text(text.goalsDescription),
+      for (final goal in goals) ...[
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _sectionHeading(
+                  goal['name'] as String,
+                  Icons.edit_outlined,
+                  text.editGoal,
+                  () => _account(entry: goal, goal: true),
+                ),
+                Text(
+                  '${_money(goal['balance_minor'] as int, goal['currency'] as String)} / '
+                  '${_money(goal['goal_target_minor'] as int, goal['currency'] as String)}',
+                ),
+                const SizedBox(height: 10),
+                if (!_hidden)
+                  LinearProgressIndicator(
+                    value:
+                        ((goal['balance_minor'] as int) /
+                                (goal['goal_target_minor'] as int))
+                            .clamp(0, 1)
+                            .toDouble(),
+                  ),
+                if (goal['archived'] == true)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(text.financeArchived),
+                  )
+                else if (_active(accounts).any(
+                  (row) =>
+                      row['id'] != goal['id'] &&
+                      row['currency'] == goal['currency'],
+                ))
+                  TextButton(
+                    onPressed: () => _openEditor(
+                      context,
+                      widget.ledger,
+                      accounts: _active(accounts),
+                      kind: 'transfer',
+                      destination: goal['id'] as String,
+                    ),
+                    child: Text(text.fundGoal),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
+      OutlinedButton.icon(
+        onPressed: () => _account(goal: true),
+        icon: const Icon(Icons.add),
+        label: Text(text.addGoal),
+      ),
+    ];
+  }
+
+  Widget _sectionHeading(
+    String title,
+    IconData icon,
+    String tooltip,
+    VoidCallback action,
+  ) => Row(
+    children: [
+      Expanded(
+        child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+      ),
+      IconButton(onPressed: action, icon: Icon(icon), tooltip: tooltip),
+    ],
+  );
+
+  Widget _flow(String label, int amount, String currency, bool income) =>
+      Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label),
+            Text(
+              _money(amount, currency),
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: income
+                    ? (Theme.of(context).brightness == Brightness.dark
+                          ? const Color(0xFF75BC97)
+                          : const Color(0xFF2A7950))
+                    : null,
+              ),
+            ),
+          ],
+        ),
+      );
+
+  String _money(int amount, String currency) => _hidden
+      ? '•••• $currency'
+      : formatMoney(
+          amount,
+          currency,
+          Localizations.localeOf(context).toLanguageTag(),
+        );
+}

@@ -54,6 +54,7 @@ class OfflineJournal {
       );
 
   static final _cipher = AesGcm.with256bits();
+  static const _deviceScope = 'device-ledger-v1';
   static const _storageKey = 'snap.offline.encryption-v1';
   final SecretKey _key;
   final Future<Database> _database;
@@ -127,8 +128,14 @@ class OfflineJournal {
     });
   }
 
-  Future<LedgerSnapshot?> snapshot(String scope) async {
-    final rows = await (await _database).query(
+  Future<LedgerSnapshot?> snapshot(String scope) async =>
+      _readSnapshot(await _database, scope);
+
+  Future<LedgerSnapshot?> _readSnapshot(
+    DatabaseExecutor database,
+    String scope,
+  ) async {
+    final rows = await database.query(
       'snapshot',
       where: 'scope = ?',
       whereArgs: [scope],
@@ -138,6 +145,25 @@ class OfflineJournal {
       await _open(scope, 'snapshot', rows.single['encrypted']),
     );
   }
+
+  Future<void> updateDeviceLedger(
+    LedgerSnapshot Function(LedgerSnapshot?) update,
+  ) async {
+    // Cloud scopes include the API origin and the server profile identifier.
+    const scope = _deviceScope;
+    await (await _database).transaction((transaction) async {
+      final current = await _readSnapshot(transaction, scope);
+      final next = update(current);
+      if (identical(current, next)) return;
+      final encrypted = await _seal(scope, 'snapshot', next.toJson());
+      await transaction.insert('snapshot', {
+        'scope': scope,
+        'encrypted': encrypted,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    });
+  }
+
+  Future<LedgerSnapshot?> deviceLedger() => snapshot(_deviceScope);
 
   Future<void> enqueue(String scope, JournalEntry entry) async {
     final id = entry['client_id'] as String;

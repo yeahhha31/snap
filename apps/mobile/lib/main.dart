@@ -3,6 +3,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_client.dart';
 import 'l10n/app_localizations.dart';
+import 'local_ledger.dart';
+import 'offline_journal.dart';
 import 'onboarding.dart';
 import 'shell.dart';
 import 'theme.dart';
@@ -10,14 +12,21 @@ import 'theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final preferences = await SharedPreferences.getInstance();
-  runApp(SnapApp(preferences: preferences, auth: AuthClient.fromEnvironment()));
+  runApp(
+    SnapApp(
+      preferences: preferences,
+      auth: AuthClient.fromEnvironment(),
+      ledger: LocalLedger(OfflineJournal.openOnDevice),
+    ),
+  );
 }
 
 class SnapApp extends StatefulWidget {
-  const SnapApp({super.key, required this.preferences, this.auth});
+  const SnapApp({super.key, required this.preferences, this.auth, this.ledger});
 
   final SharedPreferences preferences;
   final AuthClient? auth;
+  final LocalLedger? ledger;
 
   @override
   State<SnapApp> createState() => _SnapAppState();
@@ -69,6 +78,7 @@ class _SnapAppState extends State<SnapApp> {
     home: _welcomed
         ? SnapShell(
             auth: widget.auth,
+            ledger: widget.ledger,
             themeMode: _themeMode,
             language: _language,
             onThemeChanged: _changeTheme,

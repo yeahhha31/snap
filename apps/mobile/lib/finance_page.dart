@@ -10,8 +10,6 @@ import 'auth_page.dart';
 import 'l10n/app_localizations.dart';
 import 'offline_journal.dart';
 
-typedef _Entry = Map<String, dynamic>;
-
 String _id() {
   final random = Random.secure();
   final bytes = List.generate(16, (_) => random.nextInt(256));
@@ -37,7 +35,14 @@ int? minorUnits(String input, String currency) {
   return value == null || value.abs() > 1000000000000000 ? null : value;
 }
 
-String _format(int minor, String currency, String locale) {
+String _rawMoney(int minor, String currency) {
+  final precision = NumberFormat.simpleCurrency(name: currency).decimalDigits!;
+  if (precision == 0) return minor.toString();
+  final digits = minor.toString().padLeft(precision + 1, '0');
+  return '${digits.substring(0, digits.length - precision)}.${digits.substring(digits.length - precision)}';
+}
+
+String formatMoney(int minor, String currency, String locale) {
   final precision = NumberFormat.simpleCurrency(name: currency).decimalDigits!;
   final digits = minor.abs().toString().padLeft(precision + 1, '0');
   final format = NumberFormat.decimalPattern(locale);
@@ -50,7 +55,7 @@ String _format(int minor, String currency, String locale) {
   return '${minor < 0 ? '−' : ''}$integer$decimals $currency';
 }
 
-Map<String, String> _kinds(AppLocalizations text) => {
+Map<String, String> operationKinds(AppLocalizations text) => {
   'income': text.financeIncome,
   'expense': text.financeExpense,
   'transfer': text.financeTransfer,
@@ -68,8 +73,8 @@ class FinancePage extends StatefulWidget {
 }
 
 class _FinancePageState extends State<FinancePage> {
-  List<_Entry> _accounts = [];
-  List<_Entry> _operations = [];
+  List<JournalEntry> _accounts = [];
+  List<JournalEntry> _operations = [];
   int? _cursor;
   bool _busy = false;
   bool _needsLogin = false;
@@ -78,7 +83,7 @@ class _FinancePageState extends State<FinancePage> {
   bool _offline = false;
   bool _conflict = false;
   DateTime? _lastSync;
-  List<_Entry> _pending = [];
+  List<JournalEntry> _pending = [];
   Timer? _retry;
   late final _journal = OfflineJournal.openOnDevice();
 
@@ -122,7 +127,7 @@ class _FinancePageState extends State<FinancePage> {
     return (conflict: conflict, confirmed: confirmed);
   }
 
-  Future<void> _record(_Entry entry) async {
+  Future<void> _record(JournalEntry entry) async {
     final scope = await widget.client.rememberedOwner();
     if (scope == null) throw const AuthFailure(401);
     await (await _journal).enqueue(scope, entry);
@@ -149,7 +154,7 @@ class _FinancePageState extends State<FinancePage> {
       );
       final operations = [
         if (append) ..._operations,
-        ...(page['items'] as List).cast<_Entry>(),
+        ...(page['items'] as List).cast<JournalEntry>(),
       ];
       final currentScope = await widget.client.rememberedOwner();
       if (scope != null && scope != currentScope) throw const AuthFailure(401);
@@ -166,7 +171,9 @@ class _FinancePageState extends State<FinancePage> {
           acknowledged: sync.confirmed,
         );
       }
-      final pending = scope == null ? <_Entry>[] : await journal.pending(scope);
+      final pending = scope == null
+          ? <JournalEntry>[]
+          : await journal.pending(scope);
       if (!mounted) return;
       setState(() {
         _accounts = accounts;
@@ -223,11 +230,12 @@ class _FinancePageState extends State<FinancePage> {
     });
   }
 
-  Future<void> _editor({bool account = false, _Entry? existing}) async {
+  Future<void> _editor({bool account = false, JournalEntry? existing}) async {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) => _FinanceEditor(
-          client: widget.client,
+        builder: (_) => FinanceEditor(
+          createAccount: widget.client.createAccount,
+          updateAccount: widget.client.updateAccount,
           accounts: _accounts.where((row) => row['archived'] != true).toList(),
           account: account,
           existing: existing,
@@ -242,7 +250,7 @@ class _FinancePageState extends State<FinancePage> {
   Widget build(BuildContext context) {
     final text = AppLocalizations.of(context)!;
     final locale = Localizations.localeOf(context).toLanguageTag();
-    final kinds = _kinds(text);
+    final kinds = operationKinds(text);
     final byId = {for (final row in _accounts) row['id']: row};
     return Scaffold(
       appBar: AppBar(title: Text(text.financeAccounts)),
@@ -290,7 +298,7 @@ class _FinancePageState extends State<FinancePage> {
                       ? null
                       : () => _editor(account: true, existing: account),
                   subtitle: Text(
-                    _format(
+                    formatMoney(
                       account['balance_minor'] as int,
                       account['currency'] as String,
                       locale,
@@ -320,7 +328,7 @@ class _FinancePageState extends State<FinancePage> {
                   title: Text(kinds[operation['kind']]!),
                   subtitle: Text(text.syncPending),
                   trailing: Text(
-                    _format(
+                    formatMoney(
                       operation['amount_minor'] as int,
                       byId[operation['account_id']]?['currency'] as String? ??
                           '',
@@ -335,7 +343,7 @@ class _FinancePageState extends State<FinancePage> {
                     byId[operation['account_id']]?['name'] as String? ?? '',
                   ),
                   trailing: Text(
-                    _format(
+                    formatMoney(
                       operation['amount_minor'] as int,
                       byId[operation['account_id']]?['currency'] as String? ??
                           '',
@@ -356,29 +364,55 @@ class _FinancePageState extends State<FinancePage> {
   }
 }
 
-class _FinanceEditor extends StatefulWidget {
-  const _FinanceEditor({
-    required this.client,
+class FinanceEditor extends StatefulWidget {
+  const FinanceEditor({
+    super.key,
+    required this.createAccount,
+    required this.updateAccount,
     required this.accounts,
     required this.account,
     this.existing,
+    this.initialKind = 'expense',
+    this.initialDestination,
+    this.goal = false,
+    this.allowNote = false,
     required this.record,
   });
 
-  final AuthClient client;
-  final List<_Entry> accounts;
+  final Future<void> Function(JournalEntry) createAccount;
+  final Future<void> Function(String, JournalEntry) updateAccount;
+  final String initialKind;
+  final String? initialDestination;
+  final bool goal;
+  final bool allowNote;
+  final List<JournalEntry> accounts;
   final bool account;
-  final _Entry? existing;
-  final Future<void> Function(_Entry) record;
+  final JournalEntry? existing;
+  final Future<void> Function(JournalEntry) record;
 
   @override
-  State<_FinanceEditor> createState() => _FinanceEditorState();
+  State<FinanceEditor> createState() => _FinanceEditorState();
 }
 
-class _FinanceEditorState extends State<_FinanceEditor> {
+class _FinanceEditorState extends State<FinanceEditor> {
   final _form = GlobalKey<FormState>();
   final _idValue = _id();
-  final _time = DateTime.now().toUtc().toIso8601String();
+  DateTime _time = DateTime.now();
+
+  Future<void> _pickDate() async {
+    final today = DateTime.now();
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: _time,
+      firstDate: DateTime(1900),
+      lastDate: today,
+    );
+    if (selected == null || !mounted) return;
+    setState(() {
+      _time = DateUtils.isSameDay(selected, today) ? today : selected;
+    });
+  }
+
   late final _name = TextEditingController(
     text: widget.existing?['name'] as String?,
   );
@@ -392,13 +426,44 @@ class _FinanceEditorState extends State<_FinanceEditor> {
   final _currency = TextEditingController();
   final _amount = TextEditingController();
   final _received = TextEditingController();
-  String _kind = 'expense';
+  final _note = TextEditingController();
+  late final _target = TextEditingController(
+    text: switch (widget.existing?['goal_target_minor']) {
+      final int target => _rawMoney(
+        target,
+        widget.existing!['currency'] as String,
+      ),
+      _ => null,
+    },
+  );
+  late String _kind = widget.initialKind;
   bool _saving = false;
   bool _failed = false;
-  late String? _source = widget.accounts.isEmpty
-      ? null
-      : widget.accounts.first['id'] as String;
-  String? _destination;
+  late String? _source = _sources.firstOrNull?['id'] as String?;
+  List<JournalEntry> get _sources {
+    final destination = widget.initialDestination;
+    if (destination != null) {
+      return widget.accounts
+          .where(
+            (row) =>
+                row['id'] != destination &&
+                row['currency'] == _code(destination),
+          )
+          .toList();
+    }
+    if (!_transfer) return widget.accounts;
+    return widget.accounts
+        .where(
+          (row) => widget.accounts.any(
+            (other) =>
+                other['id'] != row['id'] &&
+                (row['currency'] == other['currency']) == (_kind == 'transfer'),
+          ),
+        )
+        .toList();
+  }
+
+  late String? _destination = widget.initialDestination;
 
   bool get _transfer => _kind == 'transfer' || _kind == 'exchange';
   String _code(String? identifier) =>
@@ -410,7 +475,14 @@ class _FinanceEditorState extends State<_FinanceEditor> {
 
   @override
   void dispose() {
-    for (final controller in [_name, _currency, _amount, _received]) {
+    for (final controller in [
+      _name,
+      _currency,
+      _amount,
+      _received,
+      _target,
+      _note,
+    ]) {
       controller.dispose();
     }
     super.dispose();
@@ -424,18 +496,22 @@ class _FinanceEditorState extends State<_FinanceEditor> {
     });
     try {
       if (widget.account) {
+        final currency =
+            widget.existing?['currency'] as String? ??
+            _currency.text.trim().toUpperCase();
         final settings = <String, dynamic>{
           'name': _name.text.trim(),
-          'account_type': _accountType,
+          'account_type': widget.goal ? 'saving' : _accountType,
           'archived': _archive,
           'include_in_balance': _includeBalance,
-          'include_in_budget': _includeBudget,
+          'include_in_budget': widget.goal ? false : _includeBudget,
+          if (widget.goal)
+            'goal_target_minor': minorUnits(_target.text, currency),
         };
         if (widget.existing case final existing?) {
-          await widget.client.updateAccount(existing['id'] as String, settings);
+          await widget.updateAccount(existing['id'] as String, settings);
         } else {
-          final currency = _currency.text.trim().toUpperCase();
-          await widget.client.createAccount({
+          await widget.createAccount({
             ...settings,
             'id': _idValue,
             'currency': currency,
@@ -450,7 +526,9 @@ class _FinanceEditorState extends State<_FinanceEditor> {
           'kind': _kind,
           'account_id': _source,
           'amount_minor': minorUnits(_amount.text, _code(_source)),
-          'occurred_at': _time,
+          'occurred_at': _time.toUtc().toIso8601String(),
+          if (widget.allowNote && _note.text.trim().isNotEmpty)
+            'note': _note.text.trim(),
           if (_transfer) 'destination_id': _destination,
           if (_kind == 'exchange')
             'destination_amount_minor': minorUnits(
@@ -485,11 +563,11 @@ class _FinanceEditorState extends State<_FinanceEditor> {
   Widget _accountSelect({
     required String label,
     required String? selected,
-    required List<_Entry> choices,
+    required List<JournalEntry> choices,
     required ValueChanged<String?> onChanged,
     required String invalid,
   }) => DropdownButtonFormField<String>(
-    key: ValueKey(label),
+    key: ValueKey((label, selected, choices.map((row) => row['id']).join())),
     initialValue: selected,
     onChanged: _saving ? null : onChanged,
     validator: (value) => value == null ? invalid : null,
@@ -506,7 +584,9 @@ class _FinanceEditorState extends State<_FinanceEditor> {
   @override
   Widget build(BuildContext context) {
     final text = AppLocalizations.of(context)!;
-    final title = widget.existing != null
+    final title = widget.goal
+        ? (widget.existing == null ? text.addGoal : text.editGoal)
+        : widget.existing != null
         ? text.financeEdit
         : widget.account
         ? text.financeAddAccount
@@ -571,22 +651,33 @@ class _FinanceEditorState extends State<_FinanceEditor> {
                         : text.authInvalid,
                   ),
                 ],
-                DropdownButtonFormField<String>(
-                  initialValue: _accountType,
-                  decoration: InputDecoration(
-                    labelText: text.financeAccountType,
+                if (widget.goal)
+                  _money(
+                    _target,
+                    text.goalTarget,
+                    (value) => requireAmount(
+                      value,
+                      widget.existing?['currency'] as String? ??
+                          _currency.text.trim().toUpperCase(),
+                    ),
                   ),
-                  items: [
-                    for (final entry in types.entries)
-                      DropdownMenuItem(
-                        value: entry.key,
-                        child: Text(entry.value),
-                      ),
-                  ],
-                  onChanged: _saving
-                      ? null
-                      : (value) => setState(() => _accountType = value!),
-                ),
+                if (!widget.goal)
+                  DropdownButtonFormField<String>(
+                    initialValue: _accountType,
+                    decoration: InputDecoration(
+                      labelText: text.financeAccountType,
+                    ),
+                    items: [
+                      for (final entry in types.entries)
+                        DropdownMenuItem(
+                          value: entry.key,
+                          child: Text(entry.value),
+                        ),
+                    ],
+                    onChanged: _saving
+                        ? null
+                        : (value) => setState(() => _accountType = value!),
+                  ),
                 SwitchListTile(
                   title: Text(text.financeForBalance),
                   value: _includeBalance,
@@ -594,13 +685,14 @@ class _FinanceEditorState extends State<_FinanceEditor> {
                       ? null
                       : (value) => setState(() => _includeBalance = value),
                 ),
-                SwitchListTile(
-                  title: Text(text.financeForBudget),
-                  value: _includeBudget,
-                  onChanged: _saving
-                      ? null
-                      : (value) => setState(() => _includeBudget = value),
-                ),
+                if (!widget.goal)
+                  SwitchListTile(
+                    title: Text(text.financeForBudget),
+                    value: _includeBudget,
+                    onChanged: _saving
+                        ? null
+                        : (value) => setState(() => _includeBudget = value),
+                  ),
                 if (widget.existing != null)
                   SwitchListTile(
                     title: Text(text.financeArchived),
@@ -610,36 +702,47 @@ class _FinanceEditorState extends State<_FinanceEditor> {
                         : (value) => setState(() => _archive = value),
                   ),
               ] else ...[
-                DropdownButtonFormField<String>(
-                  initialValue: _kind,
-                  items: [
-                    for (final entry in _kinds(text).entries)
-                      if (widget.accounts.length > 1 ||
-                          entry.key == 'income' ||
-                          entry.key == 'expense')
-                        DropdownMenuItem(
-                          value: entry.key,
-                          child: Text(entry.value),
-                        ),
-                  ],
-                  onChanged: _saving
-                      ? null
-                      : (value) => setState(() {
-                          _kind = value!;
-                          _destination = null;
-                        }),
-                ),
+                if (widget.initialDestination == null)
+                  DropdownButtonFormField<String>(
+                    initialValue: _kind,
+                    items: [
+                      for (final entry in operationKinds(text).entries)
+                        if (entry.key == 'income' ||
+                            entry.key == 'expense' ||
+                            widget.accounts.any(
+                              (row) => widget.accounts.any(
+                                (other) =>
+                                    other['id'] != row['id'] &&
+                                    (row['currency'] == other['currency']) ==
+                                        (entry.key == 'transfer'),
+                              ),
+                            ))
+                          DropdownMenuItem(
+                            value: entry.key,
+                            child: Text(entry.value),
+                          ),
+                    ],
+                    onChanged: _saving
+                        ? null
+                        : (value) => setState(() {
+                            _kind = value!;
+                            _destination = null;
+                            if (!_sources.any((row) => row['id'] == _source)) {
+                              _source = _sources.firstOrNull?['id'] as String?;
+                            }
+                          }),
+                  ),
                 _accountSelect(
                   label: text.authAccount,
                   selected: _source,
-                  choices: widget.accounts,
+                  choices: _sources,
                   invalid: text.authInvalid,
                   onChanged: (value) => setState(() {
                     _source = value;
-                    _destination = null;
+                    _destination = widget.initialDestination;
                   }),
                 ),
-                if (_transfer)
+                if (_transfer && widget.initialDestination == null)
                   _accountSelect(
                     label: text.financeDestination,
                     selected: _destination,
@@ -665,6 +768,25 @@ class _FinanceEditorState extends State<_FinanceEditor> {
                     text.financeReceived,
                     (value) => requireAmount(value, _code(_destination)),
                   ),
+                if (widget.allowNote) ...[
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.calendar_today_outlined),
+                    title: Text(text.operationDate),
+                    subtitle: Text(
+                      DateFormat.yMMMd(
+                        Localizations.localeOf(context).toLanguageTag(),
+                      ).format(_time),
+                    ),
+                    onTap: _saving ? null : _pickDate,
+                  ),
+                  TextFormField(
+                    controller: _note,
+                    enabled: !_saving,
+                    maxLength: 160,
+                    decoration: InputDecoration(labelText: text.operationNote),
+                  ),
+                ],
               ],
               const SizedBox(height: 16),
               if (_failed) Text(text.financeSaveFailed),
