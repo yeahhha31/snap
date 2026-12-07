@@ -1,0 +1,76 @@
+import 'package:material_ui/material_ui.dart';
+
+ThemeData snapTheme(Brightness brightness) {
+  final dark = brightness == Brightness.dark;
+  final background = dark ? Colors.black : const Color(0xFFF2F2F7);
+  final card = dark ? const Color(0xFF191919) : Colors.white;
+  final foreground = dark ? Colors.white : const Color(0xFF111111);
+  final muted = dark ? const Color(0xFF9A9A9A) : const Color(0xFF686868);
+  final secondary = dark ? const Color(0xFF303030) : const Color(0xFFE5E5EA);
+
+  final colors =
+      ColorScheme.fromSeed(
+        seedColor: const Color(0xFF777777),
+        brightness: brightness,
+      ).copyWith(
+        primary: foreground,
+        onPrimary: card,
+        secondary: foreground,
+        onSecondary: card,
+        surface: card,
+        onSurface: foreground,
+        onSurfaceVariant: muted,
+        secondaryContainer: secondary,
+        onSecondaryContainer: foreground,
+        outlineVariant: secondary,
+        error: dark ? const Color(0xFFF18585) : const Color(0xFFB63F45),
+      );
+
+  final theme = ThemeData(
+    colorScheme: colors,
+    scaffoldBackgroundColor: background,
+    useMaterial3: true,
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: card,
+      indicatorColor: secondary,
+      labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+      height: 66,
+    ),
+    cardTheme: CardThemeData(
+      color: card,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(54),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      showDragHandle: true,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+      ),
+    ),
+  );
+
+  return theme.copyWith(
+    textTheme: theme.textTheme.copyWith(
+      displaySmall: theme.textTheme.displaySmall?.copyWith(
+        fontWeight: FontWeight.w700,
+        letterSpacing: -1.6,
+        height: 1.08,
+      ),
+      headlineMedium: theme.textTheme.headlineMedium?.copyWith(
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.8,
+      ),
+      titleLarge: theme.textTheme.titleLarge?.copyWith(
+        fontWeight: FontWeight.w600,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    ),
+  );
+}
