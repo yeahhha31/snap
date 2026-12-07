@@ -1,0 +1,22 @@
+# Разработка и проверки
+
+Команды выполняются из корня репозитория на macOS или Linux. Для общей сборки используется Docker с Compose. Для локальных тестов без Docker нужен Python 3.14.
+
+```sh
+python3.14 -m venv .venv
+. .venv/bin/activate
+cd backend
+python -m pip install -r requirements-dev.txt
+ruff check .
+ruff format --check .
+python -m unittest discover -s tests -v
+```
+
+Тесты HTTP-контракта подменяют подключение к PostgreSQL. Проверка с реальной локальной БД описана в [README.md](README.md). Тот же набор проверок можно запустить в тестовом контейнере:
+
+```sh
+docker build --target test --tag snap-backend-ci backend
+docker run --rm snap-backend-ci
+```
+
+К этапу 2 для мобильной разработки понадобятся Flutter и Android SDK. Для нативной сборки iOS и Apple Watch на macOS понадобится полный Xcode. На Linux доступны серверные проверки и Android при наличии SDK.
