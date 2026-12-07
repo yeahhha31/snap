@@ -15,11 +15,20 @@ Minor = Annotated[int, Field(strict=True, ge=-(10**15), le=10**15)]
 PositiveMinor = Annotated[int, Field(strict=True, gt=0, le=10**15)]
 
 
-class AccountInput(BaseModel):
+class AccountSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    id: UUID
     name: str = Field(min_length=1, max_length=100)
+    account_type: Literal["cash", "card", "bank", "saving", "wallet", "custom"] = (
+        "custom"
+    )
+    archived: bool = False
+    include_in_balance: bool = True
+    include_in_budget: bool = True
+
+
+class AccountInput(AccountSettings):
+    id: UUID
     currency: str = Field(pattern=r"^[A-Z]{3}$")
     opening_minor: Minor = 0
 
@@ -78,7 +87,8 @@ def list_accounts(owner: Owner) -> AccountPage:
         rows = db.execute(
             """
             SELECT a.id, a.name, a.currency, a.opening_minor,
-                   a.opening_minor + COALESCE(SUM(p.amount_minor), 0)
+                   a.opening_minor + COALESCE(SUM(p.amount_minor), 0),
+                   a.account_type, a.archived, a.include_in_balance, a.include_in_budget
             FROM financial_account a LEFT JOIN financial_posting p
                  ON p.user_id = a.user_id AND p.account_id = a.id
             WHERE a.user_id = %s GROUP BY a.user_id, a.id ORDER BY a.name, a.id
@@ -93,6 +103,10 @@ def list_accounts(owner: Owner) -> AccountPage:
                 currency=row[2],
                 opening_minor=row[3],
                 balance_minor=int(row[4]),
+                account_type=row[5],
+                archived=row[6],
+                include_in_balance=row[7],
+                include_in_budget=row[8],
             )
             for row in rows
         ]
@@ -101,25 +115,65 @@ def list_accounts(owner: Owner) -> AccountPage:
 
 @router.post("/accounts", status_code=201)
 def create_account(payload: AccountInput, owner: Owner) -> AccountInput:
-    submitted = (payload.name, payload.currency, payload.opening_minor)
+    record = payload.model_dump(mode="json")
     with psycopg.connect(connect_timeout=3) as db:
         created = db.execute(
             """
-            INSERT INTO financial_account (user_id, id, name, currency, opening_minor)
-            VALUES (%s, %s, %s, %s, %s) ON CONFLICT (user_id, id) DO NOTHING RETURNING id
+            INSERT INTO financial_account
+                (user_id, id, name, currency, opening_minor, account_type, archived,
+                 include_in_balance, include_in_budget, creation_payload)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (user_id, id) DO NOTHING RETURNING id
             """,
-            (owner.id, payload.id, *submitted),
+            (
+                owner.id,
+                payload.id,
+                payload.name,
+                payload.currency,
+                payload.opening_minor,
+                payload.account_type,
+                payload.archived,
+                payload.include_in_balance,
+                payload.include_in_budget,
+                Jsonb(record),
+            ),
         ).fetchone()
         if created is None:
             existing = db.execute(
                 """
-                SELECT name, currency, opening_minor FROM financial_account
+                SELECT creation_payload FROM financial_account
                 WHERE user_id = %s AND id = %s
                 """,
                 (owner.id, payload.id),
             ).fetchone()
-            if existing != submitted:
+            if existing is None or existing[0] != record:
                 raise HTTPException(409, "Account identifier already used")
+    return payload
+
+
+@router.put("/accounts/{account_id}/settings")
+def update_account(
+    account_id: UUID, payload: AccountSettings, owner: Owner
+) -> AccountSettings:
+    with psycopg.connect(connect_timeout=3) as db:
+        updated = db.execute(
+            """
+            UPDATE financial_account SET name = %s, account_type = %s,
+                archived = %s, include_in_balance = %s, include_in_budget = %s
+            WHERE user_id = %s AND id = %s RETURNING id
+            """,
+            (
+                payload.name,
+                payload.account_type,
+                payload.archived,
+                payload.include_in_balance,
+                payload.include_in_budget,
+                owner.id,
+                account_id,
+            ),
+        ).fetchone()
+        if updated is None:
+            raise HTTPException(404, "Account not found")
     return payload
 
 
@@ -148,17 +202,18 @@ def create_operation(payload: OperationInput, owner: Owner) -> Operation:
         if payload.destination_id:
             accounts.append(payload.destination_id)
 
-        currencies = dict(
-            db.execute(
-                """
-                SELECT id, currency FROM financial_account
-                WHERE user_id = %s AND id = ANY(%s)
-                """,
-                (owner.id, accounts),
-            ).fetchall()
-        )
-        if len(currencies) != len(accounts):
+        rows = db.execute(
+            """
+            SELECT id, currency, archived FROM financial_account
+            WHERE user_id = %s AND id = ANY(%s) ORDER BY id FOR SHARE
+            """,
+            (owner.id, accounts),
+        ).fetchall()
+        if len(rows) != len(accounts):
             raise HTTPException(404, "Account not found")
+        if any(archived for _, _, archived in rows):
+            raise HTTPException(409, "Archived account")
+        currencies = {account_id: currency for account_id, currency, _ in rows}
 
         postings = [
             (

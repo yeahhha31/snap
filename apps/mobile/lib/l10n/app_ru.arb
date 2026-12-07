@@ -97,5 +97,12 @@
   "financeAmount": "Сумма",
   "financeReceived": "Полученная сумма",
   "financeSaveFailed": "Не удалось сохранить. Проверь данные и попробуй снова.",
-  "financeSave": "Сохранить"
+  "financeSave": "Сохранить",
+  "financeEdit": "Редактировать счёт",
+  "financeCustom": "Другой",
+  "financeWallet": "Электронный кошелёк",
+  "financeAccountType": "Тип счёта",
+  "financeForBalance": "Включать в общий баланс",
+  "financeForBudget": "Включать в дневной бюджет",
+  "financeArchived": "В архиве"
 }

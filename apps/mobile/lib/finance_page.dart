@@ -100,7 +100,9 @@ class _FinancePageState extends State<FinancePage> {
         ];
         _cursor = page['next_before'] as int?;
       });
-      if (widget.quickEntry && !_openedQuickEntry && accounts.isNotEmpty) {
+      if (widget.quickEntry &&
+          !_openedQuickEntry &&
+          accounts.any((row) => row['archived'] != true)) {
         _openedQuickEntry = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _editor();
@@ -120,13 +122,14 @@ class _FinancePageState extends State<FinancePage> {
     }
   }
 
-  Future<void> _editor({bool account = false}) async {
+  Future<void> _editor({bool account = false, _Entry? existing}) async {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => _FinanceEditor(
           client: widget.client,
-          accounts: _accounts,
+          accounts: _accounts.where((row) => row['archived'] != true).toList(),
           account: account,
+          existing: existing,
         ),
       ),
     );
@@ -165,6 +168,12 @@ class _FinancePageState extends State<FinancePage> {
               for (final account in _accounts)
                 ListTile(
                   title: Text(account['name'] as String),
+                  trailing: account['archived'] == true
+                      ? Text(text.financeArchived)
+                      : null,
+                  onTap: _busy
+                      ? null
+                      : () => _editor(account: true, existing: account),
                   subtitle: Text(
                     _format(
                       account['balance_minor'] as int,
@@ -177,7 +186,7 @@ class _FinancePageState extends State<FinancePage> {
                 onPressed: _busy ? null : () => _editor(account: true),
                 child: Text(text.financeAddAccount),
               ),
-              if (_accounts.isNotEmpty)
+              if (_accounts.any((row) => row['archived'] != true))
                 FilledButton(
                   onPressed: _busy ? null : _editor,
                   child: Text(text.quickAdd),
@@ -221,11 +230,13 @@ class _FinanceEditor extends StatefulWidget {
     required this.client,
     required this.accounts,
     required this.account,
+    this.existing,
   });
 
   final AuthClient client;
   final List<_Entry> accounts;
   final bool account;
+  final _Entry? existing;
 
   @override
   State<_FinanceEditor> createState() => _FinanceEditorState();
@@ -235,7 +246,16 @@ class _FinanceEditorState extends State<_FinanceEditor> {
   final _form = GlobalKey<FormState>();
   final _idValue = _id();
   final _time = DateTime.now().toUtc().toIso8601String();
-  final _name = TextEditingController();
+  late final _name = TextEditingController(
+    text: widget.existing?['name'] as String?,
+  );
+  late String _accountType =
+      widget.existing?['account_type'] as String? ?? 'custom';
+  late bool _archive = widget.existing?['archived'] as bool? ?? false;
+  late bool _includeBalance =
+      widget.existing?['include_in_balance'] as bool? ?? true;
+  late bool _includeBudget =
+      widget.existing?['include_in_budget'] as bool? ?? true;
   final _currency = TextEditingController();
   final _amount = TextEditingController();
   final _received = TextEditingController();
@@ -271,15 +291,26 @@ class _FinanceEditorState extends State<_FinanceEditor> {
     });
     try {
       if (widget.account) {
-        final currency = _currency.text.trim().toUpperCase();
-        await widget.client.createAccount({
-          'id': _idValue,
+        final settings = <String, dynamic>{
           'name': _name.text.trim(),
-          'currency': currency,
-          'opening_minor': _amount.text.trim().isEmpty
-              ? 0
-              : minorUnits(_amount.text, currency),
-        });
+          'account_type': _accountType,
+          'archived': _archive,
+          'include_in_balance': _includeBalance,
+          'include_in_budget': _includeBudget,
+        };
+        if (widget.existing case final existing?) {
+          await widget.client.updateAccount(existing['id'] as String, settings);
+        } else {
+          final currency = _currency.text.trim().toUpperCase();
+          await widget.client.createAccount({
+            ...settings,
+            'id': _idValue,
+            'currency': currency,
+            'opening_minor': _amount.text.trim().isEmpty
+                ? 0
+                : minorUnits(_amount.text, currency),
+          });
+        }
       } else {
         await widget.client.recordOperation({
           'client_id': _idValue,
@@ -342,7 +373,19 @@ class _FinanceEditorState extends State<_FinanceEditor> {
   @override
   Widget build(BuildContext context) {
     final text = AppLocalizations.of(context)!;
-    final title = widget.account ? text.financeAddAccount : text.quickAdd;
+    final title = widget.existing != null
+        ? text.financeEdit
+        : widget.account
+        ? text.financeAddAccount
+        : text.quickAdd;
+    final types = {
+      'custom': text.financeCustom,
+      'cash': text.setupCash,
+      'card': text.setupCard,
+      'bank': text.setupBank,
+      'saving': text.goalsTitle,
+      'wallet': text.financeWallet,
+    };
     String? requireAmount(String? value, String currency) {
       final amount = minorUnits(value ?? '', currency);
       return amount != null && amount > 0 ? null : text.authInvalid;
@@ -366,31 +409,73 @@ class _FinanceEditorState extends State<_FinanceEditor> {
                       ? text.authInvalid
                       : null,
                 ),
-                TextFormField(
-                  controller: _currency,
-                  enabled: !_saving,
-                  maxLength: 3,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: InputDecoration(labelText: text.setupCurrencies),
-                  validator: (value) =>
-                      RegExp(r'^[A-Z]{3}$')
-                          .hasMatch((value ?? '').trim().toUpperCase())
+                if (widget.existing == null) ...[
+                  TextFormField(
+                    controller: _currency,
+                    enabled: !_saving,
+                    maxLength: 3,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: InputDecoration(
+                      labelText: text.setupCurrencies,
+                    ),
+                    validator: (value) =>
+                        RegExp(r'^[A-Z]{3}$')
+                            .hasMatch((value ?? '').trim().toUpperCase())
+                        ? null
+                        : text.authInvalid,
+                  ),
+                  _money(
+                    _amount,
+                    text.setupBalances,
+                    (value) =>
+                        (value ?? '').trim().isEmpty ||
+                            minorUnits(
+                                  value!,
+                                  _currency.text.trim().toUpperCase(),
+                                ) !=
+                                null
+                        ? null
+                        : text.authInvalid,
+                  ),
+                ],
+                DropdownButtonFormField<String>(
+                  initialValue: _accountType,
+                  decoration: InputDecoration(
+                    labelText: text.financeAccountType,
+                  ),
+                  items: [
+                    for (final entry in types.entries)
+                      DropdownMenuItem(
+                        value: entry.key,
+                        child: Text(entry.value),
+                      ),
+                  ],
+                  onChanged: _saving
                       ? null
-                      : text.authInvalid,
+                      : (value) => setState(() => _accountType = value!),
                 ),
-                _money(
-                  _amount,
-                  text.setupBalances,
-                  (value) =>
-                      (value ?? '').trim().isEmpty ||
-                          minorUnits(
-                                value!,
-                                _currency.text.trim().toUpperCase(),
-                              ) !=
-                              null
+                SwitchListTile(
+                  title: Text(text.financeForBalance),
+                  value: _includeBalance,
+                  onChanged: _saving
                       ? null
-                      : text.authInvalid,
+                      : (value) => setState(() => _includeBalance = value),
                 ),
+                SwitchListTile(
+                  title: Text(text.financeForBudget),
+                  value: _includeBudget,
+                  onChanged: _saving
+                      ? null
+                      : (value) => setState(() => _includeBudget = value),
+                ),
+                if (widget.existing != null)
+                  SwitchListTile(
+                    title: Text(text.financeArchived),
+                    value: _archive,
+                    onChanged: _saving
+                        ? null
+                        : (value) => setState(() => _archive = value),
+                  ),
               ] else ...[
                 DropdownButtonFormField<String>(
                   initialValue: _kind,

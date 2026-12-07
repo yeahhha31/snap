@@ -97,5 +97,12 @@
   "financeAmount": "Сума",
   "financeReceived": "Атрыманая сума",
   "financeSaveFailed": "Не ўдалося захаваць. Правер даныя і паспрабуй зноў.",
-  "financeSave": "Захаваць"
+  "financeSave": "Захаваць",
+  "financeEdit": "Рэдагаваць рахунак",
+  "financeCustom": "Іншы",
+  "financeWallet": "Электронны кашалёк",
+  "financeAccountType": "Тып рахунку",
+  "financeForBalance": "Уключаць у агульны баланс",
+  "financeForBudget": "Уключаць у дзённы бюджэт",
+  "financeArchived": "У архіве"
 }

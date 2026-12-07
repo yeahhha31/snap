@@ -97,5 +97,12 @@
   "financeAmount": "Kwota",
   "financeReceived": "Otrzymana kwota",
   "financeSaveFailed": "Nie udało się zapisać. Sprawdź dane i spróbuj ponownie.",
-  "financeSave": "Zapisz"
+  "financeSave": "Zapisz",
+  "financeEdit": "Edytuj konto",
+  "financeCustom": "Inne",
+  "financeWallet": "Portfel elektroniczny",
+  "financeAccountType": "Typ konta",
+  "financeForBalance": "Uwzględniaj w saldzie ogólnym",
+  "financeForBudget": "Uwzględniaj w budżecie dziennym",
+  "financeArchived": "Zarchiwizowane"
 }

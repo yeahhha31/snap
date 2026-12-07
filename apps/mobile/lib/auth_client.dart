@@ -152,6 +152,14 @@ class AuthClient {
     await _authorized('accounts', payload: entry);
   }
 
+  Future<void> updateAccount(String id, Map<String, dynamic> settings) async {
+    await _authorized(
+      'accounts/$id/settings',
+      payload: settings,
+      method: 'PUT',
+    );
+  }
+
   Future<void> recordOperation(Map<String, dynamic> entry) async {
     await _authorized('operations', payload: entry);
   }

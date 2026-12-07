@@ -97,5 +97,12 @@
   "financeAmount": "Betrag",
   "financeReceived": "Erhaltener Betrag",
   "financeSaveFailed": "Speichern fehlgeschlagen. Prüfe deine Angaben und versuche es erneut.",
-  "financeSave": "Speichern"
+  "financeSave": "Speichern",
+  "financeEdit": "Konto bearbeiten",
+  "financeCustom": "Sonstiges",
+  "financeWallet": "Elektronische Geldbörse",
+  "financeAccountType": "Kontotyp",
+  "financeForBalance": "Im Gesamtsaldo berücksichtigen",
+  "financeForBudget": "Im Tagesbudget berücksichtigen",
+  "financeArchived": "Archiviert"
 }

@@ -97,5 +97,12 @@
   "financeAmount": "Amount",
   "financeReceived": "Amount received",
   "financeSaveFailed": "Couldn’t save. Check the details and try again.",
-  "financeSave": "Save"
+  "financeSave": "Save",
+  "financeEdit": "Edit account",
+  "financeCustom": "Custom",
+  "financeWallet": "Electronic wallet",
+  "financeAccountType": "Account type",
+  "financeForBalance": "Include in overall balance",
+  "financeForBudget": "Include in daily budget",
+  "financeArchived": "Archived"
 }

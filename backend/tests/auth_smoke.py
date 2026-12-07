@@ -147,6 +147,41 @@ page = call(f"{operations}?limit=2", bearer=access)
 assert len(page["items"]) == 2 and page["next_before"] is not None
 next_page = call(f"{operations}?limit=2&before={page['next_before']}", bearer=access)
 assert len(next_page["items"]) == 2 and next_page["next_before"] is None
+settings = f"{accounts}/{peer_id}/settings"
+call(
+    settings,
+    method="PUT",
+    data={"name": "Cash archive", "archived": True},
+    bearer=access,
+)
+call(
+    operations,
+    data={**transfer, "client_id": str(uuid4())},
+    bearer=access,
+    expected=409,
+)
+call(operations, data=transfer, bearer=access, expected=201)
+assert len(call(operations, bearer=access)["items"]) == 4
+archived = next(
+    row for row in call(accounts, bearer=access)["items"] if row["id"] == peer_id
+)
+assert (
+    archived["name"] == "Cash archive"
+    and archived["archived"]
+    and archived["balance_minor"] == 350
+)
+call(
+    accounts,
+    data={"id": peer_id, "name": "Cash", "currency": "EUR"},
+    bearer=access,
+    expected=201,
+)
+call(
+    settings, method="PUT", data={"name": "Cash", "account_type": "cash"}, bearer=access
+)
+assert not next(
+    row for row in call(accounts, bearer=access)["items"] if row["id"] == peer_id
+)["archived"]
 
 
 refreshed = call(
@@ -186,6 +221,7 @@ other = call(f"{auth}/login", data={"email": email, "password": password})[
 ]
 assert call(accounts, bearer=other)["items"] == []
 assert call(setup, bearer=other)["name"] is None
+call(settings, method="PUT", data={"name": "No access"}, bearer=other, expected=404)
 call(
     operations,
     data={**operation, "client_id": str(uuid4())},
