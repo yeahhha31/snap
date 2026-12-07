@@ -61,7 +61,15 @@ void main() {
         (await reopened.snapshot('owner-a'))!.syncedAt,
         DateTime.utc(2026, 12, 7),
       );
-      await reopened.acknowledge('owner-a', 'first');
+      await reopened.cache(
+        'owner-a',
+        LedgerSnapshot(
+          accounts: [],
+          operations: [one],
+          syncedAt: DateTime.utc(2026, 12, 8),
+        ),
+        acknowledged: ['first'],
+      );
       expect(await reopened.pending('owner-a'), [two]);
       expect(await reopened.pending('owner-b'), [
         {'client_id': 'first', 'amount_minor': 999},

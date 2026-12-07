@@ -106,12 +106,25 @@ class OfflineJournal {
     return jsonDecode(utf8.decode(clear)) as JournalEntry;
   }
 
-  Future<void> cache(String scope, LedgerSnapshot snapshot) async {
+  Future<void> cache(
+    String scope,
+    LedgerSnapshot snapshot, {
+    List<String> acknowledged = const [],
+  }) async {
     final encrypted = await _seal(scope, 'snapshot', snapshot.toJson());
-    await (await _database).insert('snapshot', {
-      'scope': scope,
-      'encrypted': encrypted,
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await (await _database).transaction((transaction) async {
+      await transaction.insert('snapshot', {
+        'scope': scope,
+        'encrypted': encrypted,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      for (final id in acknowledged) {
+        await transaction.delete(
+          'pending',
+          where: 'scope = ? AND id = ?',
+          whereArgs: [scope, id],
+        );
+      }
+    });
   }
 
   Future<LedgerSnapshot?> snapshot(String scope) async {
@@ -162,14 +175,6 @@ class OfflineJournal {
       for (final row in rows)
         _open(scope, row['id'] as String, row['encrypted']),
     ]);
-  }
-
-  Future<void> acknowledge(String scope, String id) async {
-    await (await _database).delete(
-      'pending',
-      where: 'scope = ? AND id = ?',
-      whereArgs: [scope, id],
-    );
   }
 
   Future<void> close() async => (await _database).close();

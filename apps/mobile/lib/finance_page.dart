@@ -104,18 +104,22 @@ class _FinancePageState extends State<FinancePage> {
       error is HandshakeException ||
       (error is AuthFailure && (error.status >= 500 || error.status == 429));
 
-  Future<bool> _flush(OfflineJournal journal, String scope) async {
+  Future<({bool conflict, List<String> confirmed})> _flush(
+    OfflineJournal journal,
+    String scope,
+  ) async {
     var conflict = false;
+    final confirmed = <String>[];
     for (final entry in await journal.pending(scope)) {
       try {
         await widget.client.recordOperation(entry, owner: scope);
-        await journal.acknowledge(scope, entry['client_id'] as String);
+        confirmed.add(entry['client_id'] as String);
       } on AuthFailure catch (error) {
         if (![400, 403, 404, 409, 422].contains(error.status)) rethrow;
         conflict = true;
       }
     }
-    return conflict;
+    return (conflict: conflict, confirmed: confirmed);
   }
 
   Future<void> _record(_Entry entry) async {
@@ -136,9 +140,9 @@ class _FinancePageState extends State<FinancePage> {
     try {
       journal = await _journal;
       scope = await widget.client.rememberedOwner();
-      final conflict = !append && scope != null
+      final sync = !append && scope != null
           ? await _flush(journal, scope)
-          : _conflict;
+          : (conflict: _conflict, confirmed: <String>[]);
       final accounts = append ? _accounts : await widget.client.accounts();
       final page = await widget.client.operations(
         before: append ? _cursor : null,
@@ -159,6 +163,7 @@ class _FinancePageState extends State<FinancePage> {
             operations: operations,
             syncedAt: now,
           ),
+          acknowledged: sync.confirmed,
         );
       }
       final pending = scope == null ? <_Entry>[] : await journal.pending(scope);
@@ -169,7 +174,7 @@ class _FinancePageState extends State<FinancePage> {
         _cursor = page['next_before'] as int?;
         _pending = pending;
         _offline = false;
-        _conflict = conflict;
+        _conflict = sync.conflict;
         _lastSync = now;
       });
       _maybeQuickEntry();
