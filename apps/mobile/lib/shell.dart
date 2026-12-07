@@ -1,16 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'auth_client.dart';
+import 'auth_page.dart';
+import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
 
 class SnapShell extends StatefulWidget {
   const SnapShell({
     super.key,
+    this.auth,
     required this.themeMode,
     required this.language,
     required this.onThemeChanged,
     required this.onLanguageChanged,
   });
 
+  final AuthClient? auth;
   final ThemeMode themeMode;
   final String language;
   final ValueChanged<ThemeMode> onThemeChanged;
@@ -27,6 +32,10 @@ class _SnapShellState extends State<SnapShell> {
   void _selectDestination(int index) {
     if (index != _quickIndex) {
       setState(() => _destination = index);
+      return;
+    }
+    if (widget.auth != null) {
+      _openFinance(quickEntry: true);
       return;
     }
     final text = AppLocalizations.of(context)!;
@@ -60,6 +69,16 @@ class _SnapShellState extends State<SnapShell> {
     );
   }
 
+  void _openFinance({bool quickEntry = false}) {
+    final auth = widget.auth;
+    if (auth == null) return;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => FinancePage(client: auth, quickEntry: quickEntry),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = AppLocalizations.of(context)!;
@@ -72,11 +91,13 @@ class _SnapShellState extends State<SnapShell> {
             _Overview(
               heading: text.homeTitle,
               description: text.homeDescription,
+              action: widget.auth == null ? null : _openFinance,
               icon: Icons.account_balance_wallet_outlined,
             ),
             _Overview(
               heading: text.historyTitle,
               description: text.historyDescription,
+              action: widget.auth == null ? null : _openFinance,
               icon: Icons.receipt_long_outlined,
             ),
             const SizedBox.shrink(),
@@ -86,6 +107,7 @@ class _SnapShellState extends State<SnapShell> {
               icon: Icons.savings_outlined,
             ),
             _Preferences(
+              auth: widget.auth,
               themeMode: widget.themeMode,
               language: widget.language,
               onThemeChanged: widget.onThemeChanged,
@@ -130,11 +152,13 @@ class _Overview extends StatelessWidget {
   const _Overview({
     required this.heading,
     required this.description,
+    this.action,
     required this.icon,
   });
 
   final String heading;
   final String description;
+  final VoidCallback? action;
   final IconData icon;
 
   @override
@@ -151,6 +175,13 @@ class _Overview extends StatelessWidget {
               Icon(icon, size: 30),
               const SizedBox(height: 18),
               Text(description, style: theme.textTheme.bodyLarge),
+              if (action != null) ...[
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: action,
+                  child: Text(AppLocalizations.of(context)!.financeAccounts),
+                ),
+              ],
             ],
           ),
         ),
@@ -161,6 +192,7 @@ class _Overview extends StatelessWidget {
 
 class _Preferences extends StatelessWidget {
   const _Preferences({
+    required this.auth,
     required this.themeMode,
     required this.language,
     required this.onThemeChanged,
@@ -176,6 +208,7 @@ class _Preferences extends StatelessWidget {
     'uk': 'Українська',
   };
 
+  final AuthClient? auth;
   final ThemeMode themeMode;
   final String language;
   final ValueChanged<ThemeMode> onThemeChanged;
@@ -189,6 +222,21 @@ class _Preferences extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (auth case final client?) ...[
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.person_outline),
+                title: Text(text.authAccount),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AuthPage(client: client),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           _PreferenceMenu<ThemeMode>(
             title: text.appearance,
             icon: Icons.contrast,

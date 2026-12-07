@@ -7,3 +7,5 @@
 !app/*.py
 !tests/
 !tests/*.py
+!app/migrations/
+!app/migrations/*.sql

@@ -29,6 +29,8 @@ jobs:
         run: |
           curl --fail --silent --show-error --max-time 5 http://127.0.0.1:8000/health/live
           curl --fail --silent --show-error --max-time 5 http://127.0.0.1:8000/health/ready
+      - name: Verify the email authentication lifecycle
+        run: python3 backend/tests/auth_smoke.py http://127.0.0.1:8000 http://127.0.0.1:8025
       - name: Read container logs on failure
         if: failure()
         run: docker compose logs --no-color

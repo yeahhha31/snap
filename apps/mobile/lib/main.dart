@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'auth_client.dart';
 import 'l10n/app_localizations.dart';
 import 'onboarding.dart';
 import 'shell.dart';
@@ -9,13 +10,14 @@ import 'theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final preferences = await SharedPreferences.getInstance();
-  runApp(SnapApp(preferences: preferences));
+  runApp(SnapApp(preferences: preferences, auth: AuthClient.fromEnvironment()));
 }
 
 class SnapApp extends StatefulWidget {
-  const SnapApp({super.key, required this.preferences});
+  const SnapApp({super.key, required this.preferences, this.auth});
 
   final SharedPreferences preferences;
+  final AuthClient? auth;
 
   @override
   State<SnapApp> createState() => _SnapAppState();
@@ -66,6 +68,7 @@ class _SnapAppState extends State<SnapApp> {
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     home: _welcomed
         ? SnapShell(
+            auth: widget.auth,
             themeMode: _themeMode,
             language: _language,
             onThemeChanged: _changeTheme,

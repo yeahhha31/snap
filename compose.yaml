@@ -1,5 +1,17 @@
 name: snap-dev
 
+x-db-environment: &db-environment
+  PGHOST: db
+  PGPORT: "5432"
+  PGDATABASE: ${POSTGRES_DB:-snap}
+  PGUSER: ${POSTGRES_USER:-snap}
+  PGPASSWORD: ${POSTGRES_PASSWORD:-snap-local-dev}
+
+x-backend: &backend
+  build: ./backend
+  init: true
+  mem_limit: 256m
+
 services:
   db:
     image: postgres:17-alpine
@@ -17,17 +29,22 @@ services:
     restart: unless-stopped
     mem_limit: 512m
 
-  api:
-    build: ./backend
+  migrate:
+    <<: *backend
     depends_on:
       db:
         condition: service_healthy
+    environment: *db-environment
+    command: ["/opt/snap-venv/bin/python", "-m", "app.migrate"]
+
+  api:
+    <<: *backend
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     environment:
-      PGHOST: db
-      PGPORT: "5432"
-      PGDATABASE: ${POSTGRES_DB:-snap}
-      PGUSER: ${POSTGRES_USER:-snap}
-      PGPASSWORD: ${POSTGRES_PASSWORD:-snap-local-dev}
+      <<: *db-environment
+      SNAP_EMAIL_TOKEN_SECRET: ${SNAP_EMAIL_TOKEN_SECRET:-snap-development-only-confirmation-key}
     ports:
       - "127.0.0.1:${SNAP_API_PORT:-8000}:8000"
     healthcheck:
@@ -35,9 +52,30 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-    init: true
     restart: unless-stopped
-    mem_limit: 256m
+
+  mail-worker:
+    <<: *backend
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+    environment:
+      <<: *db-environment
+      SNAP_EMAIL_TOKEN_SECRET: ${SNAP_EMAIL_TOKEN_SECRET:-snap-development-only-confirmation-key}
+      SNAP_SMTP_HOST: mailpit
+      SNAP_SMTP_PORT: "1025"
+      SNAP_SMTP_FROM: snap@example.test
+      SNAP_SMTP_STARTTLS: "false"
+    command: ["/opt/snap-venv/bin/python", "-m", "app.auth_mail"]
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.27.4
+    ports:
+      - "127.0.0.1:${SNAP_MAIL_PORT:-8025}:8025"
+    restart: unless-stopped
 
 volumes:
   postgres-data:
