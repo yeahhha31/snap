@@ -10,84 +10,108 @@ import 'package:snap_mobile/offline_journal.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
-  testWidgets('a fresh installation can record an expense without a server', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(430, 930);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'an offline installation records expenses and reserves planned payments',
+    (tester) async {
+      tester.view.physicalSize = const Size(430, 930);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    late Directory directory;
-    late OfflineJournal journal;
-    final ledger = LocalLedger(() async => journal);
-    await tester.runAsync(() async {
-      sqfliteFfiInit();
-      directory = await Directory.systemTemp.createTemp('snap-app-');
-      journal = OfflineJournal.open(
-        '${directory.path}/snap.db',
-        await AesGcm.with256bits().newSecretKey(),
-        factory: databaseFactoryFfi,
-      );
-    });
-    addTearDown(() async {
-      await journal.close();
-      await directory.delete(recursive: true);
-    });
-
-    Future<void> waitForText(String label) async {
-      final result = find.text(label);
-      for (
-        var attempt = 0;
-        attempt < 60 && result.evaluate().isEmpty;
-        attempt++
-      ) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      late Directory directory;
+      late OfflineJournal journal;
+      final ledger = LocalLedger(() async => journal);
+      await tester.runAsync(() async {
+        sqfliteFfiInit();
+        directory = await Directory.systemTemp.createTemp('snap-app-');
+        journal = OfflineJournal.open(
+          '${directory.path}/snap.db',
+          await AesGcm.with256bits().newSecretKey(),
+          factory: databaseFactoryFfi,
         );
-        await tester.pump(const Duration(milliseconds: 50));
+      });
+      addTearDown(() async {
+        await journal.close();
+        await directory.delete(recursive: true);
+      });
+
+      Future<void> waitFor(Finder result) async {
+        for (
+          var attempt = 0;
+          attempt < 60 && result.evaluate().isEmpty;
+          attempt++
+        ) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          );
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(result, findsWidgets);
+        await tester.pumpAndSettle();
       }
-      expect(result, findsWidgets);
+
+      Future<void> waitForText(String label) => waitFor(find.text(label));
+
+      SharedPreferences.setMockInitialValues({
+        'welcomed': true,
+        'language': 'en',
+      });
+      final prefs = await SharedPreferences.getInstance();
+      await tester.runAsync(() async {
+        await tester.pumpWidget(SnapApp(preferences: prefs, ledger: ledger));
+      });
+      await waitForText('Add account');
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Add account'));
       await tester.pumpAndSettle();
-    }
+      await tester.enterText(find.byType(TextFormField).at(0), 'Cash');
+      await tester.enterText(find.byType(TextFormField).at(1), 'EUR');
+      await tester.enterText(find.byType(TextFormField).at(2), '20.00');
+      await tester.runAsync(() async {
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      });
+      await waitForText('20.00 EUR');
 
-    SharedPreferences.setMockInitialValues({
-      'welcomed': true,
-      'language': 'en',
-    });
-    final prefs = await SharedPreferences.getInstance();
-    await tester.runAsync(() async {
-      await tester.pumpWidget(SnapApp(preferences: prefs, ledger: ledger));
-    });
-    await waitForText('Add account');
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Add account'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).at(0), 'Cash');
-    await tester.enterText(find.byType(TextFormField).at(1), 'EUR');
-    await tester.enterText(find.byType(TextFormField).at(2), '20.00');
-    await tester.runAsync(() async {
-      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
-    });
-    await waitForText('20.00 EUR');
+      await tester.runAsync(() async {
+        await tester.tap(find.byIcon(Icons.add_circle));
+      });
+      await waitForText('Expense');
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Expense'));
+      });
+      await waitForText('Amount');
+      await tester.enterText(find.byType(TextFormField).first, '3.50');
+      await tester.enterText(find.byType(TextFormField).last, 'Coffee');
+      await tester.runAsync(() async {
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      });
+      await waitForText('16.50 EUR');
+      await tester.tap(find.byIcon(Icons.receipt_long_outlined).last);
+      await tester.pumpAndSettle();
+      expect(find.text('Coffee'), findsOneWidget);
+      expect(find.text('−3.50 EUR'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.home_outlined));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Planned payments'));
+      });
+      await waitForText('Add planned payment');
+      await tester.tap(find.text('Add planned payment'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).first, 'Internet');
+      await tester.enterText(find.byType(TextFormField).last, '7.00');
+      await tester.runAsync(() async {
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      });
+      await waitForText('Internet');
+      await tester.runAsync(() async {
+        final snapshot = await ledger.read();
+        expect(snapshot!.payments.single.amountMinor, 700);
+        expect(snapshot.payments.single.includeInBudget, true);
+      });
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await waitFor(find.textContaining('Reserved for payments: 7.00 EUR'));
 
-    await tester.runAsync(() async {
-      await tester.tap(find.byIcon(Icons.add_circle));
-    });
-    await waitForText('Expense');
-    await tester.runAsync(() async {
-      await tester.tap(find.text('Expense'));
-    });
-    await waitForText('Amount');
-    await tester.enterText(find.byType(TextFormField).first, '3.50');
-    await tester.enterText(find.byType(TextFormField).last, 'Coffee');
-    await tester.runAsync(() async {
-      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
-    });
-    await waitForText('16.50 EUR');
-    await tester.tap(find.byIcon(Icons.receipt_long_outlined).last);
-    await tester.pumpAndSettle();
-    expect(find.text('Coffee'), findsOneWidget);
-    expect(find.text('−3.50 EUR'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

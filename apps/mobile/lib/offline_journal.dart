@@ -5,6 +5,8 @@ import 'package:cryptography/cryptography.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:sqflite/sqflite.dart';
 
+import 'planned_payment.dart';
+
 typedef JournalEntry = Map<String, dynamic>;
 
 class LedgerSnapshot {
@@ -12,21 +14,40 @@ class LedgerSnapshot {
     required this.accounts,
     required this.operations,
     required this.syncedAt,
+    this.payments = const [],
   });
 
   factory LedgerSnapshot.fromJson(JournalEntry json) => LedgerSnapshot(
     accounts: (json['accounts'] as List).cast<JournalEntry>(),
     operations: (json['operations'] as List).cast<JournalEntry>(),
     syncedAt: DateTime.parse(json['synced_at'] as String),
+    payments: (json['payments'] as List? ?? [])
+        .cast<JournalEntry>()
+        .map(PlannedPayment.fromJson)
+        .toList(),
   );
 
   final List<JournalEntry> accounts;
   final List<JournalEntry> operations;
   final DateTime syncedAt;
+  final List<PlannedPayment> payments;
+
+  LedgerSnapshot updated({
+    List<JournalEntry>? accounts,
+    List<JournalEntry>? operations,
+    List<PlannedPayment>? payments,
+  }) => LedgerSnapshot(
+    accounts: accounts ?? this.accounts,
+    operations: operations ?? this.operations,
+    payments: payments ?? this.payments,
+    syncedAt: DateTime.now(),
+  );
 
   JournalEntry toJson() => {
     'accounts': accounts,
     'operations': operations,
+    if (payments.isNotEmpty)
+      'payments': payments.map((payment) => payment.toJson()).toList(),
     'synced_at': syncedAt.toUtc().toIso8601String(),
   };
 }

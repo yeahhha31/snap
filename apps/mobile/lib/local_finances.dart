@@ -5,6 +5,8 @@ import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
 import 'local_ledger.dart';
 import 'offline_journal.dart';
+import 'payments_page.dart';
+import 'planned_payment.dart';
 
 enum LocalSection { home, history, goals }
 
@@ -208,7 +210,12 @@ class _LocalFinancesState extends State<LocalFinances> {
               TextButton(onPressed: _reload, child: Text(text.financeRefresh)),
             ] else
               ...switch (section) {
-                LocalSection.home => _home(accounts, operations, text),
+                LocalSection.home => _home(
+                  accounts,
+                  operations,
+                  snapshot.data?.payments ?? [],
+                  text,
+                ),
                 LocalSection.history => _history(accounts, operations, text),
                 LocalSection.goals => _goals(accounts, text),
               },
@@ -221,23 +228,25 @@ class _LocalFinancesState extends State<LocalFinances> {
   List<Widget> _home(
     List<JournalEntry> accounts,
     List<JournalEntry> operations,
+    List<PlannedPayment> payments,
     AppLocalizations text,
   ) {
     final theme = Theme.of(context);
-    final active = _active(accounts);
-    final activeTotals = <String, (int, int)>{};
-    for (final row in active) {
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final activeTotals = <String, BigInt>{};
+    for (final row in _active(accounts)) {
+      if (row['include_in_balance'] != true) continue;
       final currency = row['currency'] as String;
-      final balance = row['balance_minor'] as int;
-      final previous = activeTotals[currency] ?? (0, 0);
-      activeTotals[currency] = (
-        previous.$1 + (row['include_in_balance'] == true ? balance : 0),
-        previous.$2 + (row['include_in_budget'] == true ? balance : 0),
-      );
+      activeTotals[currency] =
+          (activeTotals[currency] ?? BigInt.zero) +
+          BigInt.from(row['balance_minor'] as int);
     }
     final now = DateTime.now();
-    final monthEnd = DateTime(now.year, now.month + 1, 0);
-    final daysLeft = monthEnd.day - now.day + 1;
+    final budgets = monthBudget(
+      accounts: accounts,
+      payments: payments,
+      today: now,
+    );
     final byId = {for (final row in accounts) row['id']: row};
     final monthEntries = operations.where((entry) {
       final date = DateTime.parse(entry['occurred_at'] as String).toLocal();
@@ -282,30 +291,45 @@ class _LocalFinancesState extends State<LocalFinances> {
                 Text('—', style: theme.textTheme.displaySmall),
               for (final total in activeTotals.entries)
                 Text(
-                  _money(total.value.$1, total.key),
+                  _hidden
+                      ? '•••• ${total.key}'
+                      : formatExactMoney(total.value, total.key, locale),
                   style: theme.textTheme.displaySmall,
                 ),
             ],
           ),
         ),
       ),
-      if (activeTotals.isNotEmpty) ...[
+      if (budgets.isNotEmpty) ...[
         const SizedBox(height: 12),
         Card(
           child: Column(
             children: [
-              for (final total in activeTotals.entries)
+              for (final item in budgets.entries)
                 ListTile(
                   leading: const Icon(Icons.calendar_today_outlined),
                   title: Text(text.dailyBudget),
-                  subtitle: Text(text.toMonthEnd),
+                  subtitle: Text(
+                    [
+                      text.toMonthEnd,
+                      if (!_hidden && item.value.reserved > BigInt.zero)
+                        text.paymentReserved(
+                          formatExactMoney(
+                            item.value.reserved,
+                            item.key,
+                            locale,
+                          ),
+                        ),
+                      if (!_hidden && item.value.free.isNegative)
+                        text.budgetDeficit,
+                    ].join('\n'),
+                  ),
                   trailing: Text(
-                    _money(
-                      (total.value.$2 - total.value.$2 % daysLeft) ~/ daysLeft,
-                      total.key,
-                    ),
+                    _hidden
+                        ? '•••• ${item.key}'
+                        : formatExactMoney(item.value.daily, item.key, locale),
                     style: TextStyle(
-                      color: total.value.$2 < 0
+                      color: !_hidden && item.value.free.isNegative
                           ? theme.colorScheme.error
                           : null,
                     ),
@@ -315,6 +339,20 @@ class _LocalFinancesState extends State<LocalFinances> {
           ),
         ),
       ],
+      const SizedBox(height: 12),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.event_note_outlined),
+          title: Text(text.plannedPayments),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) =>
+                  PaymentsPage(ledger: widget.ledger, hideAmounts: _hidden),
+            ),
+          ),
+        ),
+      ),
       if (cashFlow.isNotEmpty) ...[
         const SizedBox(height: 20),
         Text(text.thisMonth, style: theme.textTheme.titleLarge),

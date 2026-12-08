@@ -126,5 +126,41 @@
   "cloudAccount": "Cloud account",
   "cloudLedger": "Cloud ledger",
   "localLoadFailed": "Could not open your finances on this device.",
-  "operationDate": "Transaction date"
+  "operationDate": "Transaction date",
+  "plannedPayments": "Planned payments",
+  "paymentAdd": "Add planned payment",
+  "paymentEdit": "Edit planned payment",
+  "paymentDue": "Payment date",
+  "paymentOnce": "Once",
+  "paymentDaily": "Daily",
+  "paymentFortnightly": "Every two weeks",
+  "paymentQuarterly": "Quarterly",
+  "paymentSemiannual": "Every six months",
+  "paymentYearly": "Yearly",
+  "paymentCustom": "Custom interval",
+  "paymentEveryDays": "Interval in days",
+  "paymentRequired": "Required payment",
+  "paymentOverdue": "Overdue",
+  "paymentConfirm": "Record as paid",
+  "paymentSkip": "Skip this payment",
+  "paymentNeedsAccount": "Add an account to schedule a payment.",
+  "budgetDeficit": "Budget deficit",
+  "paymentReserved": "Reserved for payments: {amount}",
+  "@paymentReserved": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentCategory": "Category",
+  "paymentPaused": "Paused",
+  "paymentCategoryLabel": "{category, select, rent {Rent} utilities {Utilities} internet {Internet} mobile {Mobile service} insurance {Insurance} education {Education} sport {Sports} transport {Transport} taxes {Taxes} medical {Medical expenses} other {Other}}",
+  "@paymentCategoryLabel": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  }
 }

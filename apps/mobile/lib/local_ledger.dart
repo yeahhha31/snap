@@ -3,8 +3,9 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import 'offline_journal.dart';
+import 'planned_payment.dart';
 
-enum LedgerInvalid implements Exception { account, operation, limit }
+enum LedgerInvalid implements Exception { account, operation, limit, payment }
 
 class LocalLedger extends ChangeNotifier {
   LocalLedger(this._journal);
@@ -14,36 +15,38 @@ class LocalLedger extends ChangeNotifier {
 
   Future<LedgerSnapshot?> read() async => (await _journal()).deviceLedger();
 
-  Future<void> _write(
-    LedgerSnapshot Function(List<JournalEntry>, List<JournalEntry>) update,
-  ) async {
+  Future<void> _write(LedgerSnapshot Function(LedgerSnapshot) update) async {
     await (await _journal()).updateDeviceLedger((current) {
-      final accounts = current?.accounts ?? [];
-      final operations = current?.operations ?? [];
-      final next = update(accounts, operations);
-      return identical(accounts, next.accounts) &&
-              identical(operations, next.operations)
-          ? current ?? next
-          : next;
+      return update(
+        current ??
+            LedgerSnapshot(
+              accounts: [],
+              operations: [],
+              syncedAt: DateTime.now(),
+            ),
+      );
     });
     notifyListeners();
   }
 
-  Future<void> createAccount(JournalEntry entry) =>
-      _write((accounts, operations) {
-        final opening = entry['opening_minor'] as int;
-        final id = entry['id'] as String;
-        if (accounts.any((row) => row['id'] == id)) {
-          throw LedgerInvalid.account;
-        }
-        return _snapshot([
-          ...accounts,
-          {...entry, 'balance_minor': _checkAmount(opening)},
-        ], operations);
-      });
+  Future<void> createAccount(JournalEntry entry) => _write((snapshot) {
+    final accounts = snapshot.accounts;
+    final opening = entry['opening_minor'] as int;
+    final id = entry['id'] as String;
+    if (accounts.any((row) => row['id'] == id)) {
+      throw LedgerInvalid.account;
+    }
+    return snapshot.updated(
+      accounts: [
+        ...accounts,
+        {...entry, 'balance_minor': _checkAmount(opening)},
+      ],
+    );
+  });
 
   Future<void> updateAccount(String id, JournalEntry settings) =>
-      _write((accounts, operations) {
+      _write((snapshot) {
+        final accounts = snapshot.accounts;
         final index = _accountIndex(accounts, id);
         final updated = [...accounts];
         final row = accounts[index];
@@ -59,10 +62,15 @@ class LocalLedger extends ChangeNotifier {
           ])
             if (settings.containsKey(field)) field: settings[field],
         };
-        return _snapshot(updated, operations);
+        return snapshot.updated(accounts: updated);
       });
 
-  Future<void> record(JournalEntry entry) => _write((accounts, operations) {
+  Future<void> record(JournalEntry entry) =>
+      _write((snapshot) => _record(snapshot, entry));
+
+  LedgerSnapshot _record(LedgerSnapshot snapshot, JournalEntry entry) {
+    final accounts = snapshot.accounts;
+    final operations = snapshot.operations;
     final existing = operations
         .where((operation) => operation['client_id'] == entry['client_id'])
         .firstOrNull;
@@ -70,7 +78,7 @@ class LocalLedger extends ChangeNotifier {
       if (jsonEncode(existing) != jsonEncode(entry)) {
         throw LedgerInvalid.operation;
       }
-      return _snapshot(accounts, operations);
+      return snapshot;
     }
 
     final source = _accountIndex(accounts, entry['account_id']);
@@ -103,17 +111,71 @@ class LocalLedger extends ChangeNotifier {
         throw LedgerInvalid.operation;
     }
 
-    return _snapshot(updated, [entry, ...operations]);
+    return snapshot.updated(
+      accounts: updated,
+      operations: [entry, ...operations],
+    );
+  }
+
+  Future<void> savePayment(
+    PlannedPayment payment, {
+    int? expectedRevision,
+  }) => _write((snapshot) {
+    final index = snapshot.payments.indexWhere((row) => row.id == payment.id);
+    final current = index < 0 ? null : snapshot.payments[index];
+    if (current?.revision != expectedRevision ||
+        payment.name.trim().isEmpty ||
+        payment.anchorDay < 1 ||
+        payment.anchorDay > 31 ||
+        payment.intervalDays < 1 ||
+        payment.intervalDays > 3650 ||
+        payment.due != calendarDay(payment.due)) {
+      throw LedgerInvalid.payment;
+    }
+    _positive(payment.amountMinor);
+    final account =
+        snapshot.accounts[_accountIndex(snapshot.accounts, payment.accountId)];
+    if (account['archived'] == true && !payment.archived) {
+      throw LedgerInvalid.account;
+    }
+    final saved = payment.copyWith(revision: (current?.revision ?? -1) + 1);
+    final payments = [...snapshot.payments];
+    if (index < 0) {
+      payments.add(saved);
+    } else {
+      payments[index] = saved;
+    }
+    return snapshot.updated(payments: payments);
   });
 
-  static LedgerSnapshot _snapshot(
-    List<JournalEntry> accounts,
-    List<JournalEntry> operations,
-  ) => LedgerSnapshot(
-    accounts: accounts,
-    operations: operations,
-    syncedAt: DateTime.now(),
-  );
+  Future<void> resolvePayment(
+    PlannedPayment expected,
+    PaymentAction action, {
+    int? amountMinor,
+    DateTime? now,
+  }) => _write((snapshot) {
+    final index = snapshot.payments.indexWhere((row) => row.id == expected.id);
+    if (index < 0) throw LedgerInvalid.payment;
+    final payment = snapshot.payments[index];
+    if (payment.revision != expected.revision ||
+        payment.archived ||
+        payment.paused) {
+      return snapshot;
+    }
+    final payments = [...snapshot.payments]..[index] = payment.advance();
+    final scheduled = snapshot.updated(payments: payments);
+    if (action == PaymentAction.skip) return scheduled;
+    return _record(scheduled, {
+      'client_id': 'payment/${payment.id}/${payment.revision}',
+      'kind': 'expense',
+      'account_id': payment.accountId,
+      'amount_minor': amountMinor ?? payment.amountMinor,
+      'occurred_at': (now ?? DateTime.now()).toUtc().toIso8601String(),
+      'note': payment.name,
+      'planned_payment_id': payment.id,
+      'payment_category': payment.category.name,
+    });
+  });
 
   static int _accountIndex(List<JournalEntry> accounts, Object? id) {
     final index = accounts.indexWhere((row) => row['id'] == id);

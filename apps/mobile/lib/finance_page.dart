@@ -10,7 +10,7 @@ import 'auth_page.dart';
 import 'l10n/app_localizations.dart';
 import 'offline_journal.dart';
 
-String _id() {
+String newLedgerId() {
   final random = Random.secure();
   final bytes = List.generate(16, (_) => random.nextInt(256));
   bytes[6] = (bytes[6] & 15) | 64;
@@ -35,24 +35,27 @@ int? minorUnits(String input, String currency) {
   return value == null || value.abs() > 1000000000000000 ? null : value;
 }
 
-String _rawMoney(int minor, String currency) {
+String moneyInput(int minor, String currency) {
   final precision = NumberFormat.simpleCurrency(name: currency).decimalDigits!;
   if (precision == 0) return minor.toString();
   final digits = minor.toString().padLeft(precision + 1, '0');
   return '${digits.substring(0, digits.length - precision)}.${digits.substring(digits.length - precision)}';
 }
 
-String formatMoney(int minor, String currency, String locale) {
+String formatMoney(int minor, String currency, String locale) =>
+    formatExactMoney(BigInt.from(minor), currency, locale);
+
+String formatExactMoney(BigInt minor, String currency, String locale) {
   final precision = NumberFormat.simpleCurrency(name: currency).decimalDigits!;
   final digits = minor.abs().toString().padLeft(precision + 1, '0');
   final format = NumberFormat.decimalPattern(locale);
-  final integer = format.format(
-    int.parse(digits.substring(0, digits.length - precision)),
-  );
+  final integerDigits = digits.substring(0, digits.length - precision);
+  final parsed = int.tryParse(integerDigits);
+  final integer = parsed == null ? integerDigits : format.format(parsed);
   final decimals = precision == 0
       ? ''
       : '${format.symbols.DECIMAL_SEP}${digits.substring(digits.length - precision)}';
-  return '${minor < 0 ? '−' : ''}$integer$decimals $currency';
+  return '${minor.isNegative ? '−' : ''}$integer$decimals $currency';
 }
 
 Map<String, String> operationKinds(AppLocalizations text) => {
@@ -396,7 +399,7 @@ class FinanceEditor extends StatefulWidget {
 
 class _FinanceEditorState extends State<FinanceEditor> {
   final _form = GlobalKey<FormState>();
-  final _idValue = _id();
+  final _idValue = newLedgerId();
   DateTime _time = DateTime.now();
 
   Future<void> _pickDate() async {
@@ -429,7 +432,7 @@ class _FinanceEditorState extends State<FinanceEditor> {
   final _note = TextEditingController();
   late final _target = TextEditingController(
     text: switch (widget.existing?['goal_target_minor']) {
-      final int target => _rawMoney(
+      final int target => moneyInput(
         target,
         widget.existing!['currency'] as String,
       ),
