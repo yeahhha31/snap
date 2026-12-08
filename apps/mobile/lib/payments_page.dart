@@ -455,153 +455,200 @@ class _PaymentEditorState extends State<_PaymentEditor> {
   Widget build(BuildContext context) {
     final text = AppLocalizations.of(context)!;
     final locale = Localizations.localeOf(context).toLanguageTag();
+    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
+        leading: const CloseButton(),
         title: Text(
-          widget.payment == null ? text.paymentAdd : text.paymentEdit,
+          widget.payment == null ? text.newPaymentTitle : text.paymentEdit,
         ),
       ),
       body: SafeArea(
-        child: Form(
-          key: _form,
-          child: ListView(
-            padding: const EdgeInsets.all(24),
-            children: [
-              TextFormField(
-                controller: _name,
-                maxLength: 100,
-                enabled: !_saving,
-                decoration: InputDecoration(labelText: text.setupName),
-                validator: (value) =>
-                    (value ?? '').trim().isEmpty ? text.authInvalid : null,
+        child: Theme(
+          data: theme.copyWith(
+            inputDecorationTheme: InputDecorationThemeData(
+              filled: true,
+              fillColor: theme.colorScheme.surface,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(16),
+                borderSide: BorderSide.none,
               ),
-              DropdownButtonFormField<String>(
-                isExpanded: true,
-                initialValue: _account,
-                decoration: InputDecoration(labelText: text.authAccount),
-                items: [
-                  for (final row in widget.accounts)
-                    if (row['archived'] != true ||
-                        row['id'] == widget.payment?.accountId)
-                      DropdownMenuItem(
-                        value: row['id'] as String,
-                        child: Text('${row['name']} · ${row['currency']}'),
-                      ),
-                ],
-                onChanged: _saving
-                    ? null
-                    : (value) => setState(() {
-                        final currency = _currency;
-                        _account = value!;
-                        if (currency != _currency) _amount.clear();
-                      }),
-              ),
-              TextFormField(
-                controller: _amount,
-                enabled: !_saving,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+            ),
+          ),
+          child: Form(
+            key: _form,
+            child: ListView(
+              padding: const EdgeInsets.all(24),
+              children: [
+                Center(
+                  child: CircleAvatar(
+                    radius: 32,
+                    backgroundColor: theme.colorScheme.secondaryContainer,
+                    child: Icon(switch (_category) {
+                      PaymentCategory.internet => Icons.wifi,
+                      PaymentCategory.mobile => Icons.smartphone_outlined,
+                      PaymentCategory.rent => Icons.home_outlined,
+                      _ => Icons.event_note_outlined,
+                    }, size: 30),
+                  ),
                 ),
-                decoration: InputDecoration(
-                  labelText: text.financeAmount,
-                  suffixText: _currency,
-                ),
-                validator: (value) =>
-                    (minorUnits(value ?? '', _currency) ?? 0) <= 0
-                    ? text.authInvalid
-                    : null,
-              ),
-              DropdownButtonFormField<PaymentCategory>(
-                isExpanded: true,
-                initialValue: _category,
-                decoration: InputDecoration(labelText: text.paymentCategory),
-                items: [
-                  for (final category in widget.categories)
-                    DropdownMenuItem(
-                      value: category,
-                      child: Text(_categoryLabel(category, text)),
-                    ),
-                ],
-                onChanged: _saving
-                    ? null
-                    : (value) => setState(() => _category = value!),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(text.paymentDue),
-                subtitle: Text(DateFormat.yMMMd(locale).format(_due)),
-                trailing: const Icon(Icons.calendar_today_outlined),
-                onTap: _saving ? null : _pickDate,
-              ),
-              DropdownButtonFormField<PaymentPeriod>(
-                isExpanded: true,
-                initialValue: _period,
-                decoration: InputDecoration(labelText: text.setupFrequency),
-                items: [
-                  for (final period in PaymentPeriod.values)
-                    DropdownMenuItem(
-                      value: period,
-                      child: Text(_periodLabel(period, text)),
-                    ),
-                ],
-                onChanged: _saving
-                    ? null
-                    : (value) => setState(() => _period = value!),
-              ),
-              if (_period == PaymentPeriod.custom)
+                const SizedBox(height: 16),
                 TextFormField(
-                  controller: _interval,
+                  controller: _name,
+                  maxLength: 100,
                   enabled: !_saving,
-                  maxLength: 4,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: text.paymentEveryDays),
-                  validator: (input) {
-                    final value = int.tryParse(input ?? '') ?? 0;
-                    return value < 1 || value > 3650 ? text.authInvalid : null;
-                  },
+                  decoration: InputDecoration(labelText: text.setupName),
+                  validator: (value) =>
+                      (value ?? '').trim().isEmpty ? text.authInvalid : null,
                 ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(text.paymentRequired),
-                value: _required,
-                onChanged: _saving
-                    ? null
-                    : (value) => setState(() => _required = value),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(text.financeForBudget),
-                value: _include,
-                onChanged: _saving
-                    ? null
-                    : (value) => setState(() => _include = value),
-              ),
-              if (widget.payment != null)
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(text.paymentPaused),
-                  value: _paused,
+                TextFormField(
+                  controller: _amount,
+                  enabled: !_saving,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: text.financeAmount,
+                    suffixText: _currency,
+                  ),
+                  validator: (value) =>
+                      (minorUnits(value ?? '', _currency) ?? 0) <= 0
+                      ? text.authInvalid
+                      : null,
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<PaymentCategory>(
+                  isExpanded: true,
+                  initialValue: _category,
+                  decoration: InputDecoration(labelText: text.paymentCategory),
+                  items: [
+                    for (final category in widget.categories)
+                      DropdownMenuItem(
+                        value: category,
+                        child: Text(_categoryLabel(category, text)),
+                      ),
+                  ],
                   onChanged: _saving
                       ? null
-                      : (value) => setState(() => _paused = value),
+                      : (value) => setState(() => _category = value!),
                 ),
-              if (widget.payment != null)
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(text.financeArchived),
-                  value: _archived,
+                const SizedBox(height: 12),
+                DropdownButtonFormField<PaymentPeriod>(
+                  isExpanded: true,
+                  initialValue: _period,
+                  decoration: InputDecoration(labelText: text.setupFrequency),
+                  items: [
+                    for (final period in PaymentPeriod.values)
+                      DropdownMenuItem(
+                        value: period,
+                        child: Text(_periodLabel(period, text)),
+                      ),
+                  ],
                   onChanged: _saving
                       ? null
-                      : (value) => setState(() => _archived = value),
+                      : (value) => setState(() => _period = value!),
                 ),
-              if (_failed)
-                Text(_limited ? text.plusFreeLimit : text.financeSaveFailed),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                child: Text(text.financeSave),
-              ),
-            ],
+                if (_period == PaymentPeriod.custom)
+                  TextFormField(
+                    controller: _interval,
+                    enabled: !_saving,
+                    maxLength: 4,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: text.paymentEveryDays,
+                    ),
+                    validator: (input) {
+                      final value = int.tryParse(input ?? '') ?? 0;
+                      return value < 1 || value > 3650
+                          ? text.authInvalid
+                          : null;
+                    },
+                  ),
+                const SizedBox(height: 12),
+                Card(
+                  child: ListTile(
+                    title: Text(text.paymentDue),
+                    subtitle: Text(DateFormat.yMMMd(locale).format(_due)),
+                    trailing: const Icon(Icons.calendar_today_outlined),
+                    onTap: _saving ? null : _pickDate,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  isExpanded: true,
+                  initialValue: _account,
+                  decoration: InputDecoration(labelText: text.authAccount),
+                  items: [
+                    for (final row in widget.accounts)
+                      if (row['archived'] != true ||
+                          row['id'] == widget.payment?.accountId)
+                        DropdownMenuItem(
+                          value: row['id'] as String,
+                          child: Text('${row['name']} · ${row['currency']}'),
+                        ),
+                  ],
+                  onChanged: _saving
+                      ? null
+                      : (value) => setState(() {
+                          final currency = _currency;
+                          _account = value!;
+                          if (currency != _currency) _amount.clear();
+                        }),
+                ),
+                const SizedBox(height: 12),
+                Card(
+                  child: Column(
+                    children: [
+                      CheckboxListTile(
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: Text(text.paymentRequired),
+                        value: _required,
+                        onChanged: _saving
+                            ? null
+                            : (value) =>
+                                  setState(() => _required = value ?? false),
+                      ),
+                      CheckboxListTile(
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: Text(text.financeForBudget),
+                        value: _include,
+                        onChanged: _saving
+                            ? null
+                            : (value) =>
+                                  setState(() => _include = value ?? false),
+                      ),
+                      if (widget.payment != null)
+                        CheckboxListTile(
+                          controlAffinity: ListTileControlAffinity.leading,
+                          title: Text(text.paymentPaused),
+                          value: _paused,
+                          onChanged: _saving
+                              ? null
+                              : (value) =>
+                                    setState(() => _paused = value ?? false),
+                        ),
+                      if (widget.payment != null)
+                        CheckboxListTile(
+                          controlAffinity: ListTileControlAffinity.leading,
+                          title: Text(text.financeArchived),
+                          value: _archived,
+                          onChanged: _saving
+                              ? null
+                              : (value) =>
+                                    setState(() => _archived = value ?? false),
+                        ),
+                    ],
+                  ),
+                ),
+                if (_failed)
+                  Text(_limited ? text.plusFreeLimit : text.financeSaveFailed),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: _saving ? null : _save,
+                  child: Text(text.financeSave),
+                ),
+              ],
+            ),
           ),
         ),
       ),

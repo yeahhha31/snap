@@ -384,5 +384,8 @@
   "plusUnlimitedAccounts": "Unlimited accounts and savings goals",
   "overviewUpcoming": "Upcoming payments",
   "overviewGoal": "My goal",
-  "goalRemaining": "Left to save"
+  "goalRemaining": "Left to save",
+  "newPaymentTitle": "New payment",
+  "debtRemaining": "Remaining to repay",
+  "debtRepaid": "Principal repaid"
 }

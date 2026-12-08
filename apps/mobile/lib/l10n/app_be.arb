@@ -307,5 +307,8 @@
   "plusUnlimitedAccounts": "Неабмежаваныя рахункі і назапашванні",
   "overviewUpcoming": "Бліжэйшыя плацяжы",
   "overviewGoal": "Мая мэта",
-  "goalRemaining": "Засталося назапасіць"
+  "goalRemaining": "Засталося назапасіць",
+  "newPaymentTitle": "Новы плацёж",
+  "debtRemaining": "Засталося пагасіць",
+  "debtRepaid": "Пагашана асноўнага доўгу"
 }

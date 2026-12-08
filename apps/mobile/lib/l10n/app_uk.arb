@@ -307,5 +307,8 @@
   "plusUnlimitedAccounts": "Необмежені рахунки й накопичення",
   "overviewUpcoming": "Найближчі платежі",
   "overviewGoal": "Моя ціль",
-  "goalRemaining": "Залишилося накопичити"
+  "goalRemaining": "Залишилося накопичити",
+  "newPaymentTitle": "Новий платіж",
+  "debtRemaining": "Залишилося погасити",
+  "debtRepaid": "Погашено основного боргу"
 }

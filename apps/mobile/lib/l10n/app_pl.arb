@@ -307,5 +307,8 @@
   "plusUnlimitedAccounts": "Konta i cele bez limitu",
   "overviewUpcoming": "Nadchodzące płatności",
   "overviewGoal": "Mój cel",
-  "goalRemaining": "Pozostało do celu"
+  "goalRemaining": "Pozostało do celu",
+  "newPaymentTitle": "Nowa płatność",
+  "debtRemaining": "Pozostało do spłaty",
+  "debtRepaid": "Spłacony kapitał"
 }

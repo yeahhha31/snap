@@ -307,5 +307,8 @@
   "plusUnlimitedAccounts": "Unbegrenzte Konten und Sparziele",
   "overviewUpcoming": "Anstehende Zahlungen",
   "overviewGoal": "Mein Ziel",
-  "goalRemaining": "Noch zu sparen"
+  "goalRemaining": "Noch zu sparen",
+  "newPaymentTitle": "Neue Zahlung",
+  "debtRemaining": "Noch zu tilgen",
+  "debtRepaid": "Getilgter Kreditbetrag"
 }
