@@ -1,6 +1,8 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'debt.dart';
+import 'debts_page.dart';
 import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
 import 'local_ledger.dart';
@@ -17,12 +19,16 @@ class LocalFinances extends StatefulWidget {
     required this.section,
     required this.onHistory,
     required this.onPreferences,
+    required this.hideAmounts,
+    required this.onToggleAmounts,
   });
 
   final LocalLedger ledger;
   final LocalSection section;
   final VoidCallback onHistory;
   final VoidCallback onPreferences;
+  final bool hideAmounts;
+  final VoidCallback onToggleAmounts;
 
   @override
   State<LocalFinances> createState() => _LocalFinancesState();
@@ -79,6 +85,7 @@ Future<void> openLocalQuickAdd(BuildContext context, LocalLedger ledger) async {
         'transfer': (Icons.swap_horiz, kinds['transfer']!),
       if (currencies.length > 1)
         'exchange': (Icons.currency_exchange, kinds['exchange']!),
+      'debt': (Icons.request_quote_outlined, text.debtAdd),
     },
   };
   final choice = await showModalBottomSheet<String>(
@@ -108,6 +115,10 @@ Future<void> openLocalQuickAdd(BuildContext context, LocalLedger ledger) async {
     ),
   );
   if (choice == null || !context.mounted) return;
+  if (choice == 'debt') {
+    await openDebtEditor(context, ledger, data!);
+    return;
+  }
   await _openEditor(
     context,
     ledger,
@@ -135,7 +146,7 @@ List<JournalEntry> _ordered(List<JournalEntry> operations) {
 
 class _LocalFinancesState extends State<LocalFinances> {
   late Future<LedgerSnapshot?> _data = widget.ledger.read();
-  bool _hidden = false;
+  bool get _hidden => widget.hideAmounts;
 
   @override
   void initState() {
@@ -214,6 +225,7 @@ class _LocalFinancesState extends State<LocalFinances> {
                   accounts,
                   operations,
                   snapshot.data?.payments ?? [],
+                  snapshot.data?.debts ?? [],
                   text,
                 ),
                 LocalSection.history => _history(accounts, operations, text),
@@ -229,6 +241,7 @@ class _LocalFinancesState extends State<LocalFinances> {
     List<JournalEntry> accounts,
     List<JournalEntry> operations,
     List<PlannedPayment> payments,
+    List<Debt> debts,
     AppLocalizations text,
   ) {
     final theme = Theme.of(context);
@@ -245,6 +258,7 @@ class _LocalFinancesState extends State<LocalFinances> {
     final budgets = monthBudget(
       accounts: accounts,
       payments: payments,
+      debts: debts,
       today: now,
     );
     final byId = {for (final row in accounts) row['id']: row};
@@ -278,7 +292,7 @@ class _LocalFinancesState extends State<LocalFinances> {
                   Expanded(child: Text(text.totalBalance)),
                   IconButton(
                     tooltip: _hidden ? text.showAmounts : text.hideAmounts,
-                    onPressed: () => setState(() => _hidden = !_hidden),
+                    onPressed: widget.onToggleAmounts,
                     icon: Icon(
                       _hidden
                           ? Icons.visibility_off_outlined
@@ -349,6 +363,20 @@ class _LocalFinancesState extends State<LocalFinances> {
             MaterialPageRoute(
               builder: (_) =>
                   PaymentsPage(ledger: widget.ledger, hideAmounts: _hidden),
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 12),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.request_quote_outlined),
+          title: Text(text.debtsTitle),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) =>
+                  DebtsPage(ledger: widget.ledger, hideAmounts: _hidden),
             ),
           ),
         ),
@@ -446,7 +474,13 @@ class _LocalFinancesState extends State<LocalFinances> {
     final locale = Localizations.localeOf(context).toLanguageTag();
     final dateFormat = DateFormat.yMMMd(locale);
     final byId = {for (final row in accounts) row['id']: row};
-    final kinds = operationKinds(text);
+    final kinds = {
+      ...operationKinds(text),
+      'debt_in': text.debtPrincipalIn,
+      'debt_out': text.debtPrincipalOut,
+      'debt_cost_in': text.debtCostIn,
+      'debt_cost_out': text.debtCostOut,
+    };
     if (operations.isEmpty) return [Text(text.historyDescription)];
     return [
       Card(
@@ -455,14 +489,23 @@ class _LocalFinancesState extends State<LocalFinances> {
             for (final entry in operations)
               ListTile(
                 leading: Icon(switch (entry['kind']) {
-                  'income' => Icons.arrow_downward,
-                  'expense' => Icons.arrow_upward,
+                  'income' ||
+                  'debt_in' ||
+                  'debt_cost_in' => Icons.arrow_downward,
+                  'expense' ||
+                  'debt_out' ||
+                  'debt_cost_out' => Icons.arrow_upward,
                   _ => Icons.swap_horiz,
                 }),
                 title: Text(entry['note'] as String? ?? kinds[entry['kind']]!),
                 subtitle: Text(
                   [
                     if (entry['note'] != null) kinds[entry['kind']]!,
+                    if (entry['interest_minor'] case final int interest
+                        when interest > 0)
+                      '${text.debtInterest}: ${_money(interest, byId[entry['account_id']]!['currency'] as String)}',
+                    if (entry['fee_minor'] case final int fee when fee > 0)
+                      '${text.debtFee}: ${_money(fee, byId[entry['account_id']]!['currency'] as String)}',
                     byId[entry['account_id']]!['name'] as String,
                     if (entry['destination_id'] != null)
                       byId[entry['destination_id']]!['name'] as String,
@@ -473,7 +516,13 @@ class _LocalFinancesState extends State<LocalFinances> {
                 ),
                 trailing: Text(
                   _money(
-                    (entry['kind'] == 'expense' ? -1 : 1) *
+                    (const {
+                              'expense',
+                              'debt_out',
+                              'debt_cost_out',
+                            }.contains(entry['kind'])
+                            ? -1
+                            : 1) *
                         (entry['amount_minor'] as int),
                     byId[entry['account_id']]!['currency'] as String,
                   ),

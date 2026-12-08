@@ -2,10 +2,17 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import 'debt.dart';
 import 'offline_journal.dart';
 import 'planned_payment.dart';
 
-enum LedgerInvalid implements Exception { account, operation, limit, payment }
+enum LedgerInvalid implements Exception {
+  account,
+  operation,
+  limit,
+  payment,
+  debt,
+}
 
 class LocalLedger extends ChangeNotifier {
   LocalLedger(this._journal);
@@ -89,8 +96,12 @@ class LocalLedger extends ChangeNotifier {
     final updated = [...accounts];
     switch (kind) {
       case 'income':
+      case 'debt_in':
+      case 'debt_cost_in':
         _change(updated, source, amount);
       case 'expense':
+      case 'debt_out':
+      case 'debt_cost_out':
         _change(updated, source, -amount);
       case 'transfer':
       case 'exchange':
@@ -176,6 +187,154 @@ class LocalLedger extends ChangeNotifier {
       'payment_category': payment.category.name,
     });
   });
+
+  Future<void> saveDebt(
+    Debt debt, {
+    int? expectedRevision,
+    bool recordFunding = false,
+    DateTime? now,
+  }) => _write((snapshot) {
+    final debts = [...snapshot.debts];
+    final index = debts.indexWhere((row) => row.id == debt.id);
+    final current = index < 0 ? null : debts[index];
+    _checkAmount(debt.originalMinor);
+    _checkAmount(debt.duePrincipalMinor);
+    _checkAmount(debt.dueCostsMinor);
+    if (current?.revision != expectedRevision ||
+        debt.name.trim().isEmpty ||
+        debt.originalMinor <= 0 ||
+        debt.outstandingMinor < 0 ||
+        debt.outstandingMinor > debt.originalMinor ||
+        debt.duePrincipalMinor < 0 ||
+        debt.duePrincipalMinor > debt.outstandingMinor ||
+        debt.dueCostsMinor < 0 ||
+        (debt.due == null) !=
+            (debt.duePrincipalMinor + debt.dueCostsMinor == 0) ||
+        (debt.due != null && debt.due != calendarDay(debt.due!)) ||
+        (current != null &&
+            (current.moneyLent != debt.moneyLent ||
+                current.currency != debt.currency ||
+                current.outstandingMinor != debt.outstandingMinor)) ||
+        (recordFunding &&
+            (current != null || debt.outstandingMinor != debt.originalMinor))) {
+      throw LedgerInvalid.debt;
+    }
+    _checkAmount(debt.duePrincipalMinor + debt.dueCostsMinor);
+    _validateDebtAccount(snapshot, debt, allowArchived: debt.archived);
+    final saved = debt.copyWith(revision: (current?.revision ?? -1) + 1);
+    if (index < 0) {
+      debts.add(saved);
+    } else {
+      debts[index] = saved;
+    }
+    final updated = snapshot.updated(debts: debts);
+    if (!recordFunding) return updated;
+    return _record(
+      updated,
+      _debtEntry(
+        debt,
+        'funding',
+        debt.moneyLent ? 'debt_out' : 'debt_in',
+        debt.originalMinor,
+        now ?? DateTime.now(),
+      ),
+    );
+  });
+
+  Future<void> settleDebt(
+    Debt expected, {
+    required int principalMinor,
+    required int interestMinor,
+    required int feeMinor,
+    DateTime? now,
+  }) => _write((snapshot) {
+    final debts = [...snapshot.debts];
+    final index = debts.indexWhere((row) => row.id == expected.id);
+    if (index < 0) throw LedgerInvalid.debt;
+    final debt = debts[index];
+    final cost = _checkAmount(interestMinor) + _checkAmount(feeMinor);
+    if (debt.revision != expected.revision ||
+        debt.archived ||
+        principalMinor < 0 ||
+        principalMinor > debt.outstandingMinor ||
+        interestMinor < 0 ||
+        feeMinor < 0 ||
+        (principalMinor == 0 && cost == 0)) {
+      throw LedgerInvalid.debt;
+    }
+    _checkAmount(principalMinor + cost);
+    _validateDebtAccount(snapshot, debt);
+
+    final duePrincipal = (debt.duePrincipalMinor - principalMinor).clamp(
+      0,
+      debt.duePrincipalMinor,
+    );
+    final dueCosts = (debt.dueCostsMinor - cost).clamp(0, debt.dueCostsMinor);
+    debts[index] = debt.copyWith(
+      outstandingMinor: debt.outstandingMinor - principalMinor,
+      duePrincipalMinor: duePrincipal,
+      dueCostsMinor: dueCosts,
+      clearDue: duePrincipal == 0 && dueCosts == 0,
+      revision: debt.revision + 1,
+    );
+    final date = now ?? DateTime.now();
+    var updated = snapshot.updated(debts: debts);
+    if (principalMinor > 0) {
+      updated = _record(
+        updated,
+        _debtEntry(
+          debt,
+          'principal',
+          debt.moneyLent ? 'debt_in' : 'debt_out',
+          principalMinor,
+          date,
+        ),
+      );
+    }
+    if (cost > 0) {
+      updated = _record(updated, {
+        ..._debtEntry(
+          debt,
+          'cost',
+          debt.moneyLent ? 'debt_cost_in' : 'debt_cost_out',
+          cost,
+          date,
+        ),
+        'interest_minor': interestMinor,
+        'fee_minor': feeMinor,
+      });
+    }
+    return updated;
+  });
+
+  static JournalEntry _debtEntry(
+    Debt debt,
+    String part,
+    String kind,
+    int amount,
+    DateTime date,
+  ) => {
+    'client_id': 'debt/${debt.id}/${debt.revision}/$part',
+    'kind': kind,
+    'account_id': debt.accountId,
+    'amount_minor': amount,
+    'occurred_at': date.toUtc().toIso8601String(),
+    'note': debt.name,
+    'debt_id': debt.id,
+  };
+
+  static void _validateDebtAccount(
+    LedgerSnapshot snapshot,
+    Debt debt, {
+    bool allowArchived = false,
+  }) {
+    final row =
+        snapshot.accounts[_accountIndex(snapshot.accounts, debt.accountId)];
+    if (row['currency'] != debt.currency ||
+        (row['archived'] == true && !allowArchived)) {
+      throw LedgerInvalid.account;
+    }
+  }
 
   static int _accountIndex(List<JournalEntry> accounts, Object? id) {
     final index = accounts.indexWhere((row) => row['id'] == id);

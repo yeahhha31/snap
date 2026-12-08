@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'debt.dart';
+
 enum PaymentPeriod {
   once,
   daily,
@@ -164,6 +166,7 @@ Map<String, ({BigInt free, BigInt reserved, BigInt daily})> monthBudget({
   required Iterable<Map<String, dynamic>> accounts,
   required Iterable<PlannedPayment> payments,
   required DateTime today,
+  Iterable<Debt> debts = const [],
 }) {
   final lastDay = DateTime.utc(today.year, today.month + 1, 0);
   final remaining = BigInt.from(lastDay.day - today.day + 1);
@@ -191,6 +194,23 @@ Map<String, ({BigInt free, BigInt reserved, BigInt daily})> monthBudget({
         (reserves[currency] ?? BigInt.zero) +
         BigInt.from(payment.amountMinor) *
             BigInt.from(payment.occurrencesThrough(lastDay));
+  }
+  for (final debt in debts) {
+    final account = eligible[debt.accountId];
+    final due = debt.due;
+    if (debt.moneyLent ||
+        debt.archived ||
+        due == null ||
+        due.isAfter(lastDay) ||
+        account?['currency'] != debt.currency) {
+      continue;
+    }
+    reserves.update(
+      debt.currency,
+      (current) =>
+          current + BigInt.from(debt.duePrincipalMinor + debt.dueCostsMinor),
+      ifAbsent: () => BigInt.from(debt.duePrincipalMinor + debt.dueCostsMinor),
+    );
   }
   return balances.map((currency, balance) {
     final reserved = reserves[currency] ?? BigInt.zero;

@@ -162,5 +162,37 @@
         "type": "String"
       }
     }
+  },
+  "debtsTitle": "Loans and debts",
+  "debtAdd": "Add loan or debt",
+  "debtEdit": "Edit loan or debt",
+  "debtsEmpty": "No loans or debts yet.",
+  "debtNeedsAccount": "Add a financial account to track a debt.",
+  "debtType": "Debt type",
+  "debtCounterparty": "Lender or borrower",
+  "debtOriginal": "Original principal",
+  "debtOutstanding": "Outstanding principal",
+  "debtNextPayment": "Next payment",
+  "debtClearDue": "Clear next payment",
+  "debtPrincipal": "Principal",
+  "debtCosts": "Interest and fees",
+  "debtInterest": "Interest",
+  "debtFee": "Fees",
+  "debtNote": "Notes",
+  "debtFunding": "Record the original funds on this account",
+  "debtSettled": "Settled",
+  "debtRepay": "Record repayment",
+  "debtReceive": "Record repayment received",
+  "debtPrincipalIn": "Debt principal received",
+  "debtPrincipalOut": "Debt principal paid",
+  "debtCostIn": "Debt interest and fees received",
+  "debtCostOut": "Debt interest and fees paid",
+  "debtTypeLabel": "{type, select, loan {Loan} bank {Bank loan} installment {Installment plan} mortgage {Mortgage} auto {Auto loan} creditCard {Credit card} lease {Lease} personal {Personal debt} lent {Money lent} other {Custom type}}",
+  "@debtTypeLabel": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
   }
 }

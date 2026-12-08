@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'auth_client.dart';
 import 'auth_page.dart';
+import 'debts_page.dart';
 import 'finance_page.dart';
+import 'payments_page.dart';
 import 'l10n/app_localizations.dart';
 import 'local_finances.dart';
 import 'local_ledger.dart';
@@ -33,6 +35,7 @@ class _SnapShellState extends State<SnapShell> {
   static const _quickIndex = 2;
   int _destination = 0;
   bool _quickOpen = false;
+  bool _hideAmounts = false;
 
   Future<void> _selectDestination(int index) async {
     if (index != _quickIndex) {
@@ -100,7 +103,8 @@ class _SnapShellState extends State<SnapShell> {
     final ledger = widget.ledger;
     final preferences = _Preferences(
       auth: widget.auth,
-      deviceLedger: ledger != null,
+      ledger: ledger,
+      hideAmounts: _hideAmounts,
       themeMode: widget.themeMode,
       language: widget.language,
       onThemeChanged: widget.onThemeChanged,
@@ -120,6 +124,9 @@ class _SnapShellState extends State<SnapShell> {
                       3 => LocalSection.goals,
                       _ => LocalSection.home,
                     },
+                    hideAmounts: _hideAmounts,
+                    onToggleAmounts: () =>
+                        setState(() => _hideAmounts = !_hideAmounts),
                     onHistory: () => _selectDestination(1),
                     onPreferences: () => _selectDestination(4),
                   ),
@@ -243,7 +250,8 @@ class _Overview extends StatelessWidget {
 class _Preferences extends StatelessWidget {
   const _Preferences({
     required this.auth,
-    required this.deviceLedger,
+    required this.ledger,
+    required this.hideAmounts,
     required this.themeMode,
     required this.language,
     required this.onThemeChanged,
@@ -260,7 +268,8 @@ class _Preferences extends StatelessWidget {
   };
 
   final AuthClient? auth;
-  final bool deviceLedger;
+  final LocalLedger? ledger;
+  final bool hideAmounts;
   final ThemeMode themeMode;
   final String language;
   final ValueChanged<ThemeMode> onThemeChanged;
@@ -269,11 +278,40 @@ class _Preferences extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = AppLocalizations.of(context)!;
+    final deviceLedger = ledger != null;
     return _Pane(
-      heading: text.preferences,
+      heading: deviceLedger ? text.more : text.preferences,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (ledger case final local?) ...[
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.request_quote_outlined),
+                title: Text(text.debtsTitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        DebtsPage(ledger: local, hideAmounts: hideAmounts),
+                  ),
+                ),
+              ),
+            ),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.event_note_outlined),
+                title: Text(text.plannedPayments),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        PaymentsPage(ledger: local, hideAmounts: hideAmounts),
+                  ),
+                ),
+              ),
+            ),
+          ],
           if (deviceLedger)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),

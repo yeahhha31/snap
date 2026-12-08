@@ -11,7 +11,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
   testWidgets(
-    'an offline installation records expenses and reserves planned payments',
+    'an offline installation records expenses, payments and debt settlements',
     (tester) async {
       tester.view.physicalSize = const Size(430, 930);
       tester.view.devicePixelRatio = 1;
@@ -111,6 +111,40 @@ void main() {
       tester.state<NavigatorState>(find.byType(Navigator)).pop();
       await waitFor(find.textContaining('Reserved for payments: 7.00 EUR'));
 
+      await tester.runAsync(() async {
+        await tester.tap(find.byIcon(Icons.add_circle));
+      });
+      await waitForText('Add loan or debt');
+      await tester.runAsync(
+        () async => tester.tap(find.text('Add loan or debt')),
+      );
+      await waitForText('Outstanding principal');
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), 'Test loan');
+      await tester.enterText(fields.at(2), '10.00');
+      final saveDebt = find.widgetWithText(FilledButton, 'Save');
+      await tester.ensureVisible(saveDebt);
+      await tester.runAsync(() async => tester.tap(saveDebt));
+      await waitForText('Loans and debts');
+      await tester.runAsync(
+        () async => tester.tap(find.text('Loans and debts')),
+      );
+      await waitForText('Test loan');
+      await tester.tap(find.text('Test loan'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Record repayment'));
+      await waitForText('Interest');
+      await tester.enterText(fields.at(0), '2.00');
+      await tester.enterText(fields.at(1), '0.50');
+      await tester.runAsync(() async => tester.tap(saveDebt));
+      await waitForText('8.00 EUR');
+
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await waitForText('14.00 EUR');
+      await tester.tap(find.byIcon(Icons.receipt_long_outlined).last);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Debt principal paid'), findsOneWidget);
+      expect(find.textContaining('Interest: 0.50 EUR'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
