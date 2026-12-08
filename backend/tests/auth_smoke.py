@@ -184,6 +184,31 @@ assert not next(
 )["archived"]
 
 
+device_sync = f"{api}/api/v1/device-sync/{user['id']}"
+call(device_sync, expected=401)
+assert call(device_sync, bearer=access)["revision"] == 0
+device_snapshot = {
+    "synced_at": "2026-01-03T12:15:00Z",
+    "accounts": [{"id": source_id, "balance_minor": 9700}],
+    "operations": [operation],
+}
+upload = {"base_revision": 0, "snapshot": device_snapshot}
+first_sync = call(device_sync, method="PUT", data=upload, bearer=access)
+assert first_sync["revision"] == 1
+assert first_sync == call(device_sync, method="PUT", data=upload, bearer=access)
+updated_sync = {"base_revision": 1, "snapshot": {**device_snapshot, "operations": []}}
+second_sync = call(device_sync, method="PUT", data=updated_sync, bearer=access)
+assert second_sync["revision"] == 2 and second_sync["snapshot"]["operations"] == []
+call(
+    device_sync,
+    method="PUT",
+    data={**upload, "base_revision": 1},
+    bearer=access,
+    expected=409,
+)
+assert call(device_sync, bearer=access) == second_sync
+
+
 refreshed = call(
     f"{auth}/session/refresh", data={"refresh_token": session["refresh_token"]}
 )
@@ -221,6 +246,10 @@ other = call(f"{auth}/login", data={"email": email, "password": password})[
 ]
 assert call(accounts, bearer=other)["items"] == []
 assert call(setup, bearer=other)["name"] is None
+call(device_sync, bearer=other, expected=403)
+call(device_sync, method="PUT", data=upload, bearer=other, expected=403)
+other_id = call(f"{auth}/me", bearer=other)["id"]
+assert call(f"{api}/api/v1/device-sync/{other_id}", bearer=other)["revision"] == 0
 call(settings, method="PUT", data={"name": "No access"}, bearer=other, expected=404)
 call(
     operations,
@@ -228,4 +257,6 @@ call(
     bearer=other,
     expected=404,
 )
-print("Auth, Snap Setup, financial postings, idempotency and account isolation passed")
+print(
+    "Auth, Snap Setup, financial postings, idempotency, device sync and account isolation passed"
+)

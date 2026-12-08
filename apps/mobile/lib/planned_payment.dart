@@ -205,11 +205,19 @@ Map<String, ({BigInt free, BigInt reserved, BigInt daily})> monthBudget({
         account?['currency'] != debt.currency) {
       continue;
     }
+    final reserve = debt.schedule.isEmpty
+        ? BigInt.from(debt.duePrincipalMinor) + BigInt.from(debt.dueCostsMinor)
+        : debt.schedule
+              .where((row) => !row.date.isAfter(lastDay))
+              .fold(
+                BigInt.zero,
+                (total, row) =>
+                    total + BigInt.from(row.principal) + BigInt.from(row.costs),
+              );
     reserves.update(
       debt.currency,
-      (current) =>
-          current + BigInt.from(debt.duePrincipalMinor + debt.dueCostsMinor),
-      ifAbsent: () => BigInt.from(debt.duePrincipalMinor + debt.dueCostsMinor),
+      (current) => current + reserve,
+      ifAbsent: () => reserve,
     );
   }
   return balances.map((currency, balance) {

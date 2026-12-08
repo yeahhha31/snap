@@ -196,6 +196,57 @@ class OfflineJournal {
 
   Future<LedgerSnapshot?> deviceLedger() => snapshot(_deviceScope);
 
+  static const _syncScope = 'device-sync-v1';
+  static const _recoveryScope = 'device-sync-recovery-v1';
+
+  Future<JournalEntry?> deviceSyncState() async {
+    final database = await _database;
+    final rows = await database.query(
+      'snapshot',
+      where: 'scope = ?',
+      whereArgs: [_syncScope],
+    );
+    return rows.isEmpty
+        ? null
+        : _open(_syncScope, 'snapshot', rows.single['encrypted']);
+  }
+
+  Future<void> saveDeviceSyncState(JournalEntry metadata) async {
+    final database = await _database;
+    final encrypted = await _seal(_syncScope, 'snapshot', metadata);
+    await database.insert('snapshot', {
+      'scope': _syncScope,
+      'encrypted': encrypted,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<bool> restoreDeviceSync(
+    LedgerSnapshot remote,
+    JournalEntry metadata,
+    bool Function(LedgerSnapshot?) isExpected,
+  ) async {
+    final database = await _database;
+    return database.transaction((transaction) async {
+      final current = await _readSnapshot(transaction, _deviceScope);
+      if (!isExpected(current)) return false;
+      final rows = <String, JournalEntry>{
+        _deviceScope: remote.toJson(),
+        _syncScope: metadata,
+        if (current != null) _recoveryScope: current.toJson(),
+      };
+      for (final entry in rows.entries) {
+        final encrypted = await _seal(entry.key, 'snapshot', entry.value);
+        await transaction.insert('snapshot', {
+          'scope': entry.key,
+          'encrypted': encrypted,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      return true;
+    });
+  }
+
+  Future<LedgerSnapshot?> deviceRecovery() => snapshot(_recoveryScope);
+
   Future<void> enqueue(String scope, JournalEntry entry) async {
     final id = entry['client_id'] as String;
     final encrypted = await _seal(scope, id, entry);

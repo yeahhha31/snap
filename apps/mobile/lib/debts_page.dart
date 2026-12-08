@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'debt.dart';
+import 'debt_schedule_page.dart';
 import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
 import 'local_ledger.dart';
@@ -156,6 +157,11 @@ class _DebtsPageState extends State<DebtsPage> {
           shrinkWrap: true,
           children: [
             if (debt.note.isNotEmpty) ListTile(title: Text(debt.note)),
+            ListTile(
+              leading: const Icon(Icons.calendar_month_outlined),
+              title: Text(text.debtSchedule),
+              onTap: () => Navigator.pop(context, 'schedule'),
+            ),
             if (!debt.archived && !debt.isSettled && activeAccount)
               ListTile(
                 leading: const Icon(Icons.receipt_long_outlined),
@@ -174,6 +180,16 @@ class _DebtsPageState extends State<DebtsPage> {
     if (!mounted) return;
     if (action == 'edit') {
       await openDebtEditor(context, widget.ledger, snapshot, debt: debt);
+    } else if (action == 'schedule') {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => DebtSchedulePage(
+            debt: debt,
+            ledger: widget.ledger,
+            hideAmounts: widget.hideAmounts,
+          ),
+        ),
+      );
     } else if (action == 'settle') {
       await Navigator.of(context).push<void>(
         MaterialPageRoute(
@@ -397,7 +413,7 @@ class _DebtEditorState extends State<_DebtEditor> {
               subtitle: _due == null
                   ? null
                   : Text(DateFormat.yMMMd(locale).format(_due!)),
-              trailing: _due == null
+              trailing: _due == null || widget.debt?.schedule.isNotEmpty == true
                   ? const Icon(Icons.date_range_outlined)
                   : IconButton(
                       tooltip: text.debtClearDue,
@@ -406,9 +422,11 @@ class _DebtEditorState extends State<_DebtEditor> {
                           : () => setState(() => _due = null),
                       icon: const Icon(Icons.clear),
                     ),
-              onTap: _saving ? null : _pickDate,
+              onTap: _saving || widget.debt?.schedule.isNotEmpty == true
+                  ? null
+                  : _pickDate,
             ),
-            if (_due != null) ...[
+            if (_due != null && widget.debt?.schedule.isNotEmpty != true) ...[
               _amountField(
                 context,
                 _duePrincipal,

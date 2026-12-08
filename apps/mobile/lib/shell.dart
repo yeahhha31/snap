@@ -4,6 +4,8 @@ import 'analytics_page.dart';
 import 'auth_client.dart';
 import 'auth_page.dart';
 import 'debts_page.dart';
+import 'device_sync.dart';
+import 'device_sync_page.dart';
 import 'finance_page.dart';
 import 'payments_page.dart';
 import 'l10n/app_localizations.dart';
@@ -15,6 +17,7 @@ class SnapShell extends StatefulWidget {
     super.key,
     this.auth,
     this.ledger,
+    this.deviceSync,
     required this.themeMode,
     required this.language,
     required this.onThemeChanged,
@@ -23,6 +26,7 @@ class SnapShell extends StatefulWidget {
 
   final AuthClient? auth;
   final LocalLedger? ledger;
+  final DeviceSync? deviceSync;
   final ThemeMode themeMode;
   final String language;
   final ValueChanged<ThemeMode> onThemeChanged;
@@ -104,6 +108,7 @@ class _SnapShellState extends State<SnapShell> {
     final ledger = widget.ledger;
     final preferences = _Preferences(
       auth: widget.auth,
+      deviceSync: widget.deviceSync,
       ledger: ledger,
       hideAmounts: _hideAmounts,
       themeMode: widget.themeMode,
@@ -251,6 +256,7 @@ class _Overview extends StatelessWidget {
 class _Preferences extends StatelessWidget {
   const _Preferences({
     required this.auth,
+    required this.deviceSync,
     required this.ledger,
     required this.hideAmounts,
     required this.themeMode,
@@ -269,6 +275,7 @@ class _Preferences extends StatelessWidget {
   };
 
   final AuthClient? auth;
+  final DeviceSync? deviceSync;
   final LocalLedger? ledger;
   final bool hideAmounts;
   final ThemeMode themeMode;
@@ -330,6 +337,17 @@ class _Preferences extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(text.deviceStorage),
+            ),
+          if (deviceSync case final sync?)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.cloud_sync_outlined),
+                title: Text(text.deviceSyncTitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(builder: (_) => DeviceSyncPage(sync: sync)),
+                ),
+              ),
             ),
           if (auth case final client?) ...[
             Card(

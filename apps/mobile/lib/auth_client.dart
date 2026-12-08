@@ -102,7 +102,7 @@ class AuthClient {
 
   Future<void> confirmRegistration(String token, String password) async {
     await _call(
-      'register/confirm',
+      'auth/register/confirm',
       payload: {'token': token, 'password': password},
     );
   }
@@ -113,7 +113,7 @@ class AuthClient {
 
   Future<void> confirmReset(String token, String password) async {
     await _call(
-      'password/reset/confirm',
+      'auth/password/reset/confirm',
       payload: {'token': token, 'password': password},
     );
   }
@@ -174,6 +174,19 @@ class AuthClient {
   }) async {
     await _authorized('operations', payload: entry, owner: owner);
   }
+
+  Future<Map<String, dynamic>> deviceSync(
+    String owner, {
+    Map<String, dynamic>? snapshot,
+    int? baseRevision,
+  }) => _authorized(
+    'device-sync/${Uri.parse(owner).pathSegments.single}',
+    owner: owner,
+    method: snapshot == null ? 'GET' : 'PUT',
+    payload: snapshot == null
+        ? null
+        : {'base_revision': baseRevision, 'snapshot': snapshot},
+  );
 
   Future<Map<String, dynamic>> _authorized(
     String path, {

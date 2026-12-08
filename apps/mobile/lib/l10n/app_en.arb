@@ -206,5 +206,57 @@
         "type": "String"
       }
     }
+  },
+  "debtSchedule": "Repayment schedule",
+  "scheduleLastDate": "Expected last payment",
+  "loanAnnuity": "Annuity",
+  "loanDifferentiated": "Differentiated",
+  "scheduleAddPayment": "Add installment",
+  "scheduleEstimate": "Fixed-rate calculations are estimates. Use a manual schedule for the amounts in your contract.",
+  "scheduleApply": "Apply to draft",
+  "loanMonths": "Months remaining (1–600)",
+  "loanAnnualRate": "Annual interest rate (%)",
+  "advancedAnalytics": "Advanced analytics",
+  "analyticsPeriod": "Period",
+  "analyticsAllAccounts": "All accounts",
+  "analyticsNonCash": "Non-cash",
+  "analyticsCashFlow": "Cash flow",
+  "analyticsPreviousExpenses": "Expenses in comparison period",
+  "analyticsChange": "Change from comparison period",
+  "analyticsAverage": "Average purchase",
+  "analyticsLargest": "Largest purchase",
+  "analyticsNoSpendDays": "Days without expenses",
+  "analyticsPeakWeekday": "Highest-spend weekday",
+  "analyticsTodayBalances": "Current balances",
+  "analyticsNetWorth": "Net worth",
+  "analyticsHeatmap": "Spending calendar",
+  "deviceSyncTitle": "Cloud sync",
+  "deviceSyncInfo": "Sync sends your device ledger to Snap Cloud. It includes accounts, transactions, savings, planned payments and debts. You can pause it at any time.",
+  "deviceSyncEnable": "Enable sync",
+  "deviceSyncNow": "Sync now",
+  "deviceSyncPause": "Pause sync",
+  "syncConflictLocal": "This device",
+  "syncConflictCloud": "Cloud version",
+  "syncKeepLocal": "Keep this device",
+  "syncKeepLocalInfo": "This device becomes the latest cloud version. The preceding cloud version stays in the server history.",
+  "syncKeepCloud": "Restore cloud version",
+  "syncKeepCloudInfo": "The cloud version will replace this device’s ledger. The previous local ledger can be recovered here.",
+  "syncRecover": "Recover previous local ledger",
+  "syncRecoverInfo": "The previous local ledger will replace the active copy. The current copy becomes the recovery copy.",
+  "analyticsPeriodLabel": "{period, select, today {Today} yesterday {Yesterday} week {Week} month {Month} quarter {Quarter} halfYear {Half year} year {Year} all {All time} custom {Custom} other {—}}",
+  "deviceSyncStatus": "{status, select, disabled {Sync paused} syncing {Syncing…} synced {Up to date} pending {Changes pending} conflict {Choose which version to keep} failed {Cloud unavailable. Your local ledger is safe.} signIn {Sign in to the linked Snap Cloud account} other {—}}",
+  "@analyticsPeriodLabel": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "@deviceSyncStatus": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
   }
 }

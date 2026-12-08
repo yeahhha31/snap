@@ -1,19 +1,14 @@
-import 'dart:math' as math;
-
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'advanced_analytics_page.dart';
+import 'finance_category_chart.dart';
 import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
 import 'local_ledger.dart';
 import 'monthly_activity.dart';
 import 'offline_journal.dart';
-
-String categoryLabel(String key, AppLocalizations text) =>
-    key.startsWith('payment/')
-    ? text.paymentCategoryLabel(key.substring('payment/'.length))
-    : text.ledgerCategoryLabel(key);
 
 class AnalyticsPage extends StatefulWidget {
   const AnalyticsPage({
@@ -40,6 +35,8 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
     final theme = Theme.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
     final now = DateTime.now();
+    const advancedPreview =
+        !kReleaseMode && bool.fromEnvironment('SNAP_ADVANCED_PREVIEW');
     return Scaffold(
       appBar: AppBar(title: Text(text.analyticsTitle)),
       body: FutureBuilder<LedgerSnapshot?>(
@@ -68,10 +65,26 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
             now,
           );
           final currencies = activity.totals.keys.toList()..sort();
+          final advanced = !advancedPreview || snapshot == null
+              ? null
+              : TextButton(
+                  onPressed: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => AdvancedAnalyticsPage(
+                        snapshot: snapshot,
+                        hideAmounts: widget.hideAmounts,
+                      ),
+                    ),
+                  ),
+                  child: Text(text.advancedAnalytics),
+                );
           if (currencies.isEmpty) {
             return Padding(
               padding: const EdgeInsets.all(20),
-              child: Text(text.analyticsEmpty),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [Text(text.analyticsEmpty), ?advanced],
+              ),
             );
           }
           final currency = currencies.contains(_currency)
@@ -140,6 +153,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                     ),
                 ],
               ),
+              ?advanced,
               const SizedBox(height: 12),
               Card(
                 child: Column(
@@ -167,7 +181,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                       child: SizedBox.square(
                         dimension: 180,
                         child: CustomPaint(
-                          painter: _ExpenseRing(
+                          painter: CategoryRing(
                             fractions: [
                               for (final row in summaries) share(row.amount),
                             ],
@@ -235,43 +249,4 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
       ),
     );
   }
-}
-
-class _ExpenseRing extends CustomPainter {
-  const _ExpenseRing({
-    required this.fractions,
-    required this.colors,
-    required this.surface,
-    required this.selected,
-  });
-
-  final List<double> fractions;
-  final List<Color> colors;
-  final Color surface;
-  final int selected;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final arc = (Offset.zero & size).deflate(15);
-    var angle = -math.pi / 2;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 19;
-    for (final (index, fraction) in fractions.indexed) {
-      final sweep = fraction * math.pi * 2;
-      final gap = fractions.length == 1 ? 0.0 : math.min(sweep * 0.24, 0.035);
-      paint.color = selected < 0 || selected == index
-          ? colors[index]
-          : Color.lerp(colors[index], surface, 0.62)!;
-      canvas.drawArc(arc, angle + gap / 2, sweep - gap, false, paint);
-      angle += sweep;
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ExpenseRing oldDelegate) =>
-      selected != oldDelegate.selected ||
-      surface != oldDelegate.surface ||
-      !listEquals(colors, oldDelegate.colors) ||
-      !listEquals(fractions, oldDelegate.fractions);
 }

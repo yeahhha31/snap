@@ -5,6 +5,7 @@ import 'analytics_page.dart';
 import 'debt.dart';
 import 'debts_page.dart';
 import 'finance_categories.dart';
+import 'finance_category_chart.dart';
 import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
 import 'local_ledger.dart';

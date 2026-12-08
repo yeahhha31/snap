@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import 'debt.dart';
+import 'debt_schedule.dart';
 import 'finance_categories.dart';
 import 'offline_journal.dart';
 import 'planned_payment.dart';
@@ -22,6 +23,29 @@ class LocalLedger extends ChangeNotifier {
   static const _amountLimit = 1000000000000000;
 
   Future<LedgerSnapshot?> read() async => (await _journal()).deviceLedger();
+
+  Future<JournalEntry?> readDeviceSyncState() async =>
+      (await _journal()).deviceSyncState();
+
+  Future<void> saveDeviceSyncState(JournalEntry state) async =>
+      (await _journal()).saveDeviceSyncState(state);
+
+  Future<bool> restoreCloudSnapshot(
+    LedgerSnapshot remote,
+    JournalEntry state,
+    bool Function(LedgerSnapshot?) isExpected,
+  ) async {
+    final restored = await (await _journal()).restoreDeviceSync(
+      remote,
+      state,
+      isExpected,
+    );
+    if (restored) notifyListeners();
+    return restored;
+  }
+
+  Future<LedgerSnapshot?> recoverySnapshot() async =>
+      (await _journal()).deviceRecovery();
 
   Future<void> _write(LedgerSnapshot Function(LedgerSnapshot) update) async {
     await (await _journal()).updateDeviceLedger((current) {
@@ -254,7 +278,10 @@ class LocalLedger extends ChangeNotifier {
     }
     _checkAmount(debt.duePrincipalMinor + debt.dueCostsMinor);
     _validateDebtAccount(snapshot, debt, allowArchived: debt.archived);
-    final saved = debt.copyWith(revision: (current?.revision ?? -1) + 1);
+    final saved = debt.copyWith(
+      schedule: current?.schedule.isNotEmpty == true ? current!.schedule : null,
+      revision: (current?.revision ?? -1) + 1,
+    );
     if (index < 0) {
       debts.add(saved);
     } else {
@@ -272,6 +299,44 @@ class LocalLedger extends ChangeNotifier {
         now ?? DateTime.now(),
       ),
     );
+  });
+
+  Future<void> saveDebtSchedule(
+    Debt expected,
+    List<DebtInstallment> schedule,
+  ) => _write((snapshot) {
+    final debts = [...snapshot.debts];
+    final index = debts.indexWhere((debt) => debt.id == expected.id);
+    if (index < 0) throw LedgerInvalid.debt;
+    final debt = debts[index];
+    if (debt.revision != expected.revision ||
+        schedule.length > 600 ||
+        debt.archived) {
+      throw LedgerInvalid.debt;
+    }
+    var scheduled = BigInt.zero;
+    DateTime? previous;
+    for (final installment in schedule) {
+      if (installment.date != calendarDay(installment.date) ||
+          (previous != null && !previous.isBefore(installment.date)) ||
+          installment.principal < 0 ||
+          installment.costs < 0 ||
+          _checkAmount(installment.principal) +
+                  _checkAmount(installment.costs) ==
+              0) {
+        throw LedgerInvalid.debt;
+      }
+      scheduled += BigInt.from(installment.principal);
+      previous = installment.date;
+    }
+    if (scheduled > BigInt.from(debt.outstandingMinor)) {
+      throw LedgerInvalid.debt;
+    }
+    debts[index] = debt.copyWith(
+      schedule: List.unmodifiable(schedule),
+      revision: debt.revision + 1,
+    );
+    return snapshot.updated(debts: debts);
   });
 
   Future<void> settleDebt(
@@ -308,6 +373,9 @@ class LocalLedger extends ChangeNotifier {
       duePrincipalMinor: duePrincipal,
       dueCostsMinor: dueCosts,
       clearDue: duePrincipal == 0 && dueCosts == 0,
+      schedule: debt.schedule.isEmpty
+          ? null
+          : applyDebtPayment(debt.schedule, principalMinor, cost),
       revision: debt.revision + 1,
     );
     final date = now ?? DateTime.now();

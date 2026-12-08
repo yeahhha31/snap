@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_client.dart';
+import 'device_sync.dart';
 import 'l10n/app_localizations.dart';
 import 'local_ledger.dart';
 import 'offline_journal.dart';
@@ -34,6 +35,22 @@ class SnapApp extends StatefulWidget {
 
 class _SnapAppState extends State<SnapApp> {
   late final SharedPreferences _preferences = widget.preferences;
+  DeviceSync? _deviceSync;
+
+  @override
+  void initState() {
+    super.initState();
+    final auth = widget.auth;
+    final ledger = widget.ledger;
+    if (auth != null && ledger != null) _deviceSync = DeviceSync(ledger, auth);
+  }
+
+  @override
+  void dispose() {
+    _deviceSync?.dispose();
+    super.dispose();
+  }
+
   late bool _welcomed = _preferences.getBool('welcomed') ?? false;
   late ThemeMode _themeMode = switch (_preferences.getString('appearance')) {
     'light' => ThemeMode.light,
@@ -78,6 +95,7 @@ class _SnapAppState extends State<SnapApp> {
     home: _welcomed
         ? SnapShell(
             auth: widget.auth,
+            deviceSync: _deviceSync,
             ledger: widget.ledger,
             themeMode: _themeMode,
             language: _language,

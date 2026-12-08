@@ -1,3 +1,5 @@
+import 'debt_schedule.dart';
+
 enum DebtType {
   loan,
   bank,
@@ -27,6 +29,7 @@ class Debt {
     this.note = '',
     this.archived = false,
     this.revision = 0,
+    this.schedule = const [],
   });
 
   factory Debt.fromJson(Map<String, dynamic> row) => Debt(
@@ -44,6 +47,10 @@ class Debt {
     note: row['note'] as String,
     archived: row['archived'] as bool,
     revision: row['revision'] as int,
+    schedule: (row['schedule'] as List? ?? const [])
+        .cast<Map<String, dynamic>>()
+        .map(DebtInstallment.fromJson)
+        .toList(),
   );
 
   final String id;
@@ -60,6 +67,7 @@ class Debt {
   final String note;
   final bool archived;
   final int revision;
+  final List<DebtInstallment> schedule;
 
   bool get moneyLent => type == DebtType.lent;
   bool get isSettled =>
@@ -80,6 +88,8 @@ class Debt {
     'note': note,
     'archived': archived,
     'revision': revision,
+    if (schedule.isNotEmpty)
+      'schedule': schedule.map((row) => row.toJson()).toList(),
   };
 
   Debt copyWith({
@@ -88,6 +98,7 @@ class Debt {
     int? dueCostsMinor,
     bool clearDue = false,
     bool? archived,
+    List<DebtInstallment>? schedule,
     required int revision,
   }) => Debt(
     id: id,
@@ -98,11 +109,18 @@ class Debt {
     currency: currency,
     originalMinor: originalMinor,
     outstandingMinor: outstandingMinor ?? this.outstandingMinor,
-    due: clearDue ? null : due,
-    duePrincipalMinor: duePrincipalMinor ?? this.duePrincipalMinor,
-    dueCostsMinor: dueCostsMinor ?? this.dueCostsMinor,
+    due: schedule != null
+        ? schedule.firstOrNull?.date
+        : (clearDue ? null : due),
+    duePrincipalMinor: schedule != null
+        ? (schedule.firstOrNull?.principal ?? 0)
+        : (duePrincipalMinor ?? this.duePrincipalMinor),
+    dueCostsMinor: schedule != null
+        ? (schedule.firstOrNull?.costs ?? 0)
+        : (dueCostsMinor ?? this.dueCostsMinor),
     note: note,
     archived: archived ?? this.archived,
     revision: revision,
+    schedule: schedule ?? this.schedule,
   );
 }
