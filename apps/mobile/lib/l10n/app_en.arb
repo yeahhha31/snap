@@ -332,5 +332,19 @@
   "adPlatforms": "Platforms (empty means all)",
   "adCountries": "Countries (e.g. BY, PL)",
   "adFirstBuild": "Minimum app build",
-  "adLastBuild": "Maximum app build"
+  "adLastBuild": "Maximum app build",
+  "firstAccountTitle": "Your first account",
+  "firstAccountDescription": "Start with the cash or card you use. Enter its currency and current balance.",
+  "firstTransactionTitle": "Your first transaction",
+  "firstTransactionDescription": "Record income or an expense to see money moving through your accounts.",
+  "firstGoalTitle": "Your first savings goal",
+  "firstGoalDescription": "Set a target amount and currency, then add money by transferring it from an account.",
+  "firstDebtTitle": "Your first loan or debt",
+  "firstDebtDescription": "Add the balance and next payment to keep track of what remains to be paid.",
+  "firstPaymentTitle": "Your first planned payment",
+  "paymentsEmpty": "Set an amount and date. Include it in the daily budget to reserve the money in advance.",
+  "analyticsNeedsAccount": "Add the account you use for income or expenses to start building reports.",
+  "analyticsFirstExpense": "First expense in this currency",
+  "recordExpense": "Record an expense",
+  "recordIncome": "Record income"
 }

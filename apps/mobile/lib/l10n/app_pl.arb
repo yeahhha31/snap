@@ -262,5 +262,19 @@
   "adPlatforms": "Platformy (brak wyboru — wszystkie)",
   "adCountries": "Kraje (np. BY, PL)",
   "adFirstBuild": "Minimalny numer kompilacji",
-  "adLastBuild": "Maksymalny numer kompilacji"
+  "adLastBuild": "Maksymalny numer kompilacji",
+  "firstAccountTitle": "Pierwsze konto",
+  "firstAccountDescription": "Dodaj gotówkę lub kartę, z której korzystasz. Podaj walutę i aktualne saldo.",
+  "firstTransactionTitle": "Pierwsza operacja",
+  "firstTransactionDescription": "Zapisz przychód lub wydatek, aby śledzić przepływ pieniędzy między kontami.",
+  "firstGoalTitle": "Pierwszy cel oszczędnościowy",
+  "firstGoalDescription": "Ustaw kwotę i walutę celu, a potem zasilaj go przelewami z konta.",
+  "firstDebtTitle": "Pierwszy kredyt lub dług",
+  "firstDebtDescription": "Podaj saldo długu i najbliższą ratę, aby śledzić spłatę.",
+  "firstPaymentTitle": "Pierwsza planowana płatność",
+  "paymentsEmpty": "Podaj kwotę i datę. Uwzględnij płatność w budżecie dziennym, aby zarezerwować środki.",
+  "analyticsNeedsAccount": "Dodaj konto, którego używasz do wpływów lub wydatków, aby rozpocząć analizę.",
+  "analyticsFirstExpense": "Pierwszy wydatek w tej walucie",
+  "recordExpense": "Zapisz wydatek",
+  "recordIncome": "Zapisz przychód"
 }

@@ -6,8 +6,10 @@ import 'debt.dart';
 import 'debts_page.dart';
 import 'finance_categories.dart';
 import 'finance_category_chart.dart';
+import 'finance_empty_state.dart';
 import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
+import 'local_finance_editor.dart';
 import 'local_ledger.dart';
 import 'membership.dart';
 import 'monthly_activity.dart';
@@ -40,33 +42,6 @@ class LocalFinances extends StatefulWidget {
   @override
   State<LocalFinances> createState() => _LocalFinancesState();
 }
-
-Future<bool?> _openEditor(
-  BuildContext context,
-  LocalLedger ledger, {
-  List<JournalEntry> accounts = const [],
-  bool account = false,
-  JournalEntry? existing,
-  String kind = 'expense',
-  String? destination,
-  bool goal = false,
-}) => Navigator.of(context).push<bool>(
-  MaterialPageRoute(
-    builder: (_) => FinanceEditor(
-      createAccount: ledger.createAccount,
-      updateAccount: ledger.updateAccount,
-      record: ledger.record,
-      accounts: accounts,
-      account: account,
-      existing: existing,
-      initialKind: kind,
-      initialDestination: destination,
-      goal: goal,
-      allowNote: true,
-      allowCategory: true,
-    ),
-  ),
-);
 
 Future<void> openLocalQuickAdd(BuildContext context, LocalLedger ledger) async {
   final text = AppLocalizations.of(context)!;
@@ -127,7 +102,7 @@ Future<void> openLocalQuickAdd(BuildContext context, LocalLedger ledger) async {
     await openDebtEditor(context, ledger, data!);
     return;
   }
-  await _openEditor(
+  await openLocalFinanceEditor(
     context,
     ledger,
     account: choice == 'account',
@@ -175,13 +150,14 @@ class _LocalFinancesState extends State<LocalFinances> {
     });
   }
 
-  void _account({JournalEntry? entry, bool goal = false}) => _openEditor(
-    context,
-    widget.ledger,
-    account: true,
-    existing: entry,
-    goal: goal,
-  );
+  void _account({JournalEntry? entry, bool goal = false}) =>
+      openLocalFinanceEditor(
+        context,
+        widget.ledger,
+        account: true,
+        existing: entry,
+        goal: goal,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -270,40 +246,50 @@ class _LocalFinancesState extends State<LocalFinances> {
       today: now,
     );
     final cashFlow = MonthlyActivity(accounts, operations, now).totals;
+    final activeAccounts = _active(accounts);
     return [
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(child: Text(text.totalBalance)),
-                  IconButton(
-                    tooltip: _hidden ? text.showAmounts : text.hideAmounts,
-                    onPressed: widget.onToggleAmounts,
-                    icon: Icon(
-                      _hidden
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
+      if (activeAccounts.isEmpty)
+        FinanceEmptyState(
+          icon: Icons.account_balance_wallet_outlined,
+          title: text.firstAccountTitle,
+          description: text.firstAccountDescription,
+          actionLabel: text.financeAddAccount,
+          onAction: () => _account(),
+        )
+      else
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: Text(text.totalBalance)),
+                    IconButton(
+                      tooltip: _hidden ? text.showAmounts : text.hideAmounts,
+                      onPressed: widget.onToggleAmounts,
+                      icon: Icon(
+                        _hidden
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              if (activeTotals.isEmpty)
-                Text('—', style: theme.textTheme.displaySmall),
-              for (final total in activeTotals.entries)
-                Text(
-                  _hidden
-                      ? '•••• ${total.key}'
-                      : formatExactMoney(total.value, total.key, locale),
-                  style: theme.textTheme.displaySmall,
+                  ],
                 ),
-            ],
+                if (activeTotals.isEmpty)
+                  Text('—', style: theme.textTheme.displaySmall),
+                for (final total in activeTotals.entries)
+                  Text(
+                    _hidden
+                        ? '•••• ${total.key}'
+                        : formatExactMoney(total.value, total.key, locale),
+                    style: theme.textTheme.displaySmall,
+                  ),
+              ],
+            ),
           ),
         ),
-      ),
       if (budgets.isNotEmpty) ...[
         const SizedBox(height: 12),
         Card(
@@ -371,7 +357,7 @@ class _LocalFinancesState extends State<LocalFinances> {
           ),
         ),
       ),
-      if (cashFlow.isNotEmpty) ...[
+      if (activeAccounts.isNotEmpty) ...[
         const SizedBox(height: 20),
         ListTile(
           contentPadding: EdgeInsets.zero,
@@ -390,6 +376,14 @@ class _LocalFinancesState extends State<LocalFinances> {
           ),
         ),
         const SizedBox(height: 8),
+        if (operations.isEmpty)
+          FinanceEmptyState(
+            icon: Icons.receipt_long_outlined,
+            title: text.firstTransactionTitle,
+            description: text.firstTransactionDescription,
+            actionLabel: text.quickAdd,
+            onAction: () => openLocalQuickAdd(context, widget.ledger),
+          ),
         for (final flow in cashFlow.entries) ...[
           Card(
             child: Row(
@@ -416,20 +410,14 @@ class _LocalFinancesState extends State<LocalFinances> {
           const SizedBox(height: 8),
         ],
       ],
-      const SizedBox(height: 16),
-      _sectionHeading(
-        text.accountList,
-        Icons.add,
-        text.financeAddAccount,
-        () => _account(),
-      ),
-      if (accounts.isEmpty)
-        OutlinedButton.icon(
-          onPressed: () => _account(),
-          icon: const Icon(Icons.add),
-          label: Text(text.financeAddAccount),
-        )
-      else
+      if (accounts.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        _sectionHeading(
+          text.accountList,
+          Icons.add,
+          text.financeAddAccount,
+          () => _account(),
+        ),
         Card(
           child: Column(
             children: [
@@ -458,6 +446,7 @@ class _LocalFinancesState extends State<LocalFinances> {
             ],
           ),
         ),
+      ],
       if (operations.isNotEmpty) ...[
         const SizedBox(height: 16),
         _sectionHeading(
@@ -486,7 +475,22 @@ class _LocalFinancesState extends State<LocalFinances> {
       'debt_cost_in': text.debtCostIn,
       'debt_cost_out': text.debtCostOut,
     };
-    if (operations.isEmpty) return [Text(text.historyDescription)];
+    if (operations.isEmpty) {
+      final needsAccount = _active(accounts).isEmpty;
+      return [
+        FinanceEmptyState(
+          icon: Icons.receipt_long_outlined,
+          title: text.firstTransactionTitle,
+          description: needsAccount
+              ? text.firstAccountDescription
+              : text.firstTransactionDescription,
+          actionLabel: needsAccount ? text.financeAddAccount : text.quickAdd,
+          onAction: needsAccount
+              ? () => _account()
+              : () => openLocalQuickAdd(context, widget.ledger),
+        ),
+      ];
+    }
     return [
       Card(
         child: Column(
@@ -580,8 +584,18 @@ class _LocalFinancesState extends State<LocalFinances> {
 
   List<Widget> _goals(List<JournalEntry> accounts, AppLocalizations text) {
     final goals = accounts.where((row) => row['goal_target_minor'] != null);
+    if (goals.isEmpty) {
+      return [
+        FinanceEmptyState(
+          icon: Icons.savings_outlined,
+          title: text.firstGoalTitle,
+          description: text.firstGoalDescription,
+          actionLabel: text.addGoal,
+          onAction: () => _account(goal: true),
+        ),
+      ];
+    }
     return [
-      if (goals.isEmpty) Text(text.goalsDescription),
       for (final goal in goals) ...[
         Card(
           child: Padding(
@@ -619,7 +633,7 @@ class _LocalFinancesState extends State<LocalFinances> {
                       row['currency'] == goal['currency'],
                 ))
                   TextButton(
-                    onPressed: () => _openEditor(
+                    onPressed: () => openLocalFinanceEditor(
                       context,
                       widget.ledger,
                       accounts: _active(accounts),

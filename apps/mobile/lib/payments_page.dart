@@ -1,8 +1,10 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'finance_empty_state.dart';
 import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
+import 'local_finance_editor.dart';
 import 'local_ledger.dart';
 import 'offline_journal.dart';
 import 'planned_payment.dart';
@@ -146,8 +148,31 @@ class _PaymentsPageState extends State<PaymentsPage> {
               padding: const EdgeInsets.all(20),
               children: [
                 if (_busy) const LinearProgressIndicator(),
-                if (active.isEmpty)
-                  Text(text.paymentNeedsAccount)
+                if (!(active.isNotEmpty) || payments.isEmpty)
+                  FinanceEmptyState(
+                    icon: Icons.event_note_outlined,
+                    title: (active.isNotEmpty)
+                        ? text.firstPaymentTitle
+                        : text.firstAccountTitle,
+                    description: (active.isNotEmpty)
+                        ? text.paymentsEmpty
+                        : text.paymentNeedsAccount,
+                    actionLabel: (active.isNotEmpty)
+                        ? text.paymentAdd
+                        : text.financeAddAccount,
+                    onAction: (active.isNotEmpty)
+                        ? _busy
+                              ? null
+                              : () => _edit(accounts, payments)
+                        : () async {
+                            final changed = await openLocalFinanceEditor(
+                              context,
+                              widget.ledger,
+                              account: true,
+                            );
+                            if (changed == true && mounted) _reload();
+                          },
+                  )
                 else
                   FilledButton.icon(
                     onPressed: _busy ? null : () => _edit(accounts, payments),

@@ -61,7 +61,7 @@ void main() {
         await tester.pumpWidget(SnapApp(preferences: prefs, ledger: ledger));
       });
       await waitForText('Add account');
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Add account'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Add account'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).at(0), 'Cash');
       await tester.enterText(find.byType(TextFormField).at(1), 'EUR');

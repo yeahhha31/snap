@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'advanced_analytics_page.dart';
 import 'finance_category_chart.dart';
+import 'finance_empty_state.dart';
 import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
+import 'local_finance_editor.dart';
 import 'local_ledger.dart';
 import 'membership.dart';
 import 'monthly_activity.dart';
@@ -32,6 +34,27 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
   String? _currency;
   String? _category;
 
+  void _reload() {
+    final snapshot = widget.ledger.read();
+    setState(() {
+      _snapshot = snapshot;
+    });
+  }
+
+  Future<void> _addEntry(
+    List<JournalEntry> accounts, {
+    String kind = 'expense',
+  }) async {
+    final changed = await openLocalFinanceEditor(
+      context,
+      widget.ledger,
+      account: accounts.isEmpty,
+      accounts: accounts,
+      kind: kind,
+    );
+    if (changed == true && mounted) _reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = AppLocalizations.of(context)!;
@@ -52,17 +75,18 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
           if (result.hasError) {
             return Center(
               child: TextButton(
-                onPressed: () {
-                  final snapshot = widget.ledger.read();
-                  setState(() {
-                    _snapshot = snapshot;
-                  });
-                },
+                onPressed: _reload,
                 child: Text(text.financeRefresh),
               ),
             );
           }
           final snapshot = result.data;
+          final accounts = (snapshot?.accounts ?? [])
+              .where((account) => account['archived'] != true)
+              .toList();
+          final needsAccount = accounts.isEmpty;
+          final period = DateFormat.yMMMM(locale).format(now);
+
           final activity = MonthlyActivity(
             snapshot?.accounts ?? [],
             snapshot?.operations ?? [],
@@ -102,12 +126,34 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
                   child: Text(text.advancedAnalytics),
                 );
           if (currencies.isEmpty) {
-            return Padding(
+            return ListView(
               padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [Text(text.analyticsEmpty), ?advanced],
-              ),
+              children: [
+                Text(period, style: theme.textTheme.titleLarge),
+                const SizedBox(height: 12),
+                FinanceEmptyState(
+                  icon: needsAccount
+                      ? Icons.account_balance_wallet_outlined
+                      : Icons.donut_large_outlined,
+                  title: needsAccount
+                      ? text.firstAccountTitle
+                      : text.firstTransactionTitle,
+                  description: needsAccount
+                      ? text.analyticsNeedsAccount
+                      : text.analyticsEmpty,
+                  actionLabel: needsAccount
+                      ? text.financeAddAccount
+                      : text.recordExpense,
+                  onAction: () => _addEntry(accounts),
+                  secondaryAction: needsAccount
+                      ? null
+                      : TextButton(
+                          onPressed: () => _addEntry(accounts, kind: 'income'),
+                          child: Text(text.recordIncome),
+                        ),
+                ),
+                ?advanced,
+              ],
             );
           }
           final currency = currencies.contains(_currency)
@@ -194,7 +240,25 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
               ),
               const SizedBox(height: 16),
               if (summaries.isEmpty)
-                Text(text.analyticsNoExpenses)
+                FinanceEmptyState(
+                  icon: Icons.donut_large_outlined,
+                  title: text.analyticsFirstExpense,
+                  description: text.analyticsNoExpenses,
+                  actionLabel: needsAccount
+                      ? text.financeAddAccount
+                      : text.recordExpense,
+                  onAction: () => _addEntry(
+                    accounts
+                            .where((account) => account['currency'] == currency)
+                            .isEmpty
+                        ? accounts
+                        : accounts
+                              .where(
+                                (account) => account['currency'] == currency,
+                              )
+                              .toList(),
+                  ),
+                )
               else ...[
                 if (!widget.hideAmounts)
                   Center(

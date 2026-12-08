@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'debt.dart';
 import 'debt_schedule_page.dart';
+import 'finance_empty_state.dart';
 import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
+import 'local_finance_editor.dart';
 import 'local_ledger.dart';
 import 'offline_journal.dart';
 import 'planned_payment.dart';
@@ -82,19 +84,32 @@ class _DebtsPageState extends State<DebtsPage> {
           return ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              if (canAdd)
+              if (!(canAdd) || debts.isEmpty)
+                FinanceEmptyState(
+                  icon: Icons.request_quote_outlined,
+                  title: (canAdd)
+                      ? text.firstDebtTitle
+                      : text.firstAccountTitle,
+                  description: (canAdd)
+                      ? text.firstDebtDescription
+                      : text.debtNeedsAccount,
+                  actionLabel: (canAdd) ? text.debtAdd : text.financeAddAccount,
+                  onAction: (canAdd)
+                      ? () => openDebtEditor(context, widget.ledger, snapshot!)
+                      : () async {
+                          await openLocalFinanceEditor(
+                            context,
+                            widget.ledger,
+                            account: true,
+                          );
+                        },
+                )
+              else
                 FilledButton.icon(
                   onPressed: () =>
                       openDebtEditor(context, widget.ledger, snapshot!),
                   icon: const Icon(Icons.add),
                   label: Text(text.debtAdd),
-                )
-              else
-                Text(text.debtNeedsAccount),
-              if (debts.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Text(text.debtsEmpty),
                 ),
               for (final archived in [false, true]) ...[
                 if (archived && debts.any((debt) => debt.archived))

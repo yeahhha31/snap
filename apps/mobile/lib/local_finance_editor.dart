@@ -1,0 +1,32 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'finance_page.dart';
+import 'local_ledger.dart';
+import 'offline_journal.dart';
+
+Future<bool?> openLocalFinanceEditor(
+  BuildContext context,
+  LocalLedger ledger, {
+  List<JournalEntry> accounts = const [],
+  bool account = false,
+  JournalEntry? existing,
+  String kind = 'expense',
+  String? destination,
+  bool goal = false,
+}) => Navigator.of(context).push<bool>(
+  MaterialPageRoute(
+    builder: (_) => FinanceEditor(
+      createAccount: ledger.createAccount,
+      updateAccount: ledger.updateAccount,
+      record: ledger.record,
+      accounts: accounts,
+      account: account,
+      existing: existing,
+      initialKind: kind,
+      initialDestination: destination,
+      goal: goal,
+      allowNote: true,
+      allowCategory: true,
+    ),
+  ),
+);

@@ -262,5 +262,19 @@
   "adPlatforms": "Plattformen (leer bedeutet alle)",
   "adCountries": "Länder (z. B. BY, PL)",
   "adFirstBuild": "Minimale Buildnummer",
-  "adLastBuild": "Maximale Buildnummer"
+  "adLastBuild": "Maximale Buildnummer",
+  "firstAccountTitle": "Dein erstes Konto",
+  "firstAccountDescription": "Füge dein Bargeld oder deine Karte hinzu. Gib Währung und aktuellen Kontostand an.",
+  "firstTransactionTitle": "Deine erste Buchung",
+  "firstTransactionDescription": "Erfasse eine Einnahme oder Ausgabe, um die Geldbewegungen auf deinen Konten zu sehen.",
+  "firstGoalTitle": "Dein erstes Sparziel",
+  "firstGoalDescription": "Lege Zielbetrag und Währung fest und übertrage dann Geld von einem Konto.",
+  "firstDebtTitle": "Dein erster Kredit oder deine erste Schuld",
+  "firstDebtDescription": "Erfasse den offenen Betrag und die nächste Zahlung, um die Tilgung zu verfolgen.",
+  "firstPaymentTitle": "Deine erste geplante Zahlung",
+  "paymentsEmpty": "Gib Betrag und Datum ein. Nimm die Zahlung ins Tagesbudget auf, um das Geld zurückzulegen.",
+  "analyticsNeedsAccount": "Füge ein Konto für Einnahmen oder Ausgaben hinzu, um Auswertungen zu erstellen.",
+  "analyticsFirstExpense": "Erste Ausgabe in dieser Währung",
+  "recordExpense": "Ausgabe erfassen",
+  "recordIncome": "Einnahme erfassen"
 }
