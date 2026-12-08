@@ -232,7 +232,8 @@ class _LocalFinancesState extends State<LocalFinances> {
             onQuery: (query) => setState(() => _historyQuery = query),
             hideAmounts: _hidden,
             onToggleAmounts: widget.onToggleAmounts,
-            onEditCategory: (entry) => _editCategory(entry, text),
+            onAction: (action, entry) =>
+                _historyAction(action, entry, accounts, text),
           );
         }
 
@@ -427,71 +428,67 @@ class _LocalFinancesState extends State<LocalFinances> {
               ),
             ],
           ),
-          const SizedBox(height: 14),
         ],
         for (final item in budgets.entries)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Card(
-              color: const Color(0xFF151515),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: _openPayments,
-                child: Padding(
-                  padding: const EdgeInsets.all(15),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              text.availableToday,
-                              style: const TextStyle(color: Color(0xFFB6B6B6)),
-                            ),
+          Card(
+            color: const Color(0xFF151515),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: _openPayments,
+              child: Padding(
+                padding: const EdgeInsets.all(15),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            text.availableToday,
+                            style: const TextStyle(color: Color(0xFFB6B6B6)),
                           ),
-                          const Icon(
-                            Icons.north_east,
-                            color: Colors.white,
-                            size: 18,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        _exactMoney(item.value.daily, item.key),
-                        style: theme.textTheme.headlineMedium?.copyWith(
-                          color: Colors.white,
                         ),
-                      ),
-                      const SizedBox(height: 9),
-                      Text(
-                        [
-                          text.toMonthEnd,
-                          if (!_hidden && item.value.reserved > BigInt.zero)
-                            text.paymentReserved(
-                              formatExactMoney(
-                                item.value.reserved,
-                                item.key,
-                                locale,
-                              ),
-                            ),
-                          if (!_hidden && item.value.free.isNegative)
-                            text.budgetDeficit,
-                        ].join('\n'),
-                        style: const TextStyle(color: Color(0xFFB6B6B6)),
-                      ),
-                      const SizedBox(height: 10),
-                      LinearProgressIndicator(
-                        value: now.day / lastDay,
-                        minHeight: 4,
-                        borderRadius: BorderRadius.circular(4),
-                        backgroundColor: const Color(0xFF454545),
+                        const Icon(
+                          Icons.north_east,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      _exactMoney(item.value.daily, item.key),
+                      style: theme.textTheme.headlineMedium?.copyWith(
                         color: Colors.white,
-                        semanticsLabel: text.toMonthEnd,
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 9),
+                    Text(
+                      [
+                        text.toMonthEnd,
+                        if (!_hidden && item.value.reserved > BigInt.zero)
+                          text.paymentReserved(
+                            formatExactMoney(
+                              item.value.reserved,
+                              item.key,
+                              locale,
+                            ),
+                          ),
+                        if (!_hidden && item.value.free.isNegative)
+                          text.budgetDeficit,
+                      ].join('\n'),
+                      style: const TextStyle(color: Color(0xFFB6B6B6)),
+                    ),
+                    const SizedBox(height: 10),
+                    LinearProgressIndicator(
+                      value: now.day / lastDay,
+                      minHeight: 4,
+                      borderRadius: BorderRadius.circular(4),
+                      backgroundColor: const Color(0xFF454545),
+                      color: Colors.white,
+                      semanticsLabel: text.toMonthEnd,
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -535,7 +532,6 @@ class _LocalFinancesState extends State<LocalFinances> {
         ),
       ],
       if (upcoming.isNotEmpty) ...[
-        const SizedBox(height: 16),
         Card(
           child: Column(
             children: [
@@ -574,7 +570,6 @@ class _LocalFinancesState extends State<LocalFinances> {
         ),
       ],
       if (goal != null) ...[
-        const SizedBox(height: 16),
         Card(
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -797,7 +792,11 @@ class _LocalFinancesState extends State<LocalFinances> {
                       }),
                     ),
                   ),
-                  title: Text(entry['note'] as String? ?? kinds[kind]!),
+                  title: Text(
+                    entry['name'] as String? ??
+                        entry['note'] as String? ??
+                        kinds[kind]!,
+                  ),
                   subtitle: Text(
                     category == 'none'
                         ? kinds[kind]!
@@ -818,6 +817,107 @@ class _LocalFinancesState extends State<LocalFinances> {
             ),
       ],
     ];
+  }
+
+  Future<void> _historyAction(
+    HistoryAction action,
+    JournalEntry entry,
+    List<JournalEntry> accounts,
+    AppLocalizations text,
+  ) async {
+    switch (action) {
+      case HistoryAction.category:
+        await _editCategory(entry, text);
+      case HistoryAction.edit:
+      case HistoryAction.repeat:
+        final edit = action == HistoryAction.edit;
+        final eligible = accounts
+            .where(
+              (account) =>
+                  account['archived'] != true ||
+                  (edit &&
+                      (account['id'] == entry['account_id'] ||
+                          account['id'] == entry['destination_id'])),
+            )
+            .toList();
+        final saved = await openLocalFinanceEditor(
+          context,
+          widget.ledger,
+          accounts: eligible,
+          operationDraft: entry,
+          editOperation: edit,
+        );
+        if (saved == true && !edit && mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(text.historyRepeated)));
+        }
+      case HistoryAction.schedule:
+        final today = calendarDay(DateTime.now());
+        final draft = PlannedPayment(
+          id: '',
+          name:
+              (entry['name'] ??
+                      entry['note'] ??
+                      entry['memo'] ??
+                      text.financeExpense)
+                  as String,
+          accountId: entry['account_id'] as String,
+          amountMinor: entry['amount_minor'] as int,
+          due: today,
+          anchorDay: today.day,
+          period: PaymentPeriod.monthly,
+        ).advance();
+        await openPaymentEditor(context, widget.ledger, accounts, draft: draft);
+      case HistoryAction.delete:
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(text.historyDelete),
+            content: Text(text.historyConfirmDelete),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(text.close),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(text.historyDelete),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true || !mounted) return;
+        try {
+          await widget.ledger.deleteOperation(entry);
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(text.historyDeleted),
+              action: SnackBarAction(
+                label: text.historyUndo,
+                onPressed: () => _undoDelete(entry, text),
+              ),
+            ),
+          );
+        } on Exception {
+          if (mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(text.historyChangeFailed)));
+          }
+        }
+    }
+  }
+
+  Future<void> _undoDelete(JournalEntry entry, AppLocalizations text) async {
+    try {
+      await widget.ledger.restoreOperation(entry);
+    } on Exception {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(text.historyChangeFailed)));
+      }
+    }
   }
 
   Future<void> _editCategory(JournalEntry entry, AppLocalizations text) async {
@@ -868,7 +968,7 @@ class _LocalFinancesState extends State<LocalFinances> {
       ];
     }
     return [
-      for (final goal in goals) ...[
+      for (final goal in goals)
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -916,8 +1016,6 @@ class _LocalFinancesState extends State<LocalFinances> {
             ),
           ),
         ),
-        const SizedBox(height: 12),
-      ],
       OutlinedButton.icon(
         onPressed: () => _account(goal: true),
         icon: const Icon(Icons.add),

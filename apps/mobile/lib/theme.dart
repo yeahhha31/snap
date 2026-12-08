@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+const snapCardGap = 12.0;
 const snapAccent = Color(0xFF3557FF);
 
 Color snapPositive(Brightness brightness) => brightness == Brightness.dark
@@ -50,7 +51,7 @@ ThemeData snapTheme(Brightness brightness) {
     cardTheme: CardThemeData(
       color: card,
       elevation: 0,
-      margin: EdgeInsets.zero,
+      margin: const EdgeInsets.symmetric(vertical: snapCardGap / 2),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
     ),
     filledButtonTheme: FilledButtonThemeData(

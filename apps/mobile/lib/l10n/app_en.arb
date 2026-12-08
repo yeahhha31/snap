@@ -389,5 +389,16 @@
   "debtRemaining": "Remaining to repay",
   "debtRepaid": "Principal repaid",
   "goalVisualModel": "Visual model",
-  "goalNoModel": "No model"
+  "goalNoModel": "No model",
+  "historyEdit": "Edit transaction",
+  "historyRepeat": "Repeat transaction",
+  "historyDelete": "Delete transaction",
+  "historyConfirmDelete": "Delete this transaction? Its effect on the balances will be reversed.",
+  "historyDeleted": "Transaction deleted",
+  "historyUndo": "Undo",
+  "operationTitle": "Title",
+  "operationTagsInput": "Tags (comma-separated)",
+  "historyChangeFailed": "Couldn’t change the transaction. It may have changed on another device.",
+  "historyRepeated": "Transaction repeated",
+  "historySchedulePayment": "Schedule as a recurring payment"
 }

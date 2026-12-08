@@ -25,6 +25,36 @@ String _periodLabel(PaymentPeriod period, AppLocalizations text) =>
 String _categoryLabel(PaymentCategory category, AppLocalizations text) =>
     text.paymentCategoryLabel(category.name);
 
+Future<bool?> openPaymentEditor(
+  BuildContext context,
+  LocalLedger ledger,
+  List<JournalEntry> accounts, {
+  List<PlannedPayment> payments = const [],
+  PlannedPayment? payment,
+  PlannedPayment? draft,
+}) {
+  final usage = <PaymentCategory, int>{};
+  for (final item in payments) {
+    usage[item.category] = (usage[item.category] ?? 0) + 1;
+  }
+  final categories = [...PaymentCategory.values]
+    ..sort((a, b) {
+      final count = (usage[b] ?? 0).compareTo(usage[a] ?? 0);
+      return count != 0 ? count : a.index.compareTo(b.index);
+    });
+  return Navigator.of(context).push<bool>(
+    MaterialPageRoute(
+      builder: (_) => _PaymentEditor(
+        ledger: ledger,
+        accounts: accounts,
+        categories: categories,
+        payment: payment,
+        draft: draft,
+      ),
+    ),
+  );
+}
+
 class PaymentsPage extends StatefulWidget {
   const PaymentsPage({
     super.key,
@@ -48,24 +78,12 @@ class _PaymentsPageState extends State<PaymentsPage> {
     List<PlannedPayment> payments, [
     PlannedPayment? payment,
   ]) async {
-    final usage = <PaymentCategory, int>{};
-    for (final item in payments) {
-      usage[item.category] = (usage[item.category] ?? 0) + 1;
-    }
-    final categories = [...PaymentCategory.values]
-      ..sort((a, b) {
-        final count = (usage[b] ?? 0).compareTo(usage[a] ?? 0);
-        return count != 0 ? count : a.index.compareTo(b.index);
-      });
-    final changed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => _PaymentEditor(
-          ledger: widget.ledger,
-          accounts: accounts,
-          categories: categories,
-          payment: payment,
-        ),
-      ),
+    final changed = await openPaymentEditor(
+      context,
+      widget.ledger,
+      accounts,
+      payments: payments,
+      payment: payment,
     );
     if (changed == true && mounted) _reload();
   }
@@ -180,7 +198,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
                     label: Text(text.paymentAdd),
                   ),
                 const SizedBox(height: 12),
-                for (final payment in payments) ...[
+                for (final payment in payments)
                   Card(
                     child: ListTile(
                       leading: Icon(
@@ -246,8 +264,6 @@ class _PaymentsPageState extends State<PaymentsPage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                ],
               ],
             );
           },
@@ -348,11 +364,13 @@ class _PaymentEditor extends StatefulWidget {
     required this.accounts,
     required this.categories,
     this.payment,
+    this.draft,
   });
   final LocalLedger ledger;
   final List<JournalEntry> accounts;
   final List<PaymentCategory> categories;
   final PlannedPayment? payment;
+  final PlannedPayment? draft;
 
   @override
   State<_PaymentEditor> createState() => _PaymentEditorState();
@@ -360,28 +378,28 @@ class _PaymentEditor extends StatefulWidget {
 
 class _PaymentEditorState extends State<_PaymentEditor> {
   final _form = GlobalKey<FormState>();
-  late final _name = TextEditingController(text: widget.payment?.name);
+  PlannedPayment? get _initial => widget.payment ?? widget.draft;
+  late final _name = TextEditingController(text: _initial?.name);
   late final _amount = TextEditingController(
-    text: widget.payment == null
+    text: _initial == null
         ? null
-        : moneyInput(widget.payment!.amountMinor, _currency),
+        : moneyInput(_initial!.amountMinor, _currency),
   );
   late final _interval = TextEditingController(
-    text: (widget.payment?.intervalDays ?? 1).toString(),
+    text: (_initial?.intervalDays ?? 1).toString(),
   );
   late final _id = widget.payment?.id ?? newLedgerId();
   late String _account =
-      widget.payment?.accountId ??
+      _initial?.accountId ??
       widget.accounts.firstWhere((row) => row['archived'] != true)['id']
           as String;
-  late DateTime _due = widget.payment?.due ?? calendarDay(DateTime.now());
-  late PaymentPeriod _period = widget.payment?.period ?? PaymentPeriod.monthly;
-  late bool _required = widget.payment?.requiredPayment ?? true;
-  late bool _include = widget.payment?.includeInBudget ?? true;
-  late PaymentCategory _category =
-      widget.payment?.category ?? PaymentCategory.other;
-  late bool _paused = widget.payment?.paused ?? false;
-  late bool _archived = widget.payment?.archived ?? false;
+  late DateTime _due = _initial?.due ?? calendarDay(DateTime.now());
+  late PaymentPeriod _period = _initial?.period ?? PaymentPeriod.monthly;
+  late bool _required = _initial?.requiredPayment ?? true;
+  late bool _include = _initial?.includeInBudget ?? true;
+  late PaymentCategory _category = _initial?.category ?? PaymentCategory.other;
+  late bool _paused = _initial?.paused ?? false;
+  late bool _archived = _initial?.archived ?? false;
   bool _saving = false;
   bool _failed = false;
   bool _limited = false;
@@ -425,7 +443,7 @@ class _PaymentEditorState extends State<_PaymentEditor> {
           accountId: _account,
           amountMinor: minorUnits(_amount.text, _currency)!,
           due: _due,
-          anchorDay: previous?.due == _due ? previous!.anchorDay : _due.day,
+          anchorDay: _initial?.due == _due ? _initial!.anchorDay : _due.day,
           period: _period,
           intervalDays: _period == PaymentPeriod.custom
               ? int.parse(_interval.text)

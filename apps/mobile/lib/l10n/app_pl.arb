@@ -312,5 +312,16 @@
   "debtRemaining": "Pozostało do spłaty",
   "debtRepaid": "Spłacony kapitał",
   "goalVisualModel": "Model wizualny",
-  "goalNoModel": "Bez modelu"
+  "goalNoModel": "Bez modelu",
+  "historyEdit": "Edytuj operację",
+  "historyRepeat": "Powtórz operację",
+  "historyDelete": "Usuń operację",
+  "historyConfirmDelete": "Czy usunąć tę operację? Jej wpływ na salda zostanie cofnięty.",
+  "historyDeleted": "Operacja usunięta",
+  "historyUndo": "Cofnij",
+  "operationTitle": "Nazwa",
+  "operationTagsInput": "Tagi oddzielone przecinkami",
+  "historyChangeFailed": "Nie udało się zmienić operacji. Mogła zostać zaktualizowana na innym urządzeniu.",
+  "historyRepeated": "Operacja powtórzona",
+  "historySchedulePayment": "Utwórz płatność cykliczną"
 }

@@ -464,7 +464,7 @@ class _Preferences extends StatelessWidget {
           ],
           if (deviceLedger)
             Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(vertical: 6),
               child: Text(text.deviceStorage),
             ),
           if (deviceSync case final sync?)
@@ -505,7 +505,6 @@ class _Preferences extends StatelessWidget {
                   ),
                 ),
               ),
-            const SizedBox(height: 12),
           ],
           _PreferenceMenu<ThemeMode>(
             title: text.appearance,
@@ -518,7 +517,6 @@ class _Preferences extends StatelessWidget {
             },
             onSelected: onThemeChanged,
           ),
-          const SizedBox(height: 12),
           _PreferenceMenu<String>(
             title: text.language,
             icon: Icons.language,

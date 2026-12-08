@@ -13,12 +13,18 @@ Future<bool?> openLocalFinanceEditor(
   String kind = 'expense',
   String? destination,
   bool goal = false,
+  JournalEntry? operationDraft,
+  bool editOperation = false,
 }) => Navigator.of(context).push<bool>(
   MaterialPageRoute(
     builder: (_) => FinanceEditor(
       createAccount: ledger.createAccount,
       updateAccount: ledger.updateAccount,
-      record: ledger.record,
+      record: editOperation
+          ? (entry) => ledger.editOperation(operationDraft!, entry)
+          : ledger.record,
+      operationDraft: operationDraft,
+      editOperation: editOperation,
       accounts: accounts,
       account: account,
       existing: existing,

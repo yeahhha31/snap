@@ -383,6 +383,8 @@ class FinanceEditor extends StatefulWidget {
     this.goal = false,
     this.allowNote = false,
     this.allowCategory = false,
+    this.operationDraft,
+    this.editOperation = false,
     required this.record,
   });
 
@@ -393,6 +395,8 @@ class FinanceEditor extends StatefulWidget {
   final bool goal;
   final bool allowNote;
   final bool allowCategory;
+  final JournalEntry? operationDraft;
+  final bool editOperation;
   final List<JournalEntry> accounts;
   final bool account;
   final JournalEntry? existing;
@@ -405,7 +409,10 @@ class FinanceEditor extends StatefulWidget {
 class _FinanceEditorState extends State<FinanceEditor> {
   final _form = GlobalKey<FormState>();
   final _idValue = newLedgerId();
-  DateTime _time = DateTime.now();
+  late DateTime _time = widget.editOperation
+      ? DateTime.parse(widget.operationDraft!['occurred_at'] as String)
+            .toLocal()
+      : DateTime.now();
 
   Future<void> _pickDate() async {
     final today = DateTime.now();
@@ -432,9 +439,35 @@ class _FinanceEditorState extends State<FinanceEditor> {
   late bool _includeBudget =
       widget.existing?['include_in_budget'] as bool? ?? true;
   final _currency = TextEditingController();
-  final _amount = TextEditingController();
-  final _received = TextEditingController();
-  final _note = TextEditingController();
+  late final _amount = TextEditingController(
+    text: _draftAmount('amount_minor', 'account_id'),
+  );
+  late final _received = TextEditingController(
+    text: _draftAmount('destination_amount_minor', 'destination_id'),
+  );
+  late final _note = TextEditingController(
+    text:
+        (widget.operationDraft?['note'] ?? widget.operationDraft?['memo'])
+            as String?,
+  );
+  late final _title = TextEditingController(
+    text: widget.operationDraft?['name'] as String?,
+  );
+  late final _tags = TextEditingController(
+    text: (widget.operationDraft?['tags'] as List?)?.whereType<String>().join(
+      ', ',
+    ),
+  );
+
+  String? _draftAmount(String field, String account) =>
+      switch (widget.operationDraft?[field]) {
+        final int value => moneyInput(
+          value,
+          _code(widget.operationDraft![account] as String?),
+        ),
+        _ => null,
+      };
+
   late final _target = TextEditingController(
     text: switch (widget.existing?['goal_target_minor']) {
       final int target => moneyInput(
@@ -445,12 +478,16 @@ class _FinanceEditorState extends State<FinanceEditor> {
     },
   );
   late GoalModel? _goalModel = GoalModel.fromId(widget.existing?['goal_model']);
-  late String _kind = widget.initialKind;
-  String _category = 'none';
+  late String _kind =
+      widget.operationDraft?['kind'] as String? ?? widget.initialKind;
+  late String _category =
+      widget.operationDraft?['category'] as String? ?? 'none';
   bool _saving = false;
   bool _failed = false;
   bool _limited = false;
-  late String? _source = _sources.firstOrNull?['id'] as String?;
+  late String? _source =
+      widget.operationDraft?['account_id'] as String? ??
+      _sources.firstOrNull?['id'] as String?;
   List<JournalEntry> get _sources {
     final destination = widget.initialDestination;
     if (destination != null) {
@@ -474,7 +511,9 @@ class _FinanceEditorState extends State<FinanceEditor> {
         .toList();
   }
 
-  late String? _destination = widget.initialDestination;
+  late String? _destination =
+      widget.operationDraft?['destination_id'] as String? ??
+      widget.initialDestination;
 
   bool get _transfer => _kind == 'transfer' || _kind == 'exchange';
   String _code(String? identifier) =>
@@ -493,6 +532,8 @@ class _FinanceEditorState extends State<FinanceEditor> {
       _received,
       _target,
       _note,
+      _title,
+      _tags,
     ]) {
       controller.dispose();
     }
@@ -537,14 +578,24 @@ class _FinanceEditorState extends State<FinanceEditor> {
           });
         }
       } else {
+        final tags = _tags.text
+            .split(',')
+            .map((tag) => tag.trim())
+            .where((tag) => tag.isNotEmpty)
+            .toSet();
         await widget.record({
-          'client_id': _idValue,
+          'client_id': widget.editOperation
+              ? widget.operationDraft!['client_id']
+              : _idValue,
           'kind': _kind,
           'account_id': _source,
           'amount_minor': minorUnits(_amount.text, _code(_source)),
           'occurred_at': _time.toUtc().toIso8601String(),
+          if (widget.allowNote && _title.text.trim().isNotEmpty)
+            'name': _title.text.trim(),
           if (widget.allowNote && _note.text.trim().isNotEmpty)
             'note': _note.text.trim(),
+          if (widget.allowNote && tags.isNotEmpty) 'tags': tags.toList(),
           if (widget.allowCategory && _category != 'none')
             'category': _category,
           if (_transfer) 'destination_id': _destination,
@@ -607,7 +658,9 @@ class _FinanceEditorState extends State<FinanceEditor> {
   @override
   Widget build(BuildContext context) {
     final text = AppLocalizations.of(context)!;
-    final title = widget.goal
+    final title = widget.operationDraft != null
+        ? (widget.editOperation ? text.historyEdit : text.historyRepeat)
+        : widget.goal
         ? (widget.existing == null ? text.addGoal : text.editGoal)
         : widget.existing != null
         ? text.financeEdit
@@ -847,6 +900,20 @@ class _FinanceEditorState extends State<FinanceEditor> {
                     onTap: _saving ? null : _pickDate,
                   ),
                   TextFormField(
+                    controller: _title,
+                    enabled: !_saving,
+                    maxLength: 100,
+                    decoration: InputDecoration(labelText: text.operationTitle),
+                  ),
+                  TextFormField(
+                    controller: _tags,
+                    enabled: !_saving,
+                    maxLength: 160,
+                    decoration: InputDecoration(
+                      labelText: text.operationTagsInput,
+                    ),
+                  ),
+                  TextFormField(
                     controller: _note,
                     enabled: !_saving,
                     maxLength: 160,
@@ -859,7 +926,11 @@ class _FinanceEditorState extends State<FinanceEditor> {
                 Text(_limited ? text.plusFreeLimit : text.financeSaveFailed),
               FilledButton(
                 onPressed: _saving ? null : _save,
-                child: Text(text.financeSave),
+                child: Text(
+                  widget.operationDraft != null && !widget.editOperation
+                      ? text.historyRepeat
+                      : text.financeSave,
+                ),
               ),
             ],
           ),

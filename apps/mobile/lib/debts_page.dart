@@ -99,56 +99,52 @@ class _DebtsPageState extends State<DebtsPage> {
             padding: const EdgeInsets.all(20),
             children: [
               for (final total in totals.entries)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(text.debtRemaining),
-                          const SizedBox(height: 6),
-                          Text(
-                            widget.hideAmounts
-                                ? '•••• ${total.key}'
-                                : formatExactMoney(
-                                    total.value.remaining,
-                                    total.key,
-                                    locale,
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(text.debtRemaining),
+                        const SizedBox(height: 6),
+                        Text(
+                          widget.hideAmounts
+                              ? '•••• ${total.key}'
+                              : formatExactMoney(
+                                  total.value.remaining,
+                                  total.key,
+                                  locale,
+                                ),
+                          style: Theme.of(context).textTheme.headlineMedium,
+                        ),
+                        if (!widget.hideAmounts &&
+                            total.value.original > BigInt.zero) ...[
+                          const SizedBox(height: 10),
+                          Builder(
+                            builder: (context) {
+                              final paid =
+                                  total.value.original - total.value.remaining;
+                              final progress =
+                                  (paid.toDouble() /
+                                          total.value.original.toDouble())
+                                      .clamp(0.0, 1.0);
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  LinearProgressIndicator(
+                                    value: progress,
+                                    borderRadius: BorderRadius.circular(4),
                                   ),
-                            style: Theme.of(context).textTheme.headlineMedium,
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    '${text.debtRepaid} · ${NumberFormat.percentPattern(locale).format(progress)}',
+                                  ),
+                                ],
+                              );
+                            },
                           ),
-                          if (!widget.hideAmounts &&
-                              total.value.original > BigInt.zero) ...[
-                            const SizedBox(height: 10),
-                            Builder(
-                              builder: (context) {
-                                final paid =
-                                    total.value.original -
-                                    total.value.remaining;
-                                final progress =
-                                    (paid.toDouble() /
-                                            total.value.original.toDouble())
-                                        .clamp(0.0, 1.0);
-                                return Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    LinearProgressIndicator(
-                                      value: progress,
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      '${text.debtRepaid} · ${NumberFormat.percentPattern(locale).format(progress)}',
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
-                          ],
                         ],
-                      ),
+                      ],
                     ),
                   ),
                 ),

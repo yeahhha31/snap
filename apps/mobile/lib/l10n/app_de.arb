@@ -312,5 +312,16 @@
   "debtRemaining": "Noch zu tilgen",
   "debtRepaid": "Getilgter Kreditbetrag",
   "goalVisualModel": "Visuelles Modell",
-  "goalNoModel": "Ohne Modell"
+  "goalNoModel": "Ohne Modell",
+  "historyEdit": "Buchung bearbeiten",
+  "historyRepeat": "Buchung wiederholen",
+  "historyDelete": "Buchung löschen",
+  "historyConfirmDelete": "Diese Buchung löschen? Ihre Auswirkung auf die Kontostände wird rückgängig gemacht.",
+  "historyDeleted": "Buchung gelöscht",
+  "historyUndo": "Rückgängig",
+  "operationTitle": "Titel",
+  "operationTagsInput": "Tags (kommagetrennt)",
+  "historyChangeFailed": "Die Buchung konnte nicht geändert werden. Sie wurde möglicherweise auf einem anderen Gerät aktualisiert.",
+  "historyRepeated": "Buchung wiederholt",
+  "historySchedulePayment": "Als regelmäßige Zahlung planen"
 }

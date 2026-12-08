@@ -312,5 +312,16 @@
   "debtRemaining": "Осталось погасить",
   "debtRepaid": "Погашено основного долга",
   "goalVisualModel": "Визуальная модель",
-  "goalNoModel": "Без модели"
+  "goalNoModel": "Без модели",
+  "historyEdit": "Редактировать операцию",
+  "historyRepeat": "Повторить операцию",
+  "historyDelete": "Удалить операцию",
+  "historyConfirmDelete": "Удалить эту операцию? Её влияние на балансы будет отменено.",
+  "historyDeleted": "Операция удалена",
+  "historyUndo": "Отменить",
+  "operationTitle": "Название",
+  "operationTagsInput": "Теги через запятую",
+  "historyChangeFailed": "Не удалось изменить операцию. Возможно, она обновилась на другом устройстве.",
+  "historyRepeated": "Операция повторена",
+  "historySchedulePayment": "Создать регулярный платёж"
 }

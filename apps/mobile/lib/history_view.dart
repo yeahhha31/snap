@@ -8,6 +8,7 @@ import 'finance_page.dart';
 import 'history_query.dart';
 import 'l10n/app_localizations.dart';
 import 'monthly_activity.dart';
+import 'local_ledger.dart';
 import 'offline_journal.dart';
 
 String historyKindName(String kind, AppLocalizations text) => switch (kind) {
@@ -22,6 +23,8 @@ String historyKindName(String kind, AppLocalizations text) => switch (kind) {
   _ => text.historyDetails,
 };
 
+enum HistoryAction { edit, repeat, delete, category, schedule }
+
 class HistoryView extends StatelessWidget {
   const HistoryView({
     super.key,
@@ -32,7 +35,7 @@ class HistoryView extends StatelessWidget {
     required this.onQuery,
     required this.hideAmounts,
     required this.onToggleAmounts,
-    required this.onEditCategory,
+    required this.onAction,
   });
 
   final List<JournalEntry> accounts;
@@ -42,7 +45,7 @@ class HistoryView extends StatelessWidget {
   final ValueChanged<HistoryQuery> onQuery;
   final bool hideAmounts;
   final VoidCallback onToggleAmounts;
-  final Future<void> Function(JournalEntry) onEditCategory;
+  final Future<void> Function(HistoryAction, JournalEntry) onAction;
 
   Future<void> _showFilters(BuildContext context) async {
     FocusScope.of(context).unfocus();
@@ -74,7 +77,7 @@ class HistoryView extends StatelessWidget {
         .whereType<String>()
         .join(' · ');
     final note = (entry['note'] ?? entry['memo']) as String?;
-    final action = await showModalBottomSheet<bool>(
+    final action = await showModalBottomSheet<HistoryAction>(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
@@ -124,6 +127,8 @@ class HistoryView extends StatelessWidget {
                 title: Text(text.paymentCategory),
                 subtitle: Text(categoryLabel(category, text)),
               ),
+            if (entry['name'] case final String name when name.isNotEmpty)
+              ListTile(title: Text(text.operationTitle), subtitle: Text(name)),
             if (note?.isNotEmpty == true)
               ListTile(title: Text(text.operationNote), subtitle: Text(note!)),
             if (tags.isNotEmpty)
@@ -142,14 +147,82 @@ class HistoryView extends StatelessWidget {
               ),
             if (categoriesFor(kind).isNotEmpty)
               OutlinedButton(
-                onPressed: () => Navigator.pop(context, true),
+                onPressed: () => Navigator.pop(context, HistoryAction.category),
                 child: Text(text.historyEditCategory),
               ),
+            if (isManualOperation(entry))
+              ..._operationActions(text, [
+                HistoryAction.edit,
+                if (_canRepeat(source, destination)) HistoryAction.repeat,
+                if (kind == 'expense' && _canRepeat(source, destination))
+                  HistoryAction.schedule,
+                HistoryAction.delete,
+              ]),
           ],
         ),
       ),
     );
-    if (context.mounted && action == true) await onEditCategory(entry);
+    if (context.mounted && action != null) await onAction(action, entry);
+  }
+
+  bool _canRepeat(JournalEntry? source, JournalEntry? destination) =>
+      source != null &&
+      source['archived'] != true &&
+      destination?['archived'] != true;
+
+  List<Widget> _operationActions(
+    AppLocalizations text,
+    List<HistoryAction> actions,
+  ) => [
+    for (final action in actions)
+      Builder(
+        builder: (context) {
+          final (icon, label) = switch (action) {
+            HistoryAction.edit => (Icons.edit_outlined, text.historyEdit),
+            HistoryAction.repeat => (Icons.replay, text.historyRepeat),
+            HistoryAction.delete => (Icons.delete_outline, text.historyDelete),
+            HistoryAction.schedule => (
+              Icons.event_repeat_outlined,
+              text.historySchedulePayment,
+            ),
+            HistoryAction.category => (
+              Icons.label_outline,
+              text.historyEditCategory,
+            ),
+          };
+          return ListTile(
+            leading: Icon(icon),
+            title: Text(label),
+            onTap: () => Navigator.pop(context, action),
+          );
+        },
+      ),
+  ];
+
+  Future<void> _swipe(
+    BuildContext context,
+    DismissDirection direction,
+    JournalEntry entry,
+  ) async {
+    if (direction == DismissDirection.startToEnd) {
+      await onAction(HistoryAction.repeat, entry);
+      return;
+    }
+    final text = AppLocalizations.of(context)!;
+    final action = await showModalBottomSheet<HistoryAction>(
+      context: context,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: _operationActions(text, [
+            HistoryAction.edit,
+            HistoryAction.delete,
+          ]),
+        ),
+      ),
+    );
+    if (context.mounted && action != null) await onAction(action, entry);
   }
 
   String _entryMoney(
@@ -333,45 +406,69 @@ class HistoryView extends StatelessWidget {
               final source = accountsById[entry['account_id']];
               final destination = accountsById[entry['destination_id']];
               final category = activityCategory(entry);
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Card(
-                  child: ListTile(
-                    leading: Icon(switch (kind) {
-                      'income' ||
-                      'debt_in' ||
-                      'debt_cost_in' => Icons.arrow_downward,
-                      'expense' ||
-                      'debt_out' ||
-                      'debt_cost_out' => Icons.arrow_upward,
-                      _ => Icons.swap_horiz,
-                    }),
-                    title: Text(
-                      entry['note'] as String? ??
-                          entry['memo'] as String? ??
-                          historyKindName(kind, text),
-                    ),
-                    subtitle: Text(
-                      [
+              final tile = Card(
+                child: ListTile(
+                  leading: Icon(switch (kind) {
+                    'income' ||
+                    'debt_in' ||
+                    'debt_cost_in' => Icons.arrow_downward,
+                    'expense' ||
+                    'debt_out' ||
+                    'debt_cost_out' => Icons.arrow_upward,
+                    _ => Icons.swap_horiz,
+                  }),
+                  title: Text(
+                    entry['name'] as String? ??
+                        entry['note'] as String? ??
+                        entry['memo'] as String? ??
                         historyKindName(kind, text),
-                        if (category != 'none') categoryLabel(category, text),
-                        if (source != null) source['name'] as String,
-                        if (destination != null) destination['name'] as String,
-                      ].join(' · '),
+                  ),
+                  subtitle: Text(
+                    [
+                      historyKindName(kind, text),
+                      if (category != 'none') categoryLabel(category, text),
+                      if (source != null) source['name'] as String,
+                      if (destination != null) destination['name'] as String,
+                    ].join(' · '),
+                  ),
+                  trailing: Text(
+                    _entryMoney(
+                      entry,
+                      'amount_minor',
+                      source,
+                      locale,
+                      signed: true,
                     ),
-                    trailing: Text(
-                      _entryMoney(
-                        entry,
-                        'amount_minor',
-                        source,
-                        locale,
-                        signed: true,
-                      ),
-                    ),
-                    onTap: () =>
-                        _showDetails(context, entry, source, destination),
+                  ),
+                  onTap: () =>
+                      _showDetails(context, entry, source, destination),
+                ),
+              );
+              if (!isManualOperation(entry)) return tile;
+              return Dismissible(
+                key: ValueKey(entry['client_id']),
+                direction: _canRepeat(source, destination)
+                    ? DismissDirection.horizontal
+                    : DismissDirection.endToStart,
+                background: const Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Icon(Icons.replay),
                   ),
                 ),
+                secondaryBackground: const Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Icon(Icons.more_horiz),
+                  ),
+                ),
+                confirmDismiss: (direction) async {
+                  await _swipe(context, direction, entry);
+                  return false;
+                },
+                child: tile,
               );
             },
           ),

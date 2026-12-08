@@ -197,6 +197,79 @@ void main() {
       expect(find.text('Coffee'), findsOneWidget);
       expect(find.text('3.50 EUR'), findsWidgets);
       expect(find.text('2.50 EUR'), findsNothing);
+      // Review an existing operation, then repeat it only after confirmation.
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.history));
+      final coffee = find.widgetWithText(ListTile, 'Coffee');
+      await waitFor(coffee);
+      await tester.ensureVisible(coffee);
+      await tester.drag(coffee, const Offset(255, 0));
+      await tester.pumpAndSettle();
+      final repeat = find.widgetWithText(FilledButton, 'Repeat transaction');
+      expect(repeat, findsOneWidget);
+      await tester.runAsync(() async {
+        expect(
+          (await ledger.read())!.operations.where(
+            (row) => row['note'] == 'Coffee',
+          ),
+          hasLength(1),
+        );
+      });
+      await tester.ensureVisible(repeat);
+      await tester.runAsync(() async => tester.tap(repeat));
+      await waitForText('Transaction repeated');
+      expect(find.text('Coffee'), findsNWidgets(2));
+
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(coffee.first);
+      await tester.drag(coffee.first, const Offset(-255, 0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete transaction'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+        () async =>
+            tester.tap(find.widgetWithText(FilledButton, 'Delete transaction')),
+      );
+      await waitForText('Transaction deleted');
+      Future<void> waitForCopies(int count) async {
+        for (
+          var attempt = 0;
+          attempt < 30 && coffee.evaluate().length != count;
+          attempt++
+        ) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          );
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(coffee, findsNWidgets(count));
+      }
+
+      await waitForCopies(1);
+      await tester.runAsync(() async => tester.tap(find.text('Undo')));
+      await waitForCopies(2);
+      await tester.ensureVisible(coffee.first);
+      await tester.tap(coffee.first);
+      await tester.pumpAndSettle();
+      final schedule = find.text('Schedule as a recurring payment');
+      await tester.ensureVisible(schedule);
+      await tester.tap(schedule);
+      await tester.pumpAndSettle();
+      expect(find.text('New payment'), findsOneWidget);
+      final paymentFields = find.byType(TextFormField);
+      expect(
+        tester.widget<TextFormField>(paymentFields.first).controller!.text,
+        'Coffee',
+      );
+      expect(
+        tester.widget<TextFormField>(paymentFields.at(1)).controller!.text,
+        '3.50',
+      );
+      await tester.runAsync(() async {
+        expect((await ledger.read())!.payments.single.name, 'Internet');
+      });
       expect(tester.takeException(), isNull);
     },
   );

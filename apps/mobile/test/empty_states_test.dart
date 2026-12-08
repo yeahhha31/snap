@@ -72,6 +72,15 @@ void main() {
 
       await tester.tap(find.text('More'));
       await tester.pumpAndSettle();
+      final plus = tester.getRect(find.widgetWithText(ListTile, 'Snap Plus'));
+      final analytics = tester.getRect(
+        find.widgetWithText(ListTile, 'Analytics'),
+      );
+      final debts = tester.getRect(
+        find.widgetWithText(ListTile, 'Loans and debts'),
+      );
+      expect(analytics.top - plus.bottom, 12);
+      expect(debts.top - analytics.bottom, 12);
       await tester.tap(find.text('Analytics'));
       await tester.pumpAndSettle();
       expect(find.text('Your first account'), findsOneWidget);

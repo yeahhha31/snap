@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
 
 import 'debt.dart';
@@ -7,6 +5,16 @@ import 'debt_schedule.dart';
 import 'finance_categories.dart';
 import 'offline_journal.dart';
 import 'planned_payment.dart';
+
+bool isManualOperation(JournalEntry entry) =>
+    const {
+      'income',
+      'expense',
+      'transfer',
+      'exchange',
+    }.contains(entry['kind']) &&
+    entry['planned_payment_id'] == null &&
+    entry['debt_id'] == null;
 
 enum LedgerInvalid implements Exception {
   account,
@@ -150,30 +158,182 @@ class LocalLedger extends ChangeNotifier {
     return snapshot.updated(operations: operations);
   });
 
-  LedgerSnapshot _record(LedgerSnapshot snapshot, JournalEntry entry) {
-    final accounts = snapshot.accounts;
-    final operations = snapshot.operations;
-    final existing = operations
-        .where((operation) => operation['client_id'] == entry['client_id'])
-        .firstOrNull;
-    if (existing != null) {
-      final original = {...existing};
-      final bool matches;
-      if (original.containsKey('initial_category')) {
-        final initial = original.remove('initial_category');
-        original.remove('category');
-        if (initial != null) original['category'] = initial;
-        matches = mapEquals(original, entry);
-      } else {
-        matches = jsonEncode(original) == jsonEncode(entry);
+  Future<void> editOperation(JournalEntry expected, JournalEntry entry) =>
+      _write((snapshot) {
+        final index = _operationIndex(snapshot, expected['client_id']);
+        if (index < 0 ||
+            !isManualOperation(expected) ||
+            !isManualOperation(entry) ||
+            entry['client_id'] != expected['client_id']) {
+          throw LedgerInvalid.operation;
+        }
+        final current = snapshot.operations[index];
+        final edited = <String, dynamic>{
+          ...current,
+          ...entry,
+          'initial_record': _originalRecord(current),
+        };
+        for (final field in [
+          'name',
+          'note',
+          'memo',
+          'tags',
+          'category',
+          'destination_id',
+          'destination_amount_minor',
+          'initial_category',
+        ]) {
+          if (!entry.containsKey(field)) edited.remove(field);
+        }
+        if (_sameEntry(current, edited)) return snapshot;
+        if (!_sameEntry(current, expected)) {
+          throw LedgerInvalid.operation;
+        }
+        final operations = [...snapshot.operations]..[index] = edited;
+        return snapshot.updated(
+          accounts: _changeOperationBalances(
+            snapshot.accounts,
+            previous: current,
+            next: edited,
+          ),
+          operations: operations,
+        );
+      });
+
+  Future<void> deleteOperation(JournalEntry expected) => _write((snapshot) {
+    final index = _operationIndex(snapshot, expected['client_id']);
+    if (!isManualOperation(expected) ||
+        index < 0 ||
+        !_sameEntry(snapshot.operations[index], expected)) {
+      throw LedgerInvalid.operation;
+    }
+    return snapshot.updated(
+      accounts: _changeOperationBalances(snapshot.accounts, previous: expected),
+      operations: [...snapshot.operations]..removeAt(index),
+    );
+  });
+
+  Future<void> restoreOperation(JournalEntry entry) => _write((snapshot) {
+    if (!isManualOperation(entry)) throw LedgerInvalid.operation;
+    final index = _operationIndex(snapshot, entry['client_id']);
+    if (index >= 0) {
+      if (!_sameEntry(snapshot.operations[index], entry)) {
+        throw LedgerInvalid.operation;
       }
-      if (!matches) throw LedgerInvalid.operation;
       return snapshot;
     }
+    return snapshot.updated(
+      accounts: _changeOperationBalances(
+        snapshot.accounts,
+        next: entry,
+        restore: true,
+      ),
+      operations: [entry, ...snapshot.operations],
+    );
+  });
 
+  static bool _sameEntry(Object? first, Object? second) {
+    if (first is Map && second is Map) {
+      return first.length == second.length &&
+          first.entries.every(
+            (entry) =>
+                second.containsKey(entry.key) &&
+                _sameEntry(entry.value, second[entry.key]),
+          );
+    }
+    if (first is List && second is List) {
+      return first.length == second.length &&
+          first.indexed.every(
+            (entry) => _sameEntry(entry.$2, second[entry.$1]),
+          );
+    }
+    return first == second;
+  }
+
+  static int _operationIndex(LedgerSnapshot snapshot, Object? id) =>
+      snapshot.operations.indexWhere((row) => row['client_id'] == id);
+
+  static JournalEntry _originalRecord(JournalEntry entry) {
+    if (entry['initial_record'] case final Map<String, dynamic> original) {
+      return original;
+    }
+    final original = {...entry};
+    if (original.containsKey('initial_category')) {
+      final initial = original.remove('initial_category');
+      original.remove('category');
+      if (initial != null) original['category'] = initial;
+    }
+    return original;
+  }
+
+  LedgerSnapshot _record(LedgerSnapshot snapshot, JournalEntry entry) {
+    final operations = snapshot.operations;
+    final index = _operationIndex(snapshot, entry['client_id']);
+    if (index >= 0) {
+      if (!_sameEntry(_originalRecord(operations[index]), entry)) {
+        throw LedgerInvalid.operation;
+      }
+      return snapshot;
+    }
+    return snapshot.updated(
+      accounts: _changeOperationBalances(snapshot.accounts, next: entry),
+      operations: [entry, ...operations],
+    );
+  }
+
+  static List<JournalEntry> _changeOperationBalances(
+    List<JournalEntry> accounts, {
+    JournalEntry? previous,
+    JournalEntry? next,
+    bool restore = false,
+  }) {
+    final delta = <int, int>{};
+    if (previous != null) {
+      for (final leg in _operationLegs(
+        accounts,
+        previous,
+        allowArchived: true,
+      ).entries) {
+        delta[leg.key] = -leg.value;
+      }
+    }
+    if (next != null) {
+      final oldAccounts = previous == null
+          ? const <Object?>{}
+          : {previous['account_id'], previous['destination_id']};
+      for (final leg in _operationLegs(
+        accounts,
+        next,
+        allowArchived: restore,
+        previouslyUsed: oldAccounts,
+      ).entries) {
+        delta.update(
+          leg.key,
+          (value) => value + leg.value,
+          ifAbsent: () => leg.value,
+        );
+      }
+    }
+    final updated = [...accounts];
+    for (final change in delta.entries) {
+      _change(updated, change.key, change.value);
+    }
+    return updated;
+  }
+
+  static Map<int, int> _operationLegs(
+    List<JournalEntry> accounts,
+    JournalEntry entry, {
+    bool allowArchived = false,
+    Set<Object?> previouslyUsed = const {},
+  }) {
+    bool unavailable(JournalEntry account) =>
+        account['archived'] == true &&
+        !allowArchived &&
+        !previouslyUsed.contains(account['id']);
     final source = _accountIndex(accounts, entry['account_id']);
     final sourceRow = accounts[source];
-    if (sourceRow['archived'] == true) throw LedgerInvalid.account;
+    if (unavailable(sourceRow)) throw LedgerInvalid.account;
     final amount = _positive(entry['amount_minor']);
     final kind = entry['kind'];
     if (kind is! String) throw LedgerInvalid.operation;
@@ -181,22 +341,21 @@ class LocalLedger extends ChangeNotifier {
     if (category != null && !categoriesFor(kind).contains(category)) {
       throw LedgerInvalid.operation;
     }
-    final updated = [...accounts];
     switch (kind) {
       case 'income':
       case 'debt_in':
       case 'debt_cost_in':
-        _change(updated, source, amount);
+        return {source: amount};
       case 'expense':
       case 'debt_out':
       case 'debt_cost_out':
-        _change(updated, source, -amount);
+        return {source: -amount};
       case 'transfer':
       case 'exchange':
         final destination = _accountIndex(accounts, entry['destination_id']);
         final destinationRow = accounts[destination];
         if (destination == source ||
-            destinationRow['archived'] == true ||
+            unavailable(destinationRow) ||
             (sourceRow['currency'] == destinationRow['currency']) !=
                 (kind == 'transfer')) {
           throw LedgerInvalid.account;
@@ -204,16 +363,10 @@ class LocalLedger extends ChangeNotifier {
         final received = kind == 'transfer'
             ? amount
             : _positive(entry['destination_amount_minor']);
-        _change(updated, source, -amount);
-        _change(updated, destination, received);
+        return {source: -amount, destination: received};
       default:
         throw LedgerInvalid.operation;
     }
-
-    return snapshot.updated(
-      accounts: updated,
-      operations: [entry, ...operations],
-    );
   }
 
   Future<void> savePayment(

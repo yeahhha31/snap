@@ -312,5 +312,16 @@
   "debtRemaining": "Залишилося погасити",
   "debtRepaid": "Погашено основного боргу",
   "goalVisualModel": "Візуальна модель",
-  "goalNoModel": "Без моделі"
+  "goalNoModel": "Без моделі",
+  "historyEdit": "Редагувати операцію",
+  "historyRepeat": "Повторити операцію",
+  "historyDelete": "Видалити операцію",
+  "historyConfirmDelete": "Видалити цю операцію? Її вплив на баланси буде скасовано.",
+  "historyDeleted": "Операцію видалено",
+  "historyUndo": "Скасувати",
+  "operationTitle": "Назва",
+  "operationTagsInput": "Теги через кому",
+  "historyChangeFailed": "Не вдалося змінити операцію. Можливо, її оновили на іншому пристрої.",
+  "historyRepeated": "Операцію повторено",
+  "historySchedulePayment": "Створити регулярний платіж"
 }
