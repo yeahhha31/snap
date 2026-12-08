@@ -84,7 +84,10 @@ void main() {
         }),
         throwsA(LedgerInvalid.account),
       );
-      await ledger.updateAccount('goal', {'archived': true});
+      await ledger.updateAccount('goal', {
+        'archived': true,
+        'goal_model': 'porsche-911-gt3-rs',
+      });
       await expectLater(
         ledger.record({...transfer, 'client_id': 'archived'}),
         throwsA(LedgerInvalid.account),
@@ -122,6 +125,12 @@ void main() {
       expect(
         snapshot.accounts.singleWhere((row) => row['id'] == 'goal')['archived'],
         true,
+      );
+      expect(
+        snapshot.accounts.singleWhere(
+          (row) => row['id'] == 'goal',
+        )['goal_model'],
+        'porsche-911-gt3-rs',
       );
       expect(await reopened.snapshot('another-scope'), isNull);
     },

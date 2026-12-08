@@ -310,5 +310,7 @@
   "goalRemaining": "Pozostało do celu",
   "newPaymentTitle": "Nowa płatność",
   "debtRemaining": "Pozostało do spłaty",
-  "debtRepaid": "Spłacony kapitał"
+  "debtRepaid": "Spłacony kapitał",
+  "goalVisualModel": "Model wizualny",
+  "goalNoModel": "Bez modelu"
 }

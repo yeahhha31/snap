@@ -310,5 +310,7 @@
   "goalRemaining": "Залишилося накопичити",
   "newPaymentTitle": "Новий платіж",
   "debtRemaining": "Залишилося погасити",
-  "debtRepaid": "Погашено основного боргу"
+  "debtRepaid": "Погашено основного боргу",
+  "goalVisualModel": "Візуальна модель",
+  "goalNoModel": "Без моделі"
 }

@@ -310,5 +310,7 @@
   "goalRemaining": "Засталося назапасіць",
   "newPaymentTitle": "Новы плацёж",
   "debtRemaining": "Засталося пагасіць",
-  "debtRepaid": "Пагашана асноўнага доўгу"
+  "debtRepaid": "Пагашана асноўнага доўгу",
+  "goalVisualModel": "Візуальная мадэль",
+  "goalNoModel": "Без мадэлі"
 }

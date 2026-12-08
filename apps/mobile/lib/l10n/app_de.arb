@@ -310,5 +310,7 @@
   "goalRemaining": "Noch zu sparen",
   "newPaymentTitle": "Neue Zahlung",
   "debtRemaining": "Noch zu tilgen",
-  "debtRepaid": "Getilgter Kreditbetrag"
+  "debtRepaid": "Getilgter Kreditbetrag",
+  "goalVisualModel": "Visuelles Modell",
+  "goalNoModel": "Ohne Modell"
 }

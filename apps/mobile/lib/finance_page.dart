@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'auth_client.dart';
 import 'auth_page.dart';
 import 'finance_categories.dart';
+import 'goal_artwork.dart';
 import 'l10n/app_localizations.dart';
 import 'local_ledger.dart';
 import 'offline_journal.dart';
@@ -443,6 +444,7 @@ class _FinanceEditorState extends State<FinanceEditor> {
       _ => null,
     },
   );
+  late GoalModel? _goalModel = GoalModel.fromId(widget.existing?['goal_model']);
   late String _kind = widget.initialKind;
   String _category = 'none';
   bool _saving = false;
@@ -515,8 +517,12 @@ class _FinanceEditorState extends State<FinanceEditor> {
           'archived': _archive,
           'include_in_balance': _includeBalance,
           'include_in_budget': widget.goal ? false : _includeBudget,
-          if (widget.goal)
+          if (widget.goal) ...{
             'goal_target_minor': minorUnits(_target.text, currency),
+            if (_goalModel != null ||
+                GoalModel.fromId(widget.existing?['goal_model']) != null)
+              'goal_model': _goalModel?.id,
+          },
         };
         if (widget.existing case final existing?) {
           await widget.updateAccount(existing['id'] as String, settings);
@@ -668,7 +674,7 @@ class _FinanceEditorState extends State<FinanceEditor> {
                         : text.authInvalid,
                   ),
                 ],
-                if (widget.goal)
+                if (widget.goal) ...[
                   _money(
                     _target,
                     text.goalTarget,
@@ -678,6 +684,29 @@ class _FinanceEditorState extends State<FinanceEditor> {
                           _currency.text.trim().toUpperCase(),
                     ),
                   ),
+                  DropdownButtonFormField<String>(
+                    initialValue: _goalModel?.id ?? '',
+                    decoration: InputDecoration(
+                      labelText: text.goalVisualModel,
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: '',
+                        child: Text(text.goalNoModel),
+                      ),
+                      for (final model in GoalModel.values)
+                        DropdownMenuItem(
+                          value: model.id,
+                          child: Text(model.title),
+                        ),
+                    ],
+                    onChanged: _saving
+                        ? null
+                        : (value) => setState(
+                            () => _goalModel = GoalModel.fromId(value),
+                          ),
+                  ),
+                ],
                 if (!widget.goal)
                   DropdownButtonFormField<String>(
                     initialValue: _accountType,

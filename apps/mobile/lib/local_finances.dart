@@ -8,6 +8,7 @@ import 'finance_categories.dart';
 import 'finance_category_chart.dart';
 import 'finance_empty_state.dart';
 import 'finance_page.dart';
+import 'goal_artwork.dart';
 import 'history_query.dart';
 import 'history_view.dart';
 import 'l10n/app_localizations.dart';
@@ -575,11 +576,27 @@ class _LocalFinancesState extends State<LocalFinances> {
       if (goal != null) ...[
         const SizedBox(height: 16),
         Card(
-          child: ListTile(
-            title: Text(text.overviewGoal),
-            subtitle: Text(goal['name'] as String),
-            trailing: const Icon(Icons.chevron_right),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
             onTap: widget.onGoals,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ListTile(
+                  title: Text(text.overviewGoal),
+                  subtitle: Text(goal['name'] as String),
+                  trailing: const Icon(Icons.chevron_right),
+                ),
+                if (GoalModel.fromId(goal['goal_model']) case final model?)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    child: GoalArtwork(
+                      model: model,
+                      progress: _goalFraction(goal),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ],
@@ -864,6 +881,16 @@ class _LocalFinancesState extends State<LocalFinances> {
                   text.editGoal,
                   () => _account(entry: goal, goal: true),
                 ),
+                if (GoalModel.fromId(goal['goal_model']) case final model?) ...[
+                  const SizedBox(height: 8),
+                  GoalArtwork(model: model, progress: _goalFraction(goal)),
+                  const SizedBox(height: 12),
+                  Text(
+                    model.title,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 4),
+                ],
                 _goalProgress(goal, text),
                 if (goal['archived'] == true)
                   Padding(
@@ -899,12 +926,19 @@ class _LocalFinancesState extends State<LocalFinances> {
     ];
   }
 
+  double _goalFraction(JournalEntry goal) => _hidden
+      ? 0
+      : goalRevealFraction(
+          goal['balance_minor'] as int,
+          goal['goal_target_minor'] as int,
+        );
+
   Widget _goalProgress(JournalEntry goal, AppLocalizations text) {
     final theme = Theme.of(context);
     final currency = goal['currency'] as String;
     final balance = goal['balance_minor'] as int;
     final target = goal['goal_target_minor'] as int;
-    final progress = (balance / target).clamp(0, 1).toDouble();
+    final progress = _goalFraction(goal);
     final remainder = BigInt.from(target) - BigInt.from(balance);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

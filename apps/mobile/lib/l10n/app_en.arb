@@ -387,5 +387,7 @@
   "goalRemaining": "Left to save",
   "newPaymentTitle": "New payment",
   "debtRemaining": "Remaining to repay",
-  "debtRepaid": "Principal repaid"
+  "debtRepaid": "Principal repaid",
+  "goalVisualModel": "Visual model",
+  "goalNoModel": "No model"
 }
