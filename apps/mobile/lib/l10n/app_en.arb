@@ -194,5 +194,17 @@
         "type": "String"
       }
     }
+  },
+  "analyticsTitle": "Analytics",
+  "analyticsEmpty": "There are no income or expense entries this month.",
+  "analyticsNoExpenses": "There are no expenses in this currency this month.",
+  "analyticsExpenseChart": "Monthly expenses by category",
+  "ledgerCategoryLabel": "{category, select, none {Uncategorized} groceries {Groceries} dining {Cafés and restaurants} transport {Transport} car {Car} housing {Housing} health {Health} education {Education} entertainment {Entertainment} clothing {Clothing} electronics {Electronics} gifts {Gifts} travel {Travel} otherExpense {Other expenses} salary {Salary} freelance {Freelance} business {Business} otherIncome {Other income} other {Uncategorized}}",
+  "@ledgerCategoryLabel": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
   }
 }

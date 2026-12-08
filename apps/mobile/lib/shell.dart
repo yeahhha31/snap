@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'analytics_page.dart';
 import 'auth_client.dart';
 import 'auth_page.dart';
 import 'debts_page.dart';
@@ -285,6 +286,19 @@ class _Preferences extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (ledger case final local?) ...[
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.donut_large_outlined),
+                title: Text(text.analyticsTitle),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        AnalyticsPage(ledger: local, hideAmounts: hideAmounts),
+                  ),
+                ),
+              ),
+            ),
             Card(
               child: ListTile(
                 leading: const Icon(Icons.request_quote_outlined),

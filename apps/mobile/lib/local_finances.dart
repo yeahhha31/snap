@@ -1,11 +1,14 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'analytics_page.dart';
 import 'debt.dart';
 import 'debts_page.dart';
+import 'finance_categories.dart';
 import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
 import 'local_ledger.dart';
+import 'monthly_activity.dart';
 import 'offline_journal.dart';
 import 'payments_page.dart';
 import 'planned_payment.dart';
@@ -56,6 +59,7 @@ Future<bool?> _openEditor(
       initialDestination: destination,
       goal: goal,
       allowNote: true,
+      allowCategory: true,
     ),
   ),
 );
@@ -261,25 +265,7 @@ class _LocalFinancesState extends State<LocalFinances> {
       debts: debts,
       today: now,
     );
-    final byId = {for (final row in accounts) row['id']: row};
-    final monthEntries = operations.where((entry) {
-      final date = DateTime.parse(entry['occurred_at'] as String).toLocal();
-      return date.year == now.year &&
-          date.month == now.month &&
-          !date.isAfter(now);
-    });
-    final cashFlow = <String, (int, int)>{};
-    for (final entry in monthEntries) {
-      final kind = entry['kind'];
-      if (kind != 'income' && kind != 'expense') continue;
-      final currency = byId[entry['account_id']]!['currency'] as String;
-      final amount = entry['amount_minor'] as int;
-      final previous = cashFlow[currency] ?? (0, 0);
-      cashFlow[currency] = (
-        previous.$1 + (kind == 'income' ? amount : 0),
-        previous.$2 + (kind == 'expense' ? amount : 0),
-      );
-    }
+    final cashFlow = MonthlyActivity(accounts, operations, now).totals;
     return [
       Card(
         child: Padding(
@@ -383,7 +369,19 @@ class _LocalFinancesState extends State<LocalFinances> {
       ),
       if (cashFlow.isNotEmpty) ...[
         const SizedBox(height: 20),
-        Text(text.thisMonth, style: theme.textTheme.titleLarge),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(text.thisMonth, style: theme.textTheme.titleLarge),
+          trailing: TextButton(
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) =>
+                    AnalyticsPage(ledger: widget.ledger, hideAmounts: _hidden),
+              ),
+            ),
+            child: Text(text.analyticsTitle),
+          ),
+        ),
         const SizedBox(height: 8),
         for (final flow in cashFlow.entries) ...[
           Card(
@@ -392,7 +390,7 @@ class _LocalFinancesState extends State<LocalFinances> {
                 Expanded(
                   child: _flow(
                     text.financeIncome,
-                    flow.value.$1,
+                    flow.value.income,
                     flow.key,
                     true,
                   ),
@@ -400,7 +398,7 @@ class _LocalFinancesState extends State<LocalFinances> {
                 Expanded(
                   child: _flow(
                     text.financeExpense,
-                    flow.value.$2,
+                    flow.value.expenses,
                     flow.key,
                     false,
                   ),
@@ -501,6 +499,8 @@ class _LocalFinancesState extends State<LocalFinances> {
                 subtitle: Text(
                   [
                     if (entry['note'] != null) kinds[entry['kind']]!,
+                    if (activityCategory(entry) != 'none')
+                      categoryLabel(activityCategory(entry), text),
                     if (entry['interest_minor'] case final int interest
                         when interest > 0)
                       '${text.debtInterest}: ${_money(interest, byId[entry['account_id']]!['currency'] as String)}',
@@ -514,6 +514,9 @@ class _LocalFinancesState extends State<LocalFinances> {
                     ),
                   ].join(' · '),
                 ),
+                onTap: categoriesFor(entry['kind'] as String).isEmpty
+                    ? null
+                    : () => _editCategory(entry, text),
                 trailing: Text(
                   _money(
                     (const {
@@ -532,6 +535,40 @@ class _LocalFinancesState extends State<LocalFinances> {
         ),
       ),
     ];
+  }
+
+  Future<void> _editCategory(JournalEntry entry, AppLocalizations text) async {
+    final choices = categoriesFor(entry['kind'] as String);
+    final category = await showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+        top: false,
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final choice in ['none', ...choices])
+              ListTile(
+                title: Text(text.ledgerCategoryLabel(choice)),
+                selected: entry['category'] == choice,
+                onTap: () => Navigator.pop(context, choice),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || category == null) return;
+    try {
+      await widget.ledger.categorize(
+        entry['client_id'] as String,
+        category == 'none' ? null : category,
+      );
+    } on Exception {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(text.financeSaveFailed)));
+      }
+    }
   }
 
   List<Widget> _goals(List<JournalEntry> accounts, AppLocalizations text) {
@@ -612,7 +649,7 @@ class _LocalFinancesState extends State<LocalFinances> {
     ],
   );
 
-  Widget _flow(String label, int amount, String currency, bool income) =>
+  Widget _flow(String label, BigInt amount, String currency, bool income) =>
       Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -620,7 +657,7 @@ class _LocalFinancesState extends State<LocalFinances> {
           children: [
             Text(label),
             Text(
-              _money(amount, currency),
+              _exactMoney(amount, currency),
               style: TextStyle(
                 fontWeight: FontWeight.w600,
                 color: income
@@ -634,9 +671,12 @@ class _LocalFinancesState extends State<LocalFinances> {
         ),
       );
 
-  String _money(int amount, String currency) => _hidden
+  String _money(int amount, String currency) =>
+      _exactMoney(BigInt.from(amount), currency);
+
+  String _exactMoney(BigInt amount, String currency) => _hidden
       ? '•••• $currency'
-      : formatMoney(
+      : formatExactMoney(
           amount,
           currency,
           Localizations.localeOf(context).toLanguageTag(),

@@ -145,6 +145,25 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('Debt principal paid'), findsOneWidget);
       expect(find.textContaining('Interest: 0.50 EUR'), findsOneWidget);
+      await tester.runAsync(() async => tester.tap(find.text('Coffee')));
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+        () async => tester.tap(find.text('Cafés and restaurants')),
+      );
+      await waitFor(find.textContaining('Expense · Cafés and restaurants'));
+
+      await tester.tap(find.byIcon(Icons.home_outlined));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.widgetWithText(TextButton, 'Analytics'));
+      await tester.runAsync(
+        () async => tester.tap(find.widgetWithText(TextButton, 'Analytics')),
+      );
+      await waitForText('Cafés and restaurants');
+      await tester.tap(find.text('Cafés and restaurants'));
+      await tester.pumpAndSettle();
+      expect(find.text('Coffee'), findsOneWidget);
+      expect(find.text('3.50 EUR'), findsWidgets);
+      expect(find.text('2.50 EUR'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'auth_client.dart';
 import 'auth_page.dart';
+import 'finance_categories.dart';
 import 'l10n/app_localizations.dart';
 import 'offline_journal.dart';
 
@@ -379,6 +380,7 @@ class FinanceEditor extends StatefulWidget {
     this.initialDestination,
     this.goal = false,
     this.allowNote = false,
+    this.allowCategory = false,
     required this.record,
   });
 
@@ -388,6 +390,7 @@ class FinanceEditor extends StatefulWidget {
   final String? initialDestination;
   final bool goal;
   final bool allowNote;
+  final bool allowCategory;
   final List<JournalEntry> accounts;
   final bool account;
   final JournalEntry? existing;
@@ -440,6 +443,7 @@ class _FinanceEditorState extends State<FinanceEditor> {
     },
   );
   late String _kind = widget.initialKind;
+  String _category = 'none';
   bool _saving = false;
   bool _failed = false;
   late String? _source = _sources.firstOrNull?['id'] as String?;
@@ -532,6 +536,8 @@ class _FinanceEditorState extends State<FinanceEditor> {
           'occurred_at': _time.toUtc().toIso8601String(),
           if (widget.allowNote && _note.text.trim().isNotEmpty)
             'note': _note.text.trim(),
+          if (widget.allowCategory && _category != 'none')
+            'category': _category,
           if (_transfer) 'destination_id': _destination,
           if (_kind == 'exchange')
             'destination_amount_minor': minorUnits(
@@ -729,6 +735,7 @@ class _FinanceEditorState extends State<FinanceEditor> {
                         ? null
                         : (value) => setState(() {
                             _kind = value!;
+                            _category = 'none';
                             _destination = null;
                             if (!_sources.any((row) => row['id'] == _source)) {
                               _source = _sources.firstOrNull?['id'] as String?;
@@ -770,6 +777,25 @@ class _FinanceEditorState extends State<FinanceEditor> {
                     _received,
                     text.financeReceived,
                     (value) => requireAmount(value, _code(_destination)),
+                  ),
+                if (widget.allowCategory && categoriesFor(_kind).isNotEmpty)
+                  DropdownButtonFormField<String>(
+                    key: ValueKey(_kind),
+                    initialValue: _category,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: text.paymentCategory,
+                    ),
+                    items: [
+                      for (final category in ['none', ...categoriesFor(_kind)])
+                        DropdownMenuItem(
+                          value: category,
+                          child: Text(text.ledgerCategoryLabel(category)),
+                        ),
+                    ],
+                    onChanged: _saving
+                        ? null
+                        : (value) => setState(() => _category = value!),
                   ),
                 if (widget.allowNote) ...[
                   ListTile(

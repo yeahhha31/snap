@@ -173,5 +173,10 @@
   "debtPrincipalOut": "Списание основного долга",
   "debtCostIn": "Полученные проценты и комиссии",
   "debtCostOut": "Уплаченные проценты и комиссии",
-  "debtTypeLabel": "{type, select, loan {Кредит} bank {Банковский кредит} installment {Рассрочка} mortgage {Ипотека} auto {Автокредит} creditCard {Кредитная карта} lease {Лизинг} personal {Личный долг} lent {Деньги выданы в долг} other {Свой тип}}"
+  "debtTypeLabel": "{type, select, loan {Кредит} bank {Банковский кредит} installment {Рассрочка} mortgage {Ипотека} auto {Автокредит} creditCard {Кредитная карта} lease {Лизинг} personal {Личный долг} lent {Деньги выданы в долг} other {Свой тип}}",
+  "analyticsTitle": "Аналитика",
+  "analyticsEmpty": "В этом месяце пока нет доходов и расходов.",
+  "analyticsNoExpenses": "В этой валюте пока нет расходов за месяц.",
+  "analyticsExpenseChart": "Расходы месяца по категориям",
+  "ledgerCategoryLabel": "{category, select, none {Без категории} groceries {Продукты} dining {Кафе и рестораны} transport {Транспорт} car {Автомобиль} housing {Жильё} health {Здоровье} education {Образование} entertainment {Развлечения} clothing {Одежда} electronics {Техника} gifts {Подарки} travel {Путешествия} otherExpense {Другие расходы} salary {Зарплата} freelance {Фриланс} business {Бизнес} otherIncome {Другие доходы} other {Без категории}}"
 }

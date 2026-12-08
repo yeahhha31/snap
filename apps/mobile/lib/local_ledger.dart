@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import 'debt.dart';
+import 'finance_categories.dart';
 import 'offline_journal.dart';
 import 'planned_payment.dart';
 
@@ -75,6 +76,25 @@ class LocalLedger extends ChangeNotifier {
   Future<void> record(JournalEntry entry) =>
       _write((snapshot) => _record(snapshot, entry));
 
+  Future<void> categorize(String clientId, String? category) => _write((
+    snapshot,
+  ) {
+    final operations = [...snapshot.operations];
+    final index = operations.indexWhere((row) => row['client_id'] == clientId);
+    if (index < 0) throw LedgerInvalid.operation;
+    final row = operations[index];
+    final kinds = categoriesFor(row['kind'] as String);
+    if (kinds.isEmpty || (category != null && !kinds.contains(category))) {
+      throw LedgerInvalid.operation;
+    }
+
+    final updated = {...row}..remove('category');
+    updated.putIfAbsent('initial_category', () => row['category']);
+    if (category != null) updated['category'] = category;
+    operations[index] = updated;
+    return snapshot.updated(operations: operations);
+  });
+
   LedgerSnapshot _record(LedgerSnapshot snapshot, JournalEntry entry) {
     final accounts = snapshot.accounts;
     final operations = snapshot.operations;
@@ -82,9 +102,17 @@ class LocalLedger extends ChangeNotifier {
         .where((operation) => operation['client_id'] == entry['client_id'])
         .firstOrNull;
     if (existing != null) {
-      if (jsonEncode(existing) != jsonEncode(entry)) {
-        throw LedgerInvalid.operation;
+      final original = {...existing};
+      final bool matches;
+      if (original.containsKey('initial_category')) {
+        final initial = original.remove('initial_category');
+        original.remove('category');
+        if (initial != null) original['category'] = initial;
+        matches = mapEquals(original, entry);
+      } else {
+        matches = jsonEncode(original) == jsonEncode(entry);
       }
+      if (!matches) throw LedgerInvalid.operation;
       return snapshot;
     }
 
@@ -93,6 +121,11 @@ class LocalLedger extends ChangeNotifier {
     if (sourceRow['archived'] == true) throw LedgerInvalid.account;
     final amount = _positive(entry['amount_minor']);
     final kind = entry['kind'];
+    if (kind is! String) throw LedgerInvalid.operation;
+    final category = entry['category'];
+    if (category != null && !categoriesFor(kind).contains(category)) {
+      throw LedgerInvalid.operation;
+    }
     final updated = [...accounts];
     switch (kind) {
       case 'income':

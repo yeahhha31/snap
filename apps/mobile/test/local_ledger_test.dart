@@ -90,11 +90,31 @@ void main() {
         throwsA(LedgerInvalid.account),
       );
 
+      final originalExpense = {
+        'client_id': 'expense',
+        'kind': 'expense',
+        'account_id': 'cash',
+        'amount_minor': 75,
+      };
+      await ledger.categorize('expense', 'groceries');
+      await ledger.categorize('expense', 'dining');
+      await ledger.record(originalExpense);
+      await expectLater(
+        ledger.categorize('expense', 'salary'),
+        throwsA(LedgerInvalid.operation),
+      );
+
       await journal.close();
       final reopened = open();
       addTearDown(reopened.close);
       final snapshot = await LocalLedger(() async => reopened).read();
       expect(snapshot!.operations, hasLength(4));
+      expect(
+        snapshot.operations.singleWhere(
+          (row) => row['client_id'] == 'expense',
+        )['category'],
+        'dining',
+      );
       expect(
         {for (final row in snapshot.accounts) row['id']: row['balance_minor']},
         {'cash': 500, 'goal': 125, 'card': 311},

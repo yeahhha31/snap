@@ -173,5 +173,10 @@
   "debtPrincipalOut": "Спісаны асноўны доўг",
   "debtCostIn": "Атрыманыя працэнты і камісіі",
   "debtCostOut": "Сплачаныя працэнты і камісіі",
-  "debtTypeLabel": "{type, select, loan {Крэдыт} bank {Банкаўскі крэдыт} installment {Растэрміноўка} mortgage {Іпатэка} auto {Аўтакрэдыт} creditCard {Крэдытная карта} lease {Лізінг} personal {Асабісты доўг} lent {Грошы пазычаныя} other {Свой тып}}"
+  "debtTypeLabel": "{type, select, loan {Крэдыт} bank {Банкаўскі крэдыт} installment {Растэрміноўка} mortgage {Іпатэка} auto {Аўтакрэдыт} creditCard {Крэдытная карта} lease {Лізінг} personal {Асабісты доўг} lent {Грошы пазычаныя} other {Свой тып}}",
+  "analyticsTitle": "Аналітыка",
+  "analyticsEmpty": "У гэтым месяцы пакуль няма даходаў і выдаткаў.",
+  "analyticsNoExpenses": "У гэтай валюце пакуль няма выдаткаў за месяц.",
+  "analyticsExpenseChart": "Выдаткі месяца паводле катэгорый",
+  "ledgerCategoryLabel": "{category, select, none {Без катэгорыі} groceries {Прадукты} dining {Кавярні і рэстараны} transport {Транспарт} car {Аўтамабіль} housing {Жыллё} health {Здароўе} education {Адукацыя} entertainment {Забавы} clothing {Адзенне} electronics {Тэхніка} gifts {Падарункі} travel {Падарожжы} otherExpense {Іншыя выдаткі} salary {Заробак} freelance {Фрыланс} business {Бізнес} otherIncome {Іншыя даходы} other {Без катэгорыі}}"
 }

@@ -173,5 +173,10 @@
   "debtPrincipalOut": "Списання основного боргу",
   "debtCostIn": "Отримані відсотки й комісії",
   "debtCostOut": "Сплачені відсотки й комісії",
-  "debtTypeLabel": "{type, select, loan {Кредит} bank {Банківський кредит} installment {Розстрочка} mortgage {Іпотека} auto {Автокредит} creditCard {Кредитна картка} lease {Лізинг} personal {Особистий борг} lent {Гроші позичено} other {Власний тип}}"
+  "debtTypeLabel": "{type, select, loan {Кредит} bank {Банківський кредит} installment {Розстрочка} mortgage {Іпотека} auto {Автокредит} creditCard {Кредитна картка} lease {Лізинг} personal {Особистий борг} lent {Гроші позичено} other {Власний тип}}",
+  "analyticsTitle": "Аналітика",
+  "analyticsEmpty": "Цього місяця ще немає доходів і витрат.",
+  "analyticsNoExpenses": "У цій валюті ще немає витрат за місяць.",
+  "analyticsExpenseChart": "Витрати місяця за категоріями",
+  "ledgerCategoryLabel": "{category, select, none {Без категорії} groceries {Продукти} dining {Кафе й ресторани} transport {Транспорт} car {Автомобіль} housing {Житло} health {Здоров’я} education {Освіта} entertainment {Розваги} clothing {Одяг} electronics {Техніка} gifts {Подарунки} travel {Подорожі} otherExpense {Інші витрати} salary {Зарплата} freelance {Фриланс} business {Бізнес} otherIncome {Інші доходи} other {Без категорії}}"
 }

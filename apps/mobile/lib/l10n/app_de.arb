@@ -173,5 +173,10 @@
   "debtPrincipalOut": "Gezahlter Kapitalbetrag",
   "debtCostIn": "Erhaltene Zinsen und Gebühren",
   "debtCostOut": "Gezahlte Zinsen und Gebühren",
-  "debtTypeLabel": "{type, select, loan {Darlehen} bank {Bankkredit} installment {Ratenkauf} mortgage {Hypothek} auto {Autokredit} creditCard {Kreditkarte} lease {Leasing} personal {Private Schuld} lent {Verliehenes Geld} other {Eigener Typ}}"
+  "debtTypeLabel": "{type, select, loan {Darlehen} bank {Bankkredit} installment {Ratenkauf} mortgage {Hypothek} auto {Autokredit} creditCard {Kreditkarte} lease {Leasing} personal {Private Schuld} lent {Verliehenes Geld} other {Eigener Typ}}",
+  "analyticsTitle": "Auswertung",
+  "analyticsEmpty": "Diesen Monat gibt es noch keine Einnahmen oder Ausgaben.",
+  "analyticsNoExpenses": "Diesen Monat gibt es keine Ausgaben in dieser Währung.",
+  "analyticsExpenseChart": "Monatsausgaben nach Kategorie",
+  "ledgerCategoryLabel": "{category, select, none {Ohne Kategorie} groceries {Lebensmittel} dining {Cafés und Restaurants} transport {Verkehr} car {Auto} housing {Wohnen} health {Gesundheit} education {Bildung} entertainment {Unterhaltung} clothing {Kleidung} electronics {Elektronik} gifts {Geschenke} travel {Reisen} otherExpense {Andere Ausgaben} salary {Gehalt} freelance {Freiberufliche Arbeit} business {Unternehmen} otherIncome {Andere Einnahmen} other {Ohne Kategorie}}"
 }
