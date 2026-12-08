@@ -57,19 +57,20 @@ void main() {
         SnapApp(preferences: preferences, ledger: ledger),
       );
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
       expect(find.text('Your first account'), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.receipt_long_outlined));
+      await tester.tap(find.widgetWithText(TextButton, 'All'));
       await tester.pumpAndSettle();
       expect(find.text('Your first transaction'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Add account'), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.savings_outlined).last);
+      await tester.tap(find.text('Savings').last);
       await tester.pumpAndSettle();
       expect(find.text('Your first savings goal'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Add goal'), findsOneWidget);
 
-      await tester.tap(find.byIcon(Icons.more_horiz));
+      await tester.tap(find.text('More'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Analytics'));
       await tester.pumpAndSettle();

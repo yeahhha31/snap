@@ -1,21 +1,24 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'analytics_page.dart';
+import 'advanced_activity.dart';
 import 'debt.dart';
 import 'debts_page.dart';
 import 'finance_categories.dart';
 import 'finance_category_chart.dart';
 import 'finance_empty_state.dart';
 import 'finance_page.dart';
+import 'history_query.dart';
+import 'history_view.dart';
 import 'l10n/app_localizations.dart';
 import 'local_finance_editor.dart';
 import 'local_ledger.dart';
-import 'membership.dart';
 import 'monthly_activity.dart';
 import 'offline_journal.dart';
+import 'overview_balance.dart';
 import 'payments_page.dart';
 import 'planned_payment.dart';
+import 'theme.dart';
 
 enum LocalSection { home, history, goals }
 
@@ -23,19 +26,19 @@ class LocalFinances extends StatefulWidget {
   const LocalFinances({
     super.key,
     required this.ledger,
-    this.membership,
     required this.section,
     required this.onHistory,
     required this.onPreferences,
+    required this.onGoals,
     required this.hideAmounts,
     required this.onToggleAmounts,
   });
 
   final LocalLedger ledger;
-  final MembershipAccess? membership;
   final LocalSection section;
   final VoidCallback onHistory;
   final VoidCallback onPreferences;
+  final VoidCallback onGoals;
   final bool hideAmounts;
   final VoidCallback onToggleAmounts;
 
@@ -62,8 +65,6 @@ Future<void> openLocalQuickAdd(BuildContext context, LocalLedger ledger) async {
   final options = {
     if (accounts.isEmpty) 'account': (Icons.add_card, text.financeAddAccount),
     if (accounts.isNotEmpty) ...{
-      'expense': (Icons.arrow_upward, kinds['expense']!),
-      'income': (Icons.arrow_downward, kinds['income']!),
       if (accounts.length > currencies.length)
         'transfer': (Icons.swap_horiz, kinds['transfer']!),
       if (currencies.length > 1)
@@ -80,13 +81,59 @@ Future<void> openLocalQuickAdd(BuildContext context, LocalLedger ledger) async {
         shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: Text(
-              text.quickAdd,
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  r'$nap',
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
+              ),
+              IconButton(
+                tooltip: text.close,
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ],
+          ),
+          if (accounts.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text(
+              text.quickEntryPrompt,
+              textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleLarge,
             ),
-          ),
+            const SizedBox(height: 18),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 22,
+              runSpacing: 12,
+              children: [
+                for (final (kind, arrow) in [
+                  ('income', Icons.south_west),
+                  ('expense', Icons.north_east),
+                ])
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, kind),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircleAvatar(
+                          radius: 34,
+                          backgroundColor: Theme.of(context)
+                              .colorScheme
+                              .secondaryContainer,
+                          child: Icon(arrow, size: 28),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(kinds[kind]!),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
           for (final option in options.entries)
             ListTile(
               leading: Icon(option.value.$1),
@@ -130,6 +177,9 @@ List<JournalEntry> _ordered(List<JournalEntry> operations) {
 class _LocalFinancesState extends State<LocalFinances> {
   late Future<LedgerSnapshot?> _data = widget.ledger.read();
   bool get _hidden => widget.hideAmounts;
+  final _historySearch = TextEditingController();
+  HistoryQuery _historyQuery = const HistoryQuery();
+  ActivityPeriod _period = ActivityPeriod.month;
 
   @override
   void initState() {
@@ -140,6 +190,7 @@ class _LocalFinancesState extends State<LocalFinances> {
   @override
   void dispose() {
     widget.ledger.removeListener(_reload);
+    _historySearch.dispose();
     super.dispose();
   }
 
@@ -167,8 +218,23 @@ class _LocalFinancesState extends State<LocalFinances> {
       future: _data,
       builder: (context, snapshot) {
         final accounts = snapshot.data?.accounts ?? [];
-        final operations = _ordered(snapshot.data?.operations ?? []);
         final section = widget.section;
+        final operations = snapshot.data?.operations ?? [];
+        if (section == LocalSection.history &&
+            operations.isNotEmpty &&
+            !snapshot.hasError) {
+          return HistoryView(
+            accounts: accounts,
+            operations: operations,
+            query: _historyQuery,
+            search: _historySearch,
+            onQuery: (query) => setState(() => _historyQuery = query),
+            hideAmounts: _hidden,
+            onToggleAmounts: widget.onToggleAmounts,
+            onEditCategory: (entry) => _editCategory(entry, text),
+          );
+        }
+
         return ListView(
           key: PageStorageKey(section),
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
@@ -179,10 +245,13 @@ class _LocalFinancesState extends State<LocalFinances> {
                   Expanded(
                     child: Text(r'$nap', style: theme.textTheme.headlineMedium),
                   ),
-                  IconButton(
-                    tooltip: text.preferences,
+                  IconButton.filledTonal(
+                    tooltip: text.profileTab,
                     onPressed: widget.onPreferences,
-                    icon: const Icon(Icons.account_circle_outlined),
+                    icon: const Icon(Icons.person_outline),
+                    style: IconButton.styleFrom(
+                      fixedSize: const Size.square(48),
+                    ),
                   ),
                 ],
               )
@@ -207,12 +276,12 @@ class _LocalFinancesState extends State<LocalFinances> {
               ...switch (section) {
                 LocalSection.home => _home(
                   accounts,
-                  operations,
+                  _ordered(operations),
                   snapshot.data?.payments ?? [],
                   snapshot.data?.debts ?? [],
                   text,
                 ),
-                LocalSection.history => _history(accounts, operations, text),
+                LocalSection.history => [_emptyHistory(accounts, text)],
                 LocalSection.goals => _goals(accounts, text),
               },
           ],
@@ -230,9 +299,12 @@ class _LocalFinancesState extends State<LocalFinances> {
   ) {
     final theme = Theme.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
+    final activeAccounts = _active(accounts);
+    final included = activeAccounts.where(
+      (row) => row['include_in_balance'] == true,
+    );
     final activeTotals = <String, BigInt>{};
-    for (final row in _active(accounts)) {
-      if (row['include_in_balance'] != true) continue;
+    for (final row in included) {
       final currency = row['currency'] as String;
       activeTotals[currency] =
           (activeTotals[currency] ?? BigInt.zero) +
@@ -245,8 +317,28 @@ class _LocalFinancesState extends State<LocalFinances> {
       debts: debts,
       today: now,
     );
-    final cashFlow = MonthlyActivity(accounts, operations, now).totals;
-    final activeAccounts = _active(accounts);
+    final lastDay = DateTime(now.year, now.month + 1, 0).day;
+    final start = activityWindow(_period, now).from;
+    final cashFlow = MonthlyActivity(
+      accounts,
+      operations,
+      now,
+      start: start,
+    ).totals;
+    final byId = {for (final row in activeAccounts) row['id']: row};
+    final goal = activeAccounts
+        .where((row) => row['goal_target_minor'] != null)
+        .firstOrNull;
+    final upcoming =
+        payments
+            .where(
+              (payment) =>
+                  !payment.paused &&
+                  !payment.archived &&
+                  byId.containsKey(payment.accountId),
+            )
+            .toList()
+          ..sort((a, b) => a.due.compareTo(b.due));
     return [
       if (activeAccounts.isEmpty)
         FinanceEmptyState(
@@ -256,159 +348,153 @@ class _LocalFinancesState extends State<LocalFinances> {
           actionLabel: text.financeAddAccount,
           onAction: () => _account(),
         )
-      else
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(child: Text(text.totalBalance)),
-                    IconButton(
-                      tooltip: _hidden ? text.showAmounts : text.hideAmounts,
-                      onPressed: widget.onToggleAmounts,
-                      icon: Icon(
-                        _hidden
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                      ),
-                    ),
-                  ],
-                ),
-                if (activeTotals.isEmpty)
-                  Text('—', style: theme.textTheme.displaySmall),
-                for (final total in activeTotals.entries)
-                  Text(
-                    _hidden
-                        ? '•••• ${total.key}'
-                        : formatExactMoney(total.value, total.key, locale),
-                    style: theme.textTheme.displaySmall,
-                  ),
-              ],
-            ),
-          ),
-        ),
-      if (budgets.isNotEmpty) ...[
+      else ...[
         const SizedBox(height: 12),
-        Card(
-          child: Column(
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              text.totalBalance,
+              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+            ),
+            IconButton(
+              tooltip: _hidden ? text.showAmounts : text.hideAmounts,
+              onPressed: widget.onToggleAmounts,
+              iconSize: 18,
+              icon: Icon(
+                _hidden
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+              ),
+            ),
+          ],
+        ),
+        if (activeTotals.isEmpty)
+          Text(
+            '—',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.displaySmall,
+          ),
+        for (final total in activeTotals.entries)
+          _overviewBalance(
+            total,
+            included,
+            operations,
+            now,
+            start,
+            locale,
+            text,
+          ),
+        const SizedBox(height: 16),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final period in [
+              ActivityPeriod.week,
+              ActivityPeriod.month,
+              ActivityPeriod.year,
+            ])
+              ChoiceChip(
+                label: Text(text.analyticsPeriodLabel(period.name)),
+                selected: _period == period,
+                onSelected: (_) => setState(() => _period = period),
+                showCheckmark: false,
+                shape: const StadiumBorder(),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        for (final currency in {...activeTotals.keys, ...cashFlow.keys}) ...[
+          Row(
             children: [
-              for (final item in budgets.entries)
-                ListTile(
-                  leading: const Icon(Icons.calendar_today_outlined),
-                  title: Text(text.dailyBudget),
-                  subtitle: Text(
-                    [
-                      text.toMonthEnd,
-                      if (!_hidden && item.value.reserved > BigInt.zero)
-                        text.paymentReserved(
-                          formatExactMoney(
-                            item.value.reserved,
-                            item.key,
-                            locale,
-                          ),
-                        ),
-                      if (!_hidden && item.value.free.isNegative)
-                        text.budgetDeficit,
-                    ].join('\n'),
-                  ),
-                  trailing: Text(
-                    _hidden
-                        ? '•••• ${item.key}'
-                        : formatExactMoney(item.value.daily, item.key, locale),
-                    style: TextStyle(
-                      color: !_hidden && item.value.free.isNegative
-                          ? theme.colorScheme.error
-                          : null,
-                    ),
-                  ),
+              Expanded(
+                child: _flow(
+                  text.historyIncome,
+                  cashFlow[currency]?.income ?? BigInt.zero,
+                  currency,
+                  true,
                 ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _flow(
+                  text.historyExpenses,
+                  cashFlow[currency]?.expenses ?? BigInt.zero,
+                  currency,
+                  false,
+                ),
+              ),
             ],
           ),
-        ),
-      ],
-      const SizedBox(height: 12),
-      Card(
-        child: ListTile(
-          leading: const Icon(Icons.event_note_outlined),
-          title: Text(text.plannedPayments),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.of(context).push<void>(
-            MaterialPageRoute(
-              builder: (_) =>
-                  PaymentsPage(ledger: widget.ledger, hideAmounts: _hidden),
-            ),
-          ),
-        ),
-      ),
-      const SizedBox(height: 12),
-      Card(
-        child: ListTile(
-          leading: const Icon(Icons.request_quote_outlined),
-          title: Text(text.debtsTitle),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.of(context).push<void>(
-            MaterialPageRoute(
-              builder: (_) =>
-                  DebtsPage(ledger: widget.ledger, hideAmounts: _hidden),
-            ),
-          ),
-        ),
-      ),
-      if (activeAccounts.isNotEmpty) ...[
-        const SizedBox(height: 20),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(text.thisMonth, style: theme.textTheme.titleLarge),
-          trailing: TextButton(
-            onPressed: () => Navigator.of(context).push<void>(
-              MaterialPageRoute(
-                builder: (_) => AnalyticsPage(
-                  ledger: widget.ledger,
-                  hideAmounts: _hidden,
-                  membership: widget.membership,
+          const SizedBox(height: 14),
+        ],
+        for (final item in budgets.entries)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Card(
+              color: const Color(0xFF151515),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: _openPayments,
+                child: Padding(
+                  padding: const EdgeInsets.all(15),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              text.availableToday,
+                              style: const TextStyle(color: Color(0xFFB6B6B6)),
+                            ),
+                          ),
+                          const Icon(
+                            Icons.north_east,
+                            color: Colors.white,
+                            size: 18,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        _exactMoney(item.value.daily, item.key),
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 9),
+                      Text(
+                        [
+                          text.toMonthEnd,
+                          if (!_hidden && item.value.reserved > BigInt.zero)
+                            text.paymentReserved(
+                              formatExactMoney(
+                                item.value.reserved,
+                                item.key,
+                                locale,
+                              ),
+                            ),
+                          if (!_hidden && item.value.free.isNegative)
+                            text.budgetDeficit,
+                        ].join('\n'),
+                        style: const TextStyle(color: Color(0xFFB6B6B6)),
+                      ),
+                      const SizedBox(height: 10),
+                      LinearProgressIndicator(
+                        value: now.day / lastDay,
+                        minHeight: 4,
+                        borderRadius: BorderRadius.circular(4),
+                        backgroundColor: const Color(0xFF454545),
+                        color: Colors.white,
+                        semanticsLabel: text.toMonthEnd,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-            child: Text(text.analyticsTitle),
           ),
-        ),
-        const SizedBox(height: 8),
-        if (operations.isEmpty)
-          FinanceEmptyState(
-            icon: Icons.receipt_long_outlined,
-            title: text.firstTransactionTitle,
-            description: text.firstTransactionDescription,
-            actionLabel: text.quickAdd,
-            onAction: () => openLocalQuickAdd(context, widget.ledger),
-          ),
-        for (final flow in cashFlow.entries) ...[
-          Card(
-            child: Row(
-              children: [
-                Expanded(
-                  child: _flow(
-                    text.financeIncome,
-                    flow.value.income,
-                    flow.key,
-                    true,
-                  ),
-                ),
-                Expanded(
-                  child: _flow(
-                    text.financeExpense,
-                    flow.value.expenses,
-                    flow.key,
-                    false,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-        ],
       ],
       if (accounts.isNotEmpty) ...[
         const SizedBox(height: 16),
@@ -447,26 +533,180 @@ class _LocalFinancesState extends State<LocalFinances> {
           ),
         ),
       ],
-      if (operations.isNotEmpty) ...[
+      if (upcoming.isNotEmpty) ...[
         const SizedBox(height: 16),
-        _sectionHeading(
-          text.recentOperations,
-          Icons.chevron_right,
-          text.history,
-          widget.onHistory,
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                title: Text(
+                  text.overviewUpcoming,
+                  style: theme.textTheme.titleLarge,
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: _openPayments,
+              ),
+              for (final payment in upcoming.take(3))
+                ListTile(
+                  leading: Icon(switch (payment.category) {
+                    PaymentCategory.internet => Icons.wifi,
+                    PaymentCategory.mobile => Icons.smartphone_outlined,
+                    PaymentCategory.rent => Icons.home_outlined,
+                    _ => Icons.event_note_outlined,
+                  }),
+                  title: Text(payment.name),
+                  subtitle: Text(
+                    payment.due.isBefore(calendarDay(now))
+                        ? text.paymentOverdue
+                        : DateFormat.MMMd(locale).format(payment.due),
+                  ),
+                  trailing: Text(
+                    _money(
+                      payment.amountMinor,
+                      byId[payment.accountId]!['currency'] as String,
+                    ),
+                  ),
+                  onTap: _openPayments,
+                ),
+            ],
+          ),
         ),
-        ..._history(accounts, operations.take(3).toList(), text),
       ],
+      if (goal != null) ...[
+        const SizedBox(height: 16),
+        Card(
+          child: ListTile(
+            title: Text(text.overviewGoal),
+            subtitle: Text(goal['name'] as String),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: widget.onGoals,
+          ),
+        ),
+      ],
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              text.overviewTransactions,
+              style: theme.textTheme.titleLarge,
+            ),
+          ),
+          TextButton(
+            onPressed: widget.onHistory,
+            style: TextButton.styleFrom(foregroundColor: snapAccent),
+            child: Text(text.historyAll),
+          ),
+        ],
+      ),
+      if (operations.isEmpty && activeAccounts.isNotEmpty)
+        _emptyHistory(accounts, text)
+      else if (operations.isNotEmpty)
+        ..._recent(accounts, operations.take(3), now, text),
     ];
   }
 
-  List<Widget> _history(
-    List<JournalEntry> accounts,
+  Widget _overviewBalance(
+    MapEntry<String, BigInt> total,
+    Iterable<JournalEntry> included,
     List<JournalEntry> operations,
+    DateTime now,
+    DateTime start,
+    String locale,
     AppLocalizations text,
   ) {
+    final theme = Theme.of(context);
+    final series = _hidden
+        ? <BigInt>[]
+        : overviewBalanceSeries(
+            includedAccounts: included,
+            operations: operations,
+            currency: total.key,
+            balance: total.value,
+            now: now,
+            start: start,
+          );
+    final number = _number(total.value, total.key);
+    final change = series.isEmpty ? BigInt.zero : series.last - series.first;
+    return Column(
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text.rich(
+            TextSpan(
+              text: number,
+              style: theme.textTheme.displayMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                letterSpacing: -1.7,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+              children: [
+                TextSpan(
+                  text: '  ${total.key}',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (change != BigInt.zero && series.first > BigInt.zero)
+          Text(
+            '${change.isNegative ? '↘' : '↗'} ${NumberFormat.decimalPercentPattern(locale: locale, decimalDigits: 1).format(change.abs().toDouble() / series.first.toDouble())} · ${text.analyticsPeriodLabel(_period.name)}',
+            style: TextStyle(
+              color: change.isNegative
+                  ? theme.colorScheme.error
+                  : snapPositive(theme.brightness),
+            ),
+          ),
+        if (series.any((value) => value != total.value)) ...[
+          const SizedBox(height: 18),
+          OverviewBalanceChart(
+            series: series,
+            label:
+                '${text.totalBalance} ${total.key} · ${text.analyticsPeriodLabel(_period.name)}',
+          ),
+        ],
+      ],
+    );
+  }
+
+  String _number(BigInt value, String currency) {
+    final formatted = _exactMoney(value, currency);
+    return formatted.substring(0, formatted.length - currency.length - 1);
+  }
+
+  void _openPayments() => Navigator.of(context).push<void>(
+    MaterialPageRoute(
+      builder: (_) => PaymentsPage(ledger: widget.ledger, hideAmounts: _hidden),
+    ),
+  );
+
+  Widget _emptyHistory(List<JournalEntry> accounts, AppLocalizations text) {
+    final needsAccount = _active(accounts).isEmpty;
+    return FinanceEmptyState(
+      icon: Icons.receipt_long_outlined,
+      title: text.firstTransactionTitle,
+      description: needsAccount
+          ? text.firstAccountDescription
+          : text.firstTransactionDescription,
+      actionLabel: needsAccount ? text.financeAddAccount : text.quickAdd,
+      onAction: needsAccount
+          ? () => _account()
+          : () => openLocalQuickAdd(context, widget.ledger),
+    );
+  }
+
+  List<Widget> _recent(
+    List<JournalEntry> accounts,
+    Iterable<JournalEntry> operations,
+    DateTime now,
+    AppLocalizations text,
+  ) {
+    final theme = Theme.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
-    final dateFormat = DateFormat.yMMMd(locale);
     final byId = {for (final row in accounts) row['id']: row};
     final kinds = {
       ...operationKinds(text),
@@ -475,76 +715,91 @@ class _LocalFinancesState extends State<LocalFinances> {
       'debt_cost_in': text.debtCostIn,
       'debt_cost_out': text.debtCostOut,
     };
-    if (operations.isEmpty) {
-      final needsAccount = _active(accounts).isEmpty;
-      return [
-        FinanceEmptyState(
-          icon: Icons.receipt_long_outlined,
-          title: text.firstTransactionTitle,
-          description: needsAccount
-              ? text.firstAccountDescription
-              : text.firstTransactionDescription,
-          actionLabel: needsAccount ? text.financeAddAccount : text.quickAdd,
-          onAction: needsAccount
-              ? () => _account()
-              : () => openLocalQuickAdd(context, widget.ledger),
-        ),
-      ];
-    }
+    final days = queryHistory(
+      operations,
+      byId,
+      const HistoryQuery(),
+      categoryName: (key) => categoryLabel(key, text),
+      kindName: (key) => kinds[key] ?? key,
+    );
     return [
-      Card(
-        child: Column(
-          children: [
-            for (final entry in operations)
-              ListTile(
-                leading: Icon(switch (entry['kind']) {
-                  'income' ||
-                  'debt_in' ||
-                  'debt_cost_in' => Icons.arrow_downward,
-                  'expense' ||
-                  'debt_out' ||
-                  'debt_cost_out' => Icons.arrow_upward,
-                  _ => Icons.swap_horiz,
-                }),
-                title: Text(entry['note'] as String? ?? kinds[entry['kind']]!),
-                subtitle: Text(
-                  [
-                    if (entry['note'] != null) kinds[entry['kind']]!,
-                    if (activityCategory(entry) != 'none')
-                      categoryLabel(activityCategory(entry), text),
-                    if (entry['interest_minor'] case final int interest
-                        when interest > 0)
-                      '${text.debtInterest}: ${_money(interest, byId[entry['account_id']]!['currency'] as String)}',
-                    if (entry['fee_minor'] case final int fee when fee > 0)
-                      '${text.debtFee}: ${_money(fee, byId[entry['account_id']]!['currency'] as String)}',
-                    byId[entry['account_id']]!['name'] as String,
-                    if (entry['destination_id'] != null)
-                      byId[entry['destination_id']]!['name'] as String,
-                    dateFormat.format(
-                      DateTime.parse(entry['occurred_at'] as String).toLocal(),
-                    ),
-                  ].join(' · '),
-                ),
-                onTap: categoriesFor(entry['kind'] as String).isEmpty
-                    ? null
-                    : () => _editCategory(entry, text),
-                trailing: Text(
-                  _money(
-                    (const {
-                              'expense',
-                              'debt_out',
-                              'debt_cost_out',
-                            }.contains(entry['kind'])
-                            ? -1
-                            : 1) *
-                        (entry['amount_minor'] as int),
-                    byId[entry['account_id']]!['currency'] as String,
-                  ),
-                ),
-              ),
-          ],
+      for (final day in days) ...[
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(
+            DateUtils.isSameDay(now, day.date)
+                ? text.analyticsPeriodLabel('today')
+                : DateFormat.MMMEd(locale).format(day.date),
+            style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+          ),
         ),
-      ),
+        for (final entry in day.entries)
+          if (byId[entry['account_id']] case final account?)
+            Builder(
+              builder: (context) {
+                final kind = entry['kind'] as String;
+                final incoming = const {
+                  'income',
+                  'debt_in',
+                  'debt_cost_in',
+                }.contains(kind);
+                final outgoing = const {
+                  'expense',
+                  'debt_out',
+                  'debt_cost_out',
+                }.contains(kind);
+                final category = activityCategory(entry);
+                final currency = account['currency'] as String;
+                final showCurrency = byId.values.any(
+                  (row) => row['currency'] != currency,
+                );
+                final amount = BigInt.from(entry['amount_minor'] as int);
+                final sign = _hidden
+                    ? ''
+                    : incoming
+                    ? '+'
+                    : outgoing
+                    ? '−'
+                    : '';
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: SizedBox.square(
+                      dimension: 48,
+                      child: Icon(switch (category) {
+                        'dining' => Icons.local_cafe_outlined,
+                        'groceries' => Icons.shopping_bag_outlined,
+                        _ when incoming =>
+                          Icons.account_balance_wallet_outlined,
+                        _ when outgoing => Icons.north_east,
+                        _ => Icons.swap_horiz,
+                      }),
+                    ),
+                  ),
+                  title: Text(entry['note'] as String? ?? kinds[kind]!),
+                  subtitle: Text(
+                    category == 'none'
+                        ? kinds[kind]!
+                        : categoryLabel(category, text),
+                  ),
+                  trailing: Text(
+                    '$sign${showCurrency ? _exactMoney(amount, currency) : _number(amount, currency)}',
+                    style: TextStyle(
+                      color: incoming
+                          ? snapPositive(theme.brightness)
+                          : theme.colorScheme.onSurface,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  onTap: widget.onHistory,
+                );
+              },
+            ),
+      ],
     ];
   }
 
@@ -609,19 +864,7 @@ class _LocalFinancesState extends State<LocalFinances> {
                   text.editGoal,
                   () => _account(entry: goal, goal: true),
                 ),
-                Text(
-                  '${_money(goal['balance_minor'] as int, goal['currency'] as String)} / '
-                  '${_money(goal['goal_target_minor'] as int, goal['currency'] as String)}',
-                ),
-                const SizedBox(height: 10),
-                if (!_hidden)
-                  LinearProgressIndicator(
-                    value:
-                        ((goal['balance_minor'] as int) /
-                                (goal['goal_target_minor'] as int))
-                            .clamp(0, 1)
-                            .toDouble(),
-                  ),
+                _goalProgress(goal, text),
                 if (goal['archived'] == true)
                   Padding(
                     padding: const EdgeInsets.only(top: 10),
@@ -656,6 +899,52 @@ class _LocalFinancesState extends State<LocalFinances> {
     ];
   }
 
+  Widget _goalProgress(JournalEntry goal, AppLocalizations text) {
+    final theme = Theme.of(context);
+    final currency = goal['currency'] as String;
+    final balance = goal['balance_minor'] as int;
+    final target = goal['goal_target_minor'] as int;
+    final progress = (balance / target).clamp(0, 1).toDouble();
+    final remainder = BigInt.from(target) - BigInt.from(balance);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                _money(balance, currency),
+                style: theme.textTheme.headlineSmall,
+              ),
+            ),
+            if (!_hidden)
+              Text(
+                NumberFormat.percentPattern(
+                  Localizations.localeOf(context).toLanguageTag(),
+                ).format(progress),
+                style: theme.textTheme.headlineSmall,
+              ),
+          ],
+        ),
+        if (!_hidden) ...[
+          const SizedBox(height: 10),
+          LinearProgressIndicator(
+            value: progress,
+            borderRadius: BorderRadius.circular(4),
+          ),
+        ],
+        const SizedBox(height: 10),
+        Text(
+          text.goalRemaining,
+          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+        ),
+        Text(
+          _exactMoney(remainder.isNegative ? BigInt.zero : remainder, currency),
+        ),
+      ],
+    );
+  }
+
   Widget _sectionHeading(
     String title,
     IconData icon,
@@ -670,27 +959,39 @@ class _LocalFinancesState extends State<LocalFinances> {
     ],
   );
 
-  Widget _flow(String label, BigInt amount, String currency, bool income) =>
-      Padding(
+  Widget _flow(String label, BigInt amount, String currency, bool income) {
+    final theme = Theme.of(context);
+    return Card(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
+      child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label),
+            Icon(
+              income ? Icons.south_west : Icons.north_east,
+              size: 16,
+              color: income ? snapPositive(theme.brightness) : null,
+            ),
+            const SizedBox(height: 10),
             Text(
-              _exactMoney(amount, currency),
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: income
-                    ? (Theme.of(context).brightness == Brightness.dark
-                          ? const Color(0xFF75BC97)
-                          : const Color(0xFF2A7950))
-                    : null,
+              label,
+              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 6),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                _exactMoney(amount, currency),
+                style: theme.textTheme.titleLarge,
               ),
             ),
           ],
         ),
-      );
+      ),
+    );
+  }
 
   String _money(int amount, String currency) =>
       _exactMoney(BigInt.from(amount), currency);

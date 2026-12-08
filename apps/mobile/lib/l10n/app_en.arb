@@ -346,5 +346,43 @@
   "analyticsNeedsAccount": "Add the account you use for income or expenses to start building reports.",
   "analyticsFirstExpense": "First expense in this currency",
   "recordExpense": "Record an expense",
-  "recordIncome": "Record income"
+  "recordIncome": "Record income",
+  "historyDetails": "Transaction details",
+  "historyTags": "Tags",
+  "historyEditCategory": "Change category",
+  "historySearch": "Search transactions",
+  "historyClearSearch": "Clear search",
+  "historyFilters": "Filters",
+  "historyAll": "All",
+  "historyNoResults": "No matching transactions",
+  "historyTryFilters": "Try a different search or clear the filters.",
+  "historyReset": "Clear filters",
+  "historyAny": "Any",
+  "historySort": "Sort by date",
+  "historyNewest": "Newest first",
+  "historyOldest": "Oldest first",
+  "historyDayExpenses": "Expenses for the day: {amount}",
+  "@historyDayExpenses": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "historyApply": "Apply filters",
+  "historyIncome": "Income",
+  "historyExpenses": "Expenses",
+  "historyTransfers": "Transfers",
+  "profileTab": "Profile",
+  "overviewTransactions": "Transactions",
+  "securityHeading": "Protect your finances.",
+  "securityEnterCode": "Enter the six-digit code from your authenticator app.",
+  "availableToday": "Available today",
+  "savingsTab": "Savings",
+  "quickEntryPrompt": "What are we recording?",
+  "plusTagline": "Your finances. Without limits.",
+  "plusUnlimitedAccounts": "Unlimited accounts and savings goals",
+  "overviewUpcoming": "Upcoming payments",
+  "overviewGoal": "My goal",
+  "goalRemaining": "Left to save"
 }

@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'analytics_page.dart';
@@ -110,7 +112,7 @@ class _SnapShellState extends State<SnapShell> {
   Widget build(BuildContext context) {
     final text = AppLocalizations.of(context)!;
     final ledger = widget.ledger;
-    final preferences = _Preferences(
+    Widget preferences({bool profile = false}) => _Preferences(
       auth: widget.auth,
       deviceSync: widget.deviceSync,
       membership: widget.membership,
@@ -120,31 +122,36 @@ class _SnapShellState extends State<SnapShell> {
       language: widget.language,
       onThemeChanged: widget.onThemeChanged,
       onLanguageChanged: widget.onLanguageChanged,
+      profile: profile,
     );
     return Scaffold(
       body: SafeArea(
         bottom: false,
         child: ledger != null
-            ? IndexedStack(
-                index: _destination == 4 ? 1 : 0,
-                children: [
-                  LocalFinances(
-                    ledger: ledger,
-                    membership: widget.membership,
-                    section: switch (_destination) {
-                      1 => LocalSection.history,
-                      3 => LocalSection.goals,
-                      _ => LocalSection.home,
-                    },
-                    hideAmounts: _hideAmounts,
-                    onToggleAmounts: () =>
-                        setState(() => _hideAmounts = !_hideAmounts),
-                    onHistory: () => _selectDestination(1),
-                    onPreferences: () => _selectDestination(4),
+            ? switch (_destination) {
+                4 => preferences(),
+                _ => LocalFinances(
+                  ledger: ledger,
+                  section: switch (_destination) {
+                    1 => LocalSection.history,
+                    3 => LocalSection.goals,
+                    _ => LocalSection.home,
+                  },
+                  hideAmounts: _hideAmounts,
+                  onToggleAmounts: () =>
+                      setState(() => _hideAmounts = !_hideAmounts),
+                  onHistory: () => _selectDestination(1),
+                  onGoals: () => _selectDestination(3),
+                  onPreferences: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => Scaffold(
+                        appBar: AppBar(),
+                        body: preferences(profile: true),
+                      ),
+                    ),
                   ),
-                  preferences,
-                ],
-              )
+                ),
+              }
             : IndexedStack(
                 index: _destination,
                 children: [
@@ -166,29 +173,17 @@ class _SnapShellState extends State<SnapShell> {
                     description: text.goalsDescription,
                     icon: Icons.savings_outlined,
                   ),
-                  preferences,
+                  preferences(),
                 ],
               ),
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        bottom: ledger != null,
-        child: Padding(
-          padding: ledger == null
-              ? EdgeInsets.zero
-              : const EdgeInsets.fromLTRB(14, 0, 14, 8),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(ledger == null ? 0 : 28),
-            child: NavigationBar(
-              labelBehavior: ledger == null
-                  ? null
-                  : NavigationDestinationLabelBehavior.alwaysShow,
+      bottomNavigationBar: ledger == null
+          ? NavigationBar(
               selectedIndex: _destination,
               onDestinationSelected: _selectDestination,
               destinations: [
                 NavigationDestination(
                   icon: const Icon(Icons.home_outlined),
-                  selectedIcon: const Icon(Icons.home),
                   label: text.home,
                 ),
                 NavigationDestination(
@@ -196,8 +191,7 @@ class _SnapShellState extends State<SnapShell> {
                   label: text.history,
                 ),
                 NavigationDestination(
-                  icon: const Icon(Icons.add_circle, size: 32),
-                  tooltip: text.quickAdd,
+                  icon: const Icon(Icons.add_circle),
                   label: text.quickAdd,
                 ),
                 NavigationDestination(
@@ -209,6 +203,106 @@ class _SnapShellState extends State<SnapShell> {
                   label: text.more,
                 ),
               ],
+            )
+          : _FinanceNavigation(
+              selected: _destination,
+              onSelect: _selectDestination,
+            ),
+    );
+  }
+}
+
+class _FinanceNavigation extends StatelessWidget {
+  const _FinanceNavigation({required this.selected, required this.onSelect});
+
+  final int selected;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final items = [
+      (Icons.home_outlined, text.home),
+      (Icons.history, text.history),
+      (Icons.add, text.quickAdd),
+      (Icons.track_changes_outlined, text.savingsTab),
+      (Icons.more_horiz, text.more),
+    ];
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(34),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.secondaryContainer.withValues(
+                  alpha: .84,
+                ),
+                border: Border.all(color: theme.colorScheme.outlineVariant),
+                borderRadius: BorderRadius.circular(34),
+              ),
+              child: Row(
+                children: [
+                  for (final (index, item) in items.indexed)
+                    Expanded(
+                      child: index == 2
+                          ? Center(
+                              heightFactor: 1,
+                              child: IconButton.filled(
+                                key: const ValueKey('quick-entry'),
+                                tooltip: item.$2,
+                                onPressed: () => onSelect(index),
+                                style: IconButton.styleFrom(
+                                  fixedSize: const Size.square(54),
+                                  backgroundColor: theme.colorScheme.primary,
+                                  foregroundColor: theme.colorScheme.onPrimary,
+                                ),
+                                icon: Icon(item.$1, size: 28),
+                              ),
+                            )
+                          : Semantics(
+                              selected: selected == index,
+                              button: true,
+                              child: InkWell(
+                                onTap: () => onSelect(index),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 11,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        item.$1,
+                                        color: selected == index
+                                            ? theme.colorScheme.onSurface
+                                            : null,
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        item.$2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.labelMedium
+                                            ?.copyWith(
+                                              color: selected == index
+                                                  ? theme.colorScheme.onSurface
+                                                  : theme
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -270,6 +364,7 @@ class _Preferences extends StatelessWidget {
     required this.language,
     required this.onThemeChanged,
     required this.onLanguageChanged,
+    required this.profile,
   });
 
   static const _languages = {
@@ -286,17 +381,68 @@ class _Preferences extends StatelessWidget {
   final MembershipAccess? membership;
   final LocalLedger? ledger;
   final bool hideAmounts;
+  final bool profile;
   final ThemeMode themeMode;
   final String language;
   final ValueChanged<ThemeMode> onThemeChanged;
   final ValueChanged<String> onLanguageChanged;
+
+  List<Widget> _financeLinks(
+    BuildContext context,
+    LocalLedger local,
+    AppLocalizations text,
+  ) => [
+    Card(
+      child: ListTile(
+        leading: const Icon(Icons.donut_large_outlined),
+        title: Text(text.analyticsTitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => AnalyticsPage(
+              ledger: local,
+              hideAmounts: hideAmounts,
+              membership: membership,
+            ),
+          ),
+        ),
+      ),
+    ),
+    Card(
+      child: ListTile(
+        leading: const Icon(Icons.request_quote_outlined),
+        title: Text(text.debtsTitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => DebtsPage(ledger: local, hideAmounts: hideAmounts),
+          ),
+        ),
+      ),
+    ),
+    Card(
+      child: ListTile(
+        leading: const Icon(Icons.event_note_outlined),
+        title: Text(text.plannedPayments),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) =>
+                PaymentsPage(ledger: local, hideAmounts: hideAmounts),
+          ),
+        ),
+      ),
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final text = AppLocalizations.of(context)!;
     final deviceLedger = ledger != null;
     return _Pane(
-      heading: deviceLedger ? text.more : text.preferences,
+      heading: deviceLedger
+          ? (profile ? text.profileTab : text.more)
+          : text.preferences,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -313,49 +459,8 @@ class _Preferences extends StatelessWidget {
                 ),
               ),
             ),
-          if (ledger case final local?) ...[
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.donut_large_outlined),
-                title: Text(text.analyticsTitle),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute(
-                    builder: (_) => AnalyticsPage(
-                      ledger: local,
-                      hideAmounts: hideAmounts,
-                      membership: membership,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.request_quote_outlined),
-                title: Text(text.debtsTitle),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        DebtsPage(ledger: local, hideAmounts: hideAmounts),
-                  ),
-                ),
-              ),
-            ),
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.event_note_outlined),
-                title: Text(text.plannedPayments),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        PaymentsPage(ledger: local, hideAmounts: hideAmounts),
-                  ),
-                ),
-              ),
-            ),
+          if (!profile && ledger != null) ...[
+            ..._financeLinks(context, ledger!, text),
           ],
           if (deviceLedger)
             Padding(

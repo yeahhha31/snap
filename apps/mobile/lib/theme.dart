@@ -1,12 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
+const snapAccent = Color(0xFF3557FF);
+
+Color snapPositive(Brightness brightness) => brightness == Brightness.dark
+    ? const Color(0xFF75BC97)
+    : const Color(0xFF228360);
+
 ThemeData snapTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
   final background = dark ? Colors.black : const Color(0xFFF2F2F7);
   final card = dark ? const Color(0xFF191919) : Colors.white;
-  final foreground = dark ? Colors.white : const Color(0xFF111111);
+  final foreground = dark ? Colors.white : const Color(0xFF171B1D);
   final muted = dark ? const Color(0xFF9A9A9A) : const Color(0xFF686868);
-  final secondary = dark ? const Color(0xFF303030) : const Color(0xFFE5E5EA);
+  final secondary = dark ? const Color(0xFF303030) : const Color(0xFFE7E7E6);
 
   final colors =
       ColorScheme.fromSeed(
@@ -35,6 +41,11 @@ ThemeData snapTheme(Brightness brightness) {
       indicatorColor: secondary,
       labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
       height: 66,
+    ),
+    appBarTheme: AppBarTheme(
+      backgroundColor: background,
+      foregroundColor: foreground,
+      surfaceTintColor: Colors.transparent,
     ),
     cardTheme: CardThemeData(
       color: card,

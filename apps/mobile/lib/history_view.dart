@@ -1,0 +1,537 @@
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'finance_categories.dart';
+import 'finance_category_chart.dart';
+import 'finance_empty_state.dart';
+import 'finance_page.dart';
+import 'history_query.dart';
+import 'l10n/app_localizations.dart';
+import 'monthly_activity.dart';
+import 'offline_journal.dart';
+
+String historyKindName(String kind, AppLocalizations text) => switch (kind) {
+  'income' => text.financeIncome,
+  'expense' => text.financeExpense,
+  'transfer' => text.financeTransfer,
+  'exchange' => text.financeExchange,
+  'debt_in' => text.debtPrincipalIn,
+  'debt_out' => text.debtPrincipalOut,
+  'debt_cost_in' => text.debtCostIn,
+  'debt_cost_out' => text.debtCostOut,
+  _ => text.historyDetails,
+};
+
+class HistoryView extends StatelessWidget {
+  const HistoryView({
+    super.key,
+    required this.accounts,
+    required this.operations,
+    required this.query,
+    required this.search,
+    required this.onQuery,
+    required this.hideAmounts,
+    required this.onToggleAmounts,
+    required this.onEditCategory,
+  });
+
+  final List<JournalEntry> accounts;
+  final List<JournalEntry> operations;
+  final HistoryQuery query;
+  final TextEditingController search;
+  final ValueChanged<HistoryQuery> onQuery;
+  final bool hideAmounts;
+  final VoidCallback onToggleAmounts;
+  final Future<void> Function(JournalEntry) onEditCategory;
+
+  Future<void> _showFilters(BuildContext context) async {
+    FocusScope.of(context).unfocus();
+    final updated = await showModalBottomSheet<HistoryQuery>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => _HistoryFilters(
+        accounts: accounts,
+        operations: operations,
+        query: query,
+      ),
+    );
+    if (context.mounted && updated != null) onQuery(updated);
+  }
+
+  Future<void> _showDetails(
+    BuildContext context,
+    JournalEntry entry,
+    JournalEntry? source,
+    JournalEntry? destination,
+  ) async {
+    final text = AppLocalizations.of(context)!;
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final kind = entry['kind'] as String;
+    final date = DateTime.parse(entry['occurred_at'] as String).toLocal();
+    final category = activityCategory(entry);
+    final tags = (entry['tags'] is List ? entry['tags'] as List : const [])
+        .whereType<String>()
+        .join(' · ');
+    final note = (entry['note'] ?? entry['memo']) as String?;
+    final action = await showModalBottomSheet<bool>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        top: false,
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          children: [
+            Text(
+              historyKindName(kind, text),
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            ListTile(
+              title: Text(text.financeAmount),
+              trailing: Text(
+                _entryMoney(entry, 'amount_minor', source, locale),
+              ),
+            ),
+            if (source != null)
+              ListTile(
+                title: Text(text.authAccount),
+                subtitle: Text(source['name'] as String),
+              ),
+            if (destination != null)
+              ListTile(
+                title: Text(text.financeDestination),
+                subtitle: Text(destination['name'] as String),
+                trailing: entry['destination_amount_minor'] == null
+                    ? null
+                    : Text(
+                        _entryMoney(
+                          entry,
+                          'destination_amount_minor',
+                          destination,
+                          locale,
+                        ),
+                      ),
+              ),
+            ListTile(
+              title: Text(text.operationDate),
+              subtitle: Text(DateFormat.yMMMd(locale).add_jm().format(date)),
+            ),
+            if (category != 'none')
+              ListTile(
+                title: Text(text.paymentCategory),
+                subtitle: Text(categoryLabel(category, text)),
+              ),
+            if (note?.isNotEmpty == true)
+              ListTile(title: Text(text.operationNote), subtitle: Text(note!)),
+            if (tags.isNotEmpty)
+              ListTile(title: Text(text.historyTags), subtitle: Text(tags)),
+            if (entry['interest_minor'] case final int value when value > 0)
+              ListTile(
+                title: Text(text.debtInterest),
+                trailing: Text(
+                  _entryMoney(entry, 'interest_minor', source, locale),
+                ),
+              ),
+            if (entry['fee_minor'] case final int value when value > 0)
+              ListTile(
+                title: Text(text.debtFee),
+                trailing: Text(_entryMoney(entry, 'fee_minor', source, locale)),
+              ),
+            if (categoriesFor(kind).isNotEmpty)
+              OutlinedButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(text.historyEditCategory),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (context.mounted && action == true) await onEditCategory(entry);
+  }
+
+  String _entryMoney(
+    JournalEntry entry,
+    String field,
+    JournalEntry? account,
+    String locale, {
+    bool signed = false,
+  }) {
+    final currency = account?['currency'] as String?;
+    final amount = entry[field] as int?;
+    if (currency == null || amount == null) return '—';
+    if (hideAmounts) return '•••• $currency';
+    final out = const {
+      'expense',
+      'debt_out',
+      'debt_cost_out',
+    }.contains(entry['kind']);
+    return formatMoney(signed && out ? -amount : amount, currency, locale);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final accountsById = {for (final row in accounts) row['id']: row};
+    final sections = queryHistory(
+      operations,
+      accountsById,
+      query,
+      categoryName: (key) => categoryLabel(key, text),
+      kindName: (key) => historyKindName(key, text),
+      searchAmounts: !hideAmounts,
+      locale: locale,
+    );
+    final rows = <({HistoryDay? day, JournalEntry? entry})>[
+      for (final section in sections) ...[
+        (day: section, entry: null),
+        for (final entry in section.entries) (day: null, entry: entry),
+      ],
+    ];
+    return CustomScrollView(
+      key: const PageStorageKey('transaction-history'),
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+          sliver: SliverList.list(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      text.historyTitle,
+                      style: theme.textTheme.headlineMedium,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: hideAmounts ? text.showAmounts : text.hideAmounts,
+                    onPressed: onToggleAmounts,
+                    icon: Icon(
+                      hideAmounts
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: search,
+                      decoration: InputDecoration(
+                        labelText: text.historySearch,
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: query.search.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: text.historyClearSearch,
+                                icon: const Icon(Icons.clear),
+                                onPressed: () {
+                                  search.clear();
+                                  onQuery(query.changeTab(search: ''));
+                                },
+                              ),
+                      ),
+                      onChanged: (value) =>
+                          onQuery(query.changeTab(search: value)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    tooltip: text.historyFilters,
+                    isSelected: query.hasFilters,
+                    icon: const Icon(Icons.tune),
+                    selectedIcon: const Icon(Icons.filter_alt),
+                    onPressed: () => _showFilters(context),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final (kind, label) in [
+                      (HistoryKind.all, text.historyAll),
+                      (HistoryKind.income, text.historyIncome),
+                      (HistoryKind.expense, text.historyExpenses),
+                      (HistoryKind.transfer, text.historyTransfers),
+                    ])
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: ChoiceChip(
+                          label: Text(label),
+                          selected: kind == query.kind,
+                          onSelected: (_) =>
+                              onQuery(query.changeTab(kind: kind)),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (rows.isEmpty)
+                FinanceEmptyState(
+                  icon: Icons.search_off,
+                  title: text.historyNoResults,
+                  description: text.historyTryFilters,
+                  actionLabel: text.historyReset,
+                  onAction: () {
+                    search.clear();
+                    onQuery(const HistoryQuery());
+                  },
+                ),
+            ],
+          ),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          sliver: SliverList.builder(
+            itemCount: rows.length,
+            itemBuilder: (context, index) {
+              final row = rows[index];
+              if (row.day case final day?) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Semantics(
+                    header: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          DateFormat.yMMMd(locale).format(day.date),
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        if (day.expenses.isNotEmpty)
+                          Text(
+                            text.historyDayExpenses(
+                              day.expenses.entries
+                                  .map(
+                                    (total) => hideAmounts
+                                        ? '•••• ${total.key}'
+                                        : formatExactMoney(
+                                            total.value,
+                                            total.key,
+                                            locale,
+                                          ),
+                                  )
+                                  .join(' · '),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              }
+              final entry = row.entry!;
+              final kind = entry['kind'] as String;
+              final source = accountsById[entry['account_id']];
+              final destination = accountsById[entry['destination_id']];
+              final category = activityCategory(entry);
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Card(
+                  child: ListTile(
+                    leading: Icon(switch (kind) {
+                      'income' ||
+                      'debt_in' ||
+                      'debt_cost_in' => Icons.arrow_downward,
+                      'expense' ||
+                      'debt_out' ||
+                      'debt_cost_out' => Icons.arrow_upward,
+                      _ => Icons.swap_horiz,
+                    }),
+                    title: Text(
+                      entry['note'] as String? ??
+                          entry['memo'] as String? ??
+                          historyKindName(kind, text),
+                    ),
+                    subtitle: Text(
+                      [
+                        historyKindName(kind, text),
+                        if (category != 'none') categoryLabel(category, text),
+                        if (source != null) source['name'] as String,
+                        if (destination != null) destination['name'] as String,
+                      ].join(' · '),
+                    ),
+                    trailing: Text(
+                      _entryMoney(
+                        entry,
+                        'amount_minor',
+                        source,
+                        locale,
+                        signed: true,
+                      ),
+                    ),
+                    onTap: () =>
+                        _showDetails(context, entry, source, destination),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HistoryFilters extends StatefulWidget {
+  const _HistoryFilters({
+    required this.accounts,
+    required this.operations,
+    required this.query,
+  });
+
+  final List<JournalEntry> accounts;
+  final List<JournalEntry> operations;
+  final HistoryQuery query;
+
+  @override
+  State<_HistoryFilters> createState() => _HistoryFiltersState();
+}
+
+class _HistoryFiltersState extends State<_HistoryFilters> {
+  late String _account = widget.query.account ?? '';
+  late String _currency = widget.query.currency ?? '';
+  late String _category = widget.query.category ?? '';
+  late bool _newest = widget.query.newestFirst;
+  late DateTimeRange? _range =
+      widget.query.from != null && widget.query.through != null
+      ? DateTimeRange(start: widget.query.from!, end: widget.query.through!)
+      : null;
+
+  Future<void> _chooseDates() async {
+    final today = DateTime.now();
+    final selected = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(1900),
+      lastDate: today,
+      initialDateRange: _range,
+    );
+    if (mounted && selected != null) setState(() => _range = selected);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = AppLocalizations.of(context)!;
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final date = DateFormat.yMMMd(locale);
+    final accounts = {
+      for (final account in widget.accounts)
+        account['id'] as String: account['name'] as String,
+    };
+    final codes =
+        widget.accounts
+            .map((account) => account['currency'] as String)
+            .toSet()
+            .toList()
+          ..sort();
+    final categories = widget.operations.map(activityCategory).toSet().toList()
+      ..sort(
+        (a, b) => categoryLabel(a, text).compareTo(categoryLabel(b, text)),
+      );
+    DropdownButtonFormField<String> dropdown(
+      String label,
+      String value,
+      Map<String, String> options,
+      ValueChanged<String> onChanged,
+    ) => DropdownButtonFormField(
+      key: ValueKey((label, value)),
+      initialValue: options.containsKey(value) ? value : '',
+      isExpanded: true,
+      decoration: InputDecoration(labelText: label),
+      items: [
+        DropdownMenuItem(value: '', child: Text(text.historyAny)),
+        for (final item in options.entries)
+          DropdownMenuItem(value: item.key, child: Text(item.value)),
+      ],
+      onChanged: (value) => setState(() => onChanged(value!)),
+    );
+
+    return SafeArea(
+      top: false,
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        children: [
+          Text(
+            text.historyFilters,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          dropdown(
+            text.authAccount,
+            _account,
+            accounts,
+            (value) => _account = value,
+          ),
+          dropdown(text.setupCurrencies, _currency, {
+            for (final code in codes) code: code,
+          }, (value) => _currency = value),
+          dropdown(text.paymentCategory, _category, {
+            for (final category in categories)
+              category: categoryLabel(category, text),
+          }, (value) => _category = value),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(text.analyticsPeriod),
+            subtitle: Text(
+              _range == null
+                  ? text.analyticsPeriodLabel('all')
+                  : '${date.format(_range!.start)} – ${date.format(_range!.end)}',
+            ),
+            trailing: _range == null
+                ? const Icon(Icons.calendar_today_outlined)
+                : IconButton(
+                    tooltip: text.historyReset,
+                    icon: const Icon(Icons.clear),
+                    onPressed: () => setState(() => _range = null),
+                  ),
+            onTap: _chooseDates,
+          ),
+          DropdownButtonFormField<bool>(
+            initialValue: _newest,
+            decoration: InputDecoration(labelText: text.historySort),
+            items: [
+              DropdownMenuItem(value: true, child: Text(text.historyNewest)),
+              DropdownMenuItem(value: false, child: Text(text.historyOldest)),
+            ],
+            onChanged: (value) => setState(() => _newest = value!),
+          ),
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+              context,
+              HistoryQuery(
+                search: widget.query.search,
+                kind: widget.query.kind,
+                account: accounts.containsKey(_account) ? _account : null,
+                currency: codes.contains(_currency) ? _currency : null,
+                category: categories.contains(_category) ? _category : null,
+                from: _range?.start,
+                through: _range?.end,
+                newestFirst: _newest,
+              ),
+            ),
+            child: Text(text.historyApply),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(
+              context,
+              HistoryQuery(
+                search: widget.query.search,
+                kind: widget.query.kind,
+              ),
+            ),
+            child: Text(text.historyReset),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,6 +19,7 @@ class SnapAdminPage extends StatefulWidget {
 class _SnapAdminPageState extends State<SnapAdminPage> {
   late final _account = widget.access.account;
   final _code = TextEditingController();
+  final _codeFocus = FocusNode();
   final _email = TextEditingController();
   final _historyEvery = TextEditingController();
   final _minutes = TextEditingController();
@@ -50,6 +52,7 @@ class _SnapAdminPageState extends State<SnapAdminPage> {
     ]) {
       controller.dispose();
     }
+    _codeFocus.dispose();
     super.dispose();
   }
 
@@ -207,9 +210,155 @@ class _SnapAdminPageState extends State<SnapAdminPage> {
     });
   }
 
+  Widget _confirmationPage(AppLocalizations text) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(toolbarHeight: 44),
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 450),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(26, 0, 26, 36),
+              children: [
+                Text(r'$nap.', style: theme.textTheme.headlineMedium),
+                const SizedBox(height: 60),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Container(
+                    width: 70,
+                    height: 70,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary,
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                    child: Icon(
+                      Icons.verified_user_outlined,
+                      color: theme.colorScheme.onPrimary,
+                      size: 29,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Text(text.securityHeading, style: theme.textTheme.displaySmall),
+                const SizedBox(height: 18),
+                Text(
+                  text.securityEnterCode,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                ListenableBuilder(
+                  listenable: Listenable.merge([_code, _codeFocus]),
+                  builder: (context, _) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        height: 54,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            ExcludeSemantics(
+                              child: Row(
+                                children: [
+                                  for (var index = 0; index < 6; index++) ...[
+                                    if (index > 0) const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Container(
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: theme.colorScheme.surface,
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
+                                          border: Border.all(
+                                            color:
+                                                _codeFocus.hasFocus &&
+                                                    _code.text.length == index
+                                                ? theme.colorScheme.primary
+                                                : theme
+                                                      .colorScheme
+                                                      .outlineVariant,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          index < _code.text.length
+                                              ? _code.text[index]
+                                              : '–',
+                                          style: theme.textTheme.headlineMedium,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            TextField(
+                              controller: _code,
+                              focusNode: _codeFocus,
+                              enabled: !_busy,
+                              keyboardType: TextInputType.number,
+                              autofillHints: const [AutofillHints.oneTimeCode],
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                                LengthLimitingTextInputFormatter(6),
+                              ],
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              showCursor: false,
+                              style: const TextStyle(color: Colors.transparent),
+                              decoration: InputDecoration(
+                                labelText: text.adminCode,
+                                labelStyle: const TextStyle(
+                                  color: Colors.transparent,
+                                ),
+                                floatingLabelBehavior:
+                                    FloatingLabelBehavior.never,
+                                border: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                filled: false,
+                              ),
+                              onSubmitted: (_) {
+                                if (_code.text.length == 6) _confirmOwner();
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      FilledButton(
+                        onPressed: _busy || _code.text.length != 6
+                            ? null
+                            : _confirmOwner,
+                        child: Text(text.adminConfirm),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_busy)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 12),
+                    child: LinearProgressIndicator(),
+                  ),
+                if (_message case final message?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Semantics(liveRegion: true, child: Text(message)),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = AppLocalizations.of(context)!;
+    if (!_confirmed) return _confirmationPage(text);
     final style = Theme.of(context).textTheme.titleLarge;
     final date = DateFormat.yMMMd(
       Localizations.localeOf(context).toLanguageTag(),
@@ -227,207 +376,191 @@ class _SnapAdminPageState extends State<SnapAdminPage> {
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Semantics(liveRegion: true, child: Text(message)),
             ),
-          if (!_confirmed) ...[
-            Text(text.adminConfirmationInfo),
-            TextField(
-              controller: _code,
-              maxLength: 6,
-              obscureText: true,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(labelText: text.adminCode),
-            ),
-            FilledButton(
-              onPressed: _busy ? null : _confirmOwner,
-              child: Text(text.adminConfirm),
-            ),
-          ] else ...[
-            Text(text.adSettingsTitle, style: style),
-            Text(text.adIntegrationPending),
-            if (ads == null)
-              TextButton(
-                onPressed: _busy ? null : () => _perform(_loadAds),
-                child: Text(text.financeRefresh),
-              )
-            else
-              Form(
-                key: _adsForm,
-                child: Column(
-                  children: [
-                    for (final (key, label) in [
-                      ('enabled', text.adsEnabled),
-                      ('native', text.adFormatNative),
-                      ('interstitial', text.adFormatInterstitial),
-                      ('rewarded', text.adFormatRewarded),
-                    ])
-                      SwitchListTile(
-                        title: Text(label),
-                        value: ads[key] as bool,
-                        onChanged: _busy
-                            ? null
-                            : (value) => setState(() => ads[key] = value),
-                      ),
-                    _integer(_historyEvery, text.adHistoryFrequency, 10, 100),
-                    _integer(_minutes, text.adInterval, 5, 120),
-                    const SizedBox(height: 12),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(text.adPlacements),
-                    ),
-                    Wrap(
-                      spacing: 6,
-                      children: [
-                        for (final location in AdvertisingPolicy.supported)
-                          FilterChip(
-                            selected: (ads['placements'] as List).contains(
-                              location.name,
-                            ),
-                            label: Text(text.adPlacementLabel(location.name)),
-                            onSelected: _busy
-                                ? null
-                                : (value) => setState(() {
-                                    final choices = (ads['placements'] as List)
-                                        .toSet();
-                                    if (value) {
-                                      choices.add(location.name);
-                                    } else {
-                                      choices.remove(location.name);
-                                    }
-                                    ads['placements'] = choices.toList();
-                                  }),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(text.adPlatforms),
-                    ),
-                    Wrap(
-                      spacing: 6,
-                      children: [
-                        for (final (platform, label) in [
-                          ('ios', 'iOS'),
-                          ('android', 'Android'),
-                        ])
-                          FilterChip(
-                            selected: (ads['platforms'] as List? ?? [])
-                                .contains(platform),
-                            label: Text(label),
-                            onSelected: _busy
-                                ? null
-                                : (value) => setState(() {
-                                    final choices =
-                                        (ads['platforms'] as List? ?? [])
-                                            .toSet();
-                                    if (value) {
-                                      choices.add(platform);
-                                    } else {
-                                      choices.remove(platform);
-                                    }
-                                    ads['platforms'] = choices.toList();
-                                  }),
-                          ),
-                      ],
-                    ),
-                    TextFormField(
-                      controller: _countries,
-                      enabled: !_busy,
-                      decoration: InputDecoration(labelText: text.adCountries),
-                      validator: (_) =>
-                          _countryCodes.any(
-                            (country) =>
-                                !RegExp(r'^[A-Z]{2}$').hasMatch(country),
-                          )
-                          ? text.authInvalid
-                          : null,
-                    ),
-                    _integer(
-                      _minBuild,
-                      text.adFirstBuild,
-                      1,
-                      2147483647,
-                      optional: true,
-                    ),
-                    _integer(
-                      _maxBuild,
-                      text.adLastBuild,
-                      1,
-                      2147483647,
-                      optional: true,
-                    ),
-                    FilledButton(
-                      onPressed: _busy ? null : _saveAds,
-                      child: Text(text.financeSave),
-                    ),
-                    TextButton(
-                      onPressed: _busy ? null : () => _perform(_loadAds),
-                      child: Text(text.financeRefresh),
-                    ),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 20),
-            Text(text.giftTitle, style: style),
-            TextField(
-              controller: _email,
-              keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(labelText: text.authEmail),
-            ),
+          Text(text.adSettingsTitle, style: style),
+          Text(text.adIntegrationPending),
+          if (ads == null)
             TextButton(
-              onPressed: _busy
-                  ? null
-                  : () => _perform(() async {
-                      setState(() => _subject = null);
-                      await _search(_email.text);
-                    }),
-              child: Text(text.adminFindUser),
-            ),
-            if (subject != null) ...[
-              ListTile(
-                title: Text(subject['email'] as String),
-                trailing: IconButton(
-                  onPressed: _busy ? null : () => _editGift(subject),
-                  tooltip: text.giftGrant,
-                  icon: const Icon(Icons.add_circle_outline),
-                ),
-              ),
-              for (final gift
-                  in (subject['gifts'] as List).cast<Map<String, dynamic>>())
-                ListTile(
-                  title: Text(gift['reason'] as String),
-                  subtitle: Text(
-                    gift['revoked_at'] != null
-                        ? text.giftRevoked
-                        : gift['ends_at'] == null
-                        ? text.plusNoExpiry
-                        : date.format(
-                            DateTime.parse(gift['ends_at'] as String).toLocal(),
-                          ),
+              onPressed: _busy ? null : () => _perform(_loadAds),
+              child: Text(text.financeRefresh),
+            )
+          else
+            Form(
+              key: _adsForm,
+              child: Column(
+                children: [
+                  for (final (key, label) in [
+                    ('enabled', text.adsEnabled),
+                    ('native', text.adFormatNative),
+                    ('interstitial', text.adFormatInterstitial),
+                    ('rewarded', text.adFormatRewarded),
+                  ])
+                    SwitchListTile(
+                      title: Text(label),
+                      value: ads[key] as bool,
+                      onChanged: _busy
+                          ? null
+                          : (value) => setState(() => ads[key] = value),
+                    ),
+                  _integer(_historyEvery, text.adHistoryFrequency, 10, 100),
+                  _integer(_minutes, text.adInterval, 5, 120),
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(text.adPlacements),
                   ),
-                  trailing: gift['revoked_at'] != null
-                      ? null
-                      : PopupMenuButton<String>(
-                          enabled: !_busy,
-                          onSelected: (choice) {
-                            if (choice == 'revoke') {
-                              _revoke(gift);
-                            } else {
-                              _editGift(subject, gift: gift);
-                            }
-                          },
-                          itemBuilder: (_) => [
-                            PopupMenuItem(
-                              value: 'edit',
-                              child: Text(text.giftEdit),
-                            ),
-                            PopupMenuItem(
-                              value: 'revoke',
-                              child: Text(text.giftRevoke),
-                            ),
-                          ],
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      for (final location in AdvertisingPolicy.supported)
+                        FilterChip(
+                          selected: (ads['placements'] as List).contains(
+                            location.name,
+                          ),
+                          label: Text(text.adPlacementLabel(location.name)),
+                          onSelected: _busy
+                              ? null
+                              : (value) => setState(() {
+                                  final choices = (ads['placements'] as List)
+                                      .toSet();
+                                  if (value) {
+                                    choices.add(location.name);
+                                  } else {
+                                    choices.remove(location.name);
+                                  }
+                                  ads['placements'] = choices.toList();
+                                }),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(text.adPlatforms),
+                  ),
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      for (final (platform, label) in [
+                        ('ios', 'iOS'),
+                        ('android', 'Android'),
+                      ])
+                        FilterChip(
+                          selected: (ads['platforms'] as List? ?? []).contains(
+                            platform,
+                          ),
+                          label: Text(label),
+                          onSelected: _busy
+                              ? null
+                              : (value) => setState(() {
+                                  final choices =
+                                      (ads['platforms'] as List? ?? []).toSet();
+                                  if (value) {
+                                    choices.add(platform);
+                                  } else {
+                                    choices.remove(platform);
+                                  }
+                                  ads['platforms'] = choices.toList();
+                                }),
+                        ),
+                    ],
+                  ),
+                  TextFormField(
+                    controller: _countries,
+                    enabled: !_busy,
+                    decoration: InputDecoration(labelText: text.adCountries),
+                    validator: (_) =>
+                        _countryCodes.any(
+                          (country) => !RegExp(r'^[A-Z]{2}$').hasMatch(country),
+                        )
+                        ? text.authInvalid
+                        : null,
+                  ),
+                  _integer(
+                    _minBuild,
+                    text.adFirstBuild,
+                    1,
+                    2147483647,
+                    optional: true,
+                  ),
+                  _integer(
+                    _maxBuild,
+                    text.adLastBuild,
+                    1,
+                    2147483647,
+                    optional: true,
+                  ),
+                  FilledButton(
+                    onPressed: _busy ? null : _saveAds,
+                    child: Text(text.financeSave),
+                  ),
+                  TextButton(
+                    onPressed: _busy ? null : () => _perform(_loadAds),
+                    child: Text(text.financeRefresh),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 20),
+          Text(text.giftTitle, style: style),
+          TextField(
+            controller: _email,
+            keyboardType: TextInputType.emailAddress,
+            decoration: InputDecoration(labelText: text.authEmail),
+          ),
+          TextButton(
+            onPressed: _busy
+                ? null
+                : () => _perform(() async {
+                    setState(() => _subject = null);
+                    await _search(_email.text);
+                  }),
+            child: Text(text.adminFindUser),
+          ),
+          if (subject != null) ...[
+            ListTile(
+              title: Text(subject['email'] as String),
+              trailing: IconButton(
+                onPressed: _busy ? null : () => _editGift(subject),
+                tooltip: text.giftGrant,
+                icon: const Icon(Icons.add_circle_outline),
+              ),
+            ),
+            for (final gift
+                in (subject['gifts'] as List).cast<Map<String, dynamic>>())
+              ListTile(
+                title: Text(gift['reason'] as String),
+                subtitle: Text(
+                  gift['revoked_at'] != null
+                      ? text.giftRevoked
+                      : gift['ends_at'] == null
+                      ? text.plusNoExpiry
+                      : date.format(
+                          DateTime.parse(gift['ends_at'] as String).toLocal(),
                         ),
                 ),
-            ],
+                trailing: gift['revoked_at'] != null
+                    ? null
+                    : PopupMenuButton<String>(
+                        enabled: !_busy,
+                        onSelected: (choice) {
+                          if (choice == 'revoke') {
+                            _revoke(gift);
+                          } else {
+                            _editGift(subject, gift: gift);
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            value: 'edit',
+                            child: Text(text.giftEdit),
+                          ),
+                          PopupMenuItem(
+                            value: 'revoke',
+                            child: Text(text.giftRevoke),
+                          ),
+                        ],
+                      ),
+              ),
           ],
         ],
       ),

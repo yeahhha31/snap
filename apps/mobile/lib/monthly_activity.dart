@@ -8,13 +8,14 @@ class MonthlyActivity {
   MonthlyActivity(
     Iterable<JournalEntry> accounts,
     Iterable<JournalEntry> operations,
-    DateTime now,
-  ) {
+    DateTime now, {
+    DateTime? start,
+  }) {
     final currencies = {
       for (final account in accounts)
         account['id']: account['currency'] as String,
     };
-    final from = DateTime(now.year, now.month);
+    final from = start ?? DateTime(now.year, now.month);
     for (final row in operations) {
       final kind = row['kind'];
       if (kind != 'income' && kind != 'expense') continue;

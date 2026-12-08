@@ -47,7 +47,7 @@ void main() {
           await tester.pump(const Duration(milliseconds: 50));
         }
         expect(result, findsWidgets);
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 350));
       }
 
       Future<void> waitForText(String label) => waitFor(find.text(label));
@@ -69,10 +69,11 @@ void main() {
       await tester.runAsync(() async {
         await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       });
-      await waitForText('20.00 EUR');
+      await waitFor(find.byKey(const ValueKey('quick-entry')));
+      await waitFor(find.text('20.00  EUR', findRichText: true));
 
       await tester.runAsync(() async {
-        await tester.tap(find.byIcon(Icons.add_circle));
+        await tester.tap(find.byKey(const ValueKey('quick-entry')));
       });
       await waitForText('Expense');
       await tester.runAsync(() async {
@@ -84,12 +85,29 @@ void main() {
       await tester.runAsync(() async {
         await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       });
-      await waitForText('16.50 EUR');
-      await tester.tap(find.byIcon(Icons.receipt_long_outlined).last);
-      await tester.pumpAndSettle();
+      await waitFor(find.text('16.50  EUR', findRichText: true));
+      await waitFor(find.text('History').hitTestable());
+      await tester.tap(find.text('History'));
+      await waitForText('Coffee');
       expect(find.text('Coffee'), findsOneWidget);
       expect(find.text('−3.50 EUR'), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.home_outlined));
+      expect(find.text('Expenses for the day: 3.50 EUR'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'unmatched');
+      await tester.pumpAndSettle();
+      expect(find.text('No matching transactions'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Clear filters'));
+      await tester.pumpAndSettle();
+      expect(find.text('Coffee'), findsOneWidget);
+      await tester.tap(find.byTooltip('Filters'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sort by date'), findsOneWidget);
+      expect(find.text('Newest first'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Apply filters'));
+      await tester.pumpAndSettle();
+      expect(find.text('Coffee'), findsOneWidget);
+      await tester.tap(find.text('Home'));
+      await waitFor(find.byKey(const ValueKey('quick-entry')).hitTestable());
+      await tester.tap(find.text('More').last);
       await tester.pumpAndSettle();
       await tester.runAsync(() async {
         await tester.tap(find.text('Planned payments'));
@@ -109,10 +127,12 @@ void main() {
         expect(snapshot.payments.single.includeInBudget, true);
       });
       tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Home'));
       await waitFor(find.textContaining('Reserved for payments: 7.00 EUR'));
 
       await tester.runAsync(() async {
-        await tester.tap(find.byIcon(Icons.add_circle));
+        await tester.tap(find.byKey(const ValueKey('quick-entry')));
       });
       await waitForText('Add loan or debt');
       await tester.runAsync(
@@ -125,6 +145,8 @@ void main() {
       final saveDebt = find.widgetWithText(FilledButton, 'Save');
       await tester.ensureVisible(saveDebt);
       await tester.runAsync(() async => tester.tap(saveDebt));
+      await waitFor(find.byKey(const ValueKey('quick-entry')).hitTestable());
+      await tester.tap(find.text('More').last);
       await waitForText('Loans and debts');
       await tester.runAsync(
         () async => tester.tap(find.text('Loans and debts')),
@@ -140,24 +162,35 @@ void main() {
       await waitForText('8.00 EUR');
 
       tester.state<NavigatorState>(find.byType(Navigator)).pop();
-      await waitForText('14.00 EUR');
-      await tester.tap(find.byIcon(Icons.receipt_long_outlined).last);
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Home'));
+      await waitFor(find.text('14.00  EUR', findRichText: true));
+      await waitFor(find.text('History').hitTestable());
+      await tester.tap(find.text('History'));
+      await waitFor(find.textContaining('Debt principal paid'));
       expect(find.textContaining('Debt principal paid'), findsOneWidget);
-      expect(find.textContaining('Interest: 0.50 EUR'), findsOneWidget);
+      await tester.tap(find.textContaining('Debt interest and fees paid'));
+      await tester.pumpAndSettle();
+      expect(find.text('Interest'), findsOneWidget);
+      expect(find.text('0.50 EUR'), findsWidgets);
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pumpAndSettle();
       await tester.runAsync(() async => tester.tap(find.text('Coffee')));
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+        () async => tester.tap(find.text('Change category')),
+      );
       await tester.pumpAndSettle();
       await tester.runAsync(
         () async => tester.tap(find.text('Cafés and restaurants')),
       );
       await waitFor(find.textContaining('Expense · Cafés and restaurants'));
 
-      await tester.tap(find.byIcon(Icons.home_outlined));
+      await tester.tap(find.text('Home'));
+      await waitFor(find.byKey(const ValueKey('quick-entry')).hitTestable());
+      await tester.tap(find.text('More').last);
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.widgetWithText(TextButton, 'Analytics'));
-      await tester.runAsync(
-        () async => tester.tap(find.widgetWithText(TextButton, 'Analytics')),
-      );
+      await tester.runAsync(() async => tester.tap(find.text('Analytics')));
       await waitForText('Cafés and restaurants');
       await tester.tap(find.text('Cafés and restaurants'));
       await tester.pumpAndSettle();
