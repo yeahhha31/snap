@@ -237,6 +237,7 @@ class _DebtEditorState extends State<_DebtEditor> {
   bool _fund = false;
   bool _saving = false;
   bool _failed = false;
+  bool _limited = false;
 
   String get _currency =>
       _accounts.firstWhere((row) => row['id'] == _account)['currency']
@@ -290,6 +291,7 @@ class _DebtEditorState extends State<_DebtEditor> {
     setState(() {
       _saving = true;
       _failed = false;
+      _limited = false;
     });
     try {
       await widget.ledger.saveDebt(
@@ -312,11 +314,12 @@ class _DebtEditorState extends State<_DebtEditor> {
         recordFunding: _fund,
       );
       if (mounted) Navigator.pop(context);
-    } on Exception {
+    } on Exception catch (error) {
       if (mounted) {
         setState(() {
           _saving = false;
           _failed = true;
+          _limited = error == LedgerInvalid.freeTier;
         });
       }
     }
@@ -448,7 +451,8 @@ class _DebtEditorState extends State<_DebtEditor> {
                     ? null
                     : (value) => setState(() => _archived = value),
               ),
-            if (_failed) Text(text.financeSaveFailed),
+            if (_failed)
+              Text(_limited ? text.plusFreeLimit : text.financeSaveFailed),
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _saving ? null : _save,

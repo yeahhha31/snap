@@ -9,6 +9,7 @@ import 'auth_client.dart';
 import 'auth_page.dart';
 import 'finance_categories.dart';
 import 'l10n/app_localizations.dart';
+import 'local_ledger.dart';
 import 'offline_journal.dart';
 
 String newLedgerId() {
@@ -446,6 +447,7 @@ class _FinanceEditorState extends State<FinanceEditor> {
   String _category = 'none';
   bool _saving = false;
   bool _failed = false;
+  bool _limited = false;
   late String? _source = _sources.firstOrNull?['id'] as String?;
   List<JournalEntry> get _sources {
     final destination = widget.initialDestination;
@@ -500,6 +502,7 @@ class _FinanceEditorState extends State<FinanceEditor> {
     setState(() {
       _saving = true;
       _failed = false;
+      _limited = false;
     });
     try {
       if (widget.account) {
@@ -547,8 +550,13 @@ class _FinanceEditorState extends State<FinanceEditor> {
         });
       }
       if (mounted) Navigator.of(context).pop(true);
-    } on Exception {
-      if (mounted) setState(() => _failed = true);
+    } on Exception catch (error) {
+      if (mounted) {
+        setState(() {
+          _failed = true;
+          _limited = error == LedgerInvalid.freeTier;
+        });
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -818,7 +826,8 @@ class _FinanceEditorState extends State<FinanceEditor> {
                 ],
               ],
               const SizedBox(height: 16),
-              if (_failed) Text(text.financeSaveFailed),
+              if (_failed)
+                Text(_limited ? text.plusFreeLimit : text.financeSaveFailed),
               FilledButton(
                 onPressed: _saving ? null : _save,
                 child: Text(text.financeSave),

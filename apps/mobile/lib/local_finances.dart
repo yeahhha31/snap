@@ -9,6 +9,7 @@ import 'finance_category_chart.dart';
 import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
 import 'local_ledger.dart';
+import 'membership.dart';
 import 'monthly_activity.dart';
 import 'offline_journal.dart';
 import 'payments_page.dart';
@@ -20,6 +21,7 @@ class LocalFinances extends StatefulWidget {
   const LocalFinances({
     super.key,
     required this.ledger,
+    this.membership,
     required this.section,
     required this.onHistory,
     required this.onPreferences,
@@ -28,6 +30,7 @@ class LocalFinances extends StatefulWidget {
   });
 
   final LocalLedger ledger;
+  final MembershipAccess? membership;
   final LocalSection section;
   final VoidCallback onHistory;
   final VoidCallback onPreferences;
@@ -376,8 +379,11 @@ class _LocalFinancesState extends State<LocalFinances> {
           trailing: TextButton(
             onPressed: () => Navigator.of(context).push<void>(
               MaterialPageRoute(
-                builder: (_) =>
-                    AnalyticsPage(ledger: widget.ledger, hideAmounts: _hidden),
+                builder: (_) => AnalyticsPage(
+                  ledger: widget.ledger,
+                  hideAmounts: _hidden,
+                  membership: widget.membership,
+                ),
               ),
             ),
             child: Text(text.analyticsTitle),

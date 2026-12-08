@@ -45,6 +45,7 @@ services:
     environment:
       <<: *db-environment
       SNAP_EMAIL_TOKEN_SECRET: ${SNAP_EMAIL_TOKEN_SECRET:-snap-development-only-confirmation-key}
+      SNAP_OWNER_TOTP_SECRET: ${SNAP_OWNER_TOTP_SECRET:-}
     ports:
       - "127.0.0.1:${SNAP_API_PORT:-8000}:8000"
     healthcheck:

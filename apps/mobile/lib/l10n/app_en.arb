@@ -258,5 +258,79 @@
         "type": "String"
       }
     }
-  }
+  },
+  "snapPlus": "Snap Plus",
+  "snapFree": "Snap Free",
+  "plusCurrentPlan": "Current plan",
+  "plusNoExpiry": "No expiry",
+  "plusStatusUnavailable": "Could not verify access.",
+  "plusBenefits": "Plus benefits available in this build",
+  "plusNoAds": "No ads",
+  "plusStorePending": "Store purchases and restores are pending store setup. A gift does not require payment.",
+  "plusRefresh": "Refresh access",
+  "snapAdmin": "Snap Admin",
+  "adminConfirmationRequired": "Confirm the Owner account again.",
+  "adminNotFound": "No account matches that email.",
+  "adSettingsChanged": "The settings have changed. Reload them and try again.",
+  "adminSaved": "Saved.",
+  "adminConfirmationInfo": "Enter the code from your authenticator. Confirmation lasts up to five minutes.",
+  "adminCode": "Authenticator code",
+  "adminConfirm": "Confirm Owner",
+  "adSettingsTitle": "Advertising settings",
+  "adIntegrationPending": "These rules apply when an advertising provider is connected.",
+  "adsEnabled": "Enable advertising",
+  "adFormatNative": "Native ads",
+  "adFormatInterstitial": "Interstitial ads",
+  "adFormatRewarded": "Rewarded ads",
+  "adHistoryFrequency": "History interval in records",
+  "adInterval": "Minimum interstitial interval in minutes",
+  "adPlacements": "Allowed placements",
+  "giftTitle": "Gift Plus",
+  "adminFindUser": "Find account",
+  "giftGrant": "Grant Plus",
+  "giftRevoked": "Revoked",
+  "giftEdit": "Change expiry",
+  "giftRevoke": "Revoke gift",
+  "giftRevokeExplanation": "Only this gift will be revoked. Other access, including subscriptions, remains active.",
+  "giftStarts": "Starts",
+  "giftTerm": "Term",
+  "giftExpiry": "Last day of access",
+  "giftReason": "Reason",
+  "plusSource": "{source, select, app_store {App Store} google_play {Google Play} web {Website} trial {Trial} gift {Gift} promo {Promo code} referral {Referral} other {—}}",
+  "plusValidUntil": "Valid until {date}",
+  "giftDays": "{days} days",
+  "adPlacementLabel": "{placement, select, home {Home} history {History} analytics {Analytics} goals {Savings} debts {Loans and debts} payments {Planned payments} other {—}}",
+  "@plusSource": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "@plusValidUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@giftDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "@adPlacementLabel": {
+    "placeholders": {
+      "placement": {
+        "type": "String"
+      }
+    }
+  },
+  "plusFreeLimit": "This change exceeds the Snap Free limit. You can still view and edit your existing entries.",
+  "adPlatforms": "Platforms (empty means all)",
+  "adCountries": "Countries (e.g. BY, PL)",
+  "adFirstBuild": "Minimum app build",
+  "adLastBuild": "Maximum app build"
 }

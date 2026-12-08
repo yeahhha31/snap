@@ -7,13 +7,17 @@ from pydantic import BaseModel
 from .auth import router as auth_router
 from .device_sync import router as device_sync_router
 from .ledger import router as ledger_router
+from .monetization import router as monetization_router
 from .setup import router as setup_router
+from .snap_admin import router as snap_admin_router
 
 app = FastAPI(title="Snap Cloud", version="0.1.0")
 app.include_router(auth_router)
 app.include_router(setup_router)
 app.include_router(ledger_router)
 app.include_router(device_sync_router)
+app.include_router(monetization_router)
+app.include_router(snap_admin_router)
 
 
 @app.exception_handler(RequestValidationError)

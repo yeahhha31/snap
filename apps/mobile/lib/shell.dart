@@ -11,6 +11,8 @@ import 'payments_page.dart';
 import 'l10n/app_localizations.dart';
 import 'local_finances.dart';
 import 'local_ledger.dart';
+import 'membership.dart';
+import 'snap_plus_page.dart';
 
 class SnapShell extends StatefulWidget {
   const SnapShell({
@@ -18,6 +20,7 @@ class SnapShell extends StatefulWidget {
     this.auth,
     this.ledger,
     this.deviceSync,
+    this.membership,
     required this.themeMode,
     required this.language,
     required this.onThemeChanged,
@@ -27,6 +30,7 @@ class SnapShell extends StatefulWidget {
   final AuthClient? auth;
   final LocalLedger? ledger;
   final DeviceSync? deviceSync;
+  final MembershipAccess? membership;
   final ThemeMode themeMode;
   final String language;
   final ValueChanged<ThemeMode> onThemeChanged;
@@ -109,6 +113,7 @@ class _SnapShellState extends State<SnapShell> {
     final preferences = _Preferences(
       auth: widget.auth,
       deviceSync: widget.deviceSync,
+      membership: widget.membership,
       ledger: ledger,
       hideAmounts: _hideAmounts,
       themeMode: widget.themeMode,
@@ -125,6 +130,7 @@ class _SnapShellState extends State<SnapShell> {
                 children: [
                   LocalFinances(
                     ledger: ledger,
+                    membership: widget.membership,
                     section: switch (_destination) {
                       1 => LocalSection.history,
                       3 => LocalSection.goals,
@@ -257,6 +263,7 @@ class _Preferences extends StatelessWidget {
   const _Preferences({
     required this.auth,
     required this.deviceSync,
+    required this.membership,
     required this.ledger,
     required this.hideAmounts,
     required this.themeMode,
@@ -276,6 +283,7 @@ class _Preferences extends StatelessWidget {
 
   final AuthClient? auth;
   final DeviceSync? deviceSync;
+  final MembershipAccess? membership;
   final LocalLedger? ledger;
   final bool hideAmounts;
   final ThemeMode themeMode;
@@ -292,6 +300,19 @@ class _Preferences extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (ledger != null)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.stars_outlined),
+                title: Text(text.snapPlus),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => SnapPlusPage(access: membership),
+                  ),
+                ),
+              ),
+            ),
           if (ledger case final local?) ...[
             Card(
               child: ListTile(
@@ -300,8 +321,11 @@ class _Preferences extends StatelessWidget {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push<void>(
                   MaterialPageRoute(
-                    builder: (_) =>
-                        AnalyticsPage(ledger: local, hideAmounts: hideAmounts),
+                    builder: (_) => AnalyticsPage(
+                      ledger: local,
+                      hideAmounts: hideAmounts,
+                      membership: membership,
+                    ),
                   ),
                 ),
               ),

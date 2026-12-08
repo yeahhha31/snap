@@ -359,6 +359,7 @@ class _PaymentEditorState extends State<_PaymentEditor> {
   late bool _archived = widget.payment?.archived ?? false;
   bool _saving = false;
   bool _failed = false;
+  bool _limited = false;
 
   String get _currency =>
       widget.accounts.firstWhere((row) => row['id'] == _account)['currency']
@@ -388,6 +389,7 @@ class _PaymentEditorState extends State<_PaymentEditor> {
     setState(() {
       _saving = true;
       _failed = false;
+      _limited = false;
     });
     final previous = widget.payment;
     try {
@@ -412,8 +414,13 @@ class _PaymentEditorState extends State<_PaymentEditor> {
         expectedRevision: previous?.revision,
       );
       if (mounted) Navigator.pop(context, true);
-    } on Exception {
-      if (mounted) setState(() => _failed = true);
+    } on Exception catch (error) {
+      if (mounted) {
+        setState(() {
+          _failed = true;
+          _limited = error == LedgerInvalid.freeTier;
+        });
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -562,7 +569,8 @@ class _PaymentEditorState extends State<_PaymentEditor> {
                       ? null
                       : (value) => setState(() => _archived = value),
                 ),
-              if (_failed) Text(text.financeSaveFailed),
+              if (_failed)
+                Text(_limited ? text.plusFreeLimit : text.financeSaveFailed),
               const SizedBox(height: 12),
               FilledButton(
                 onPressed: _saving ? null : _save,

@@ -7,6 +7,7 @@ import 'finance_category_chart.dart';
 import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
 import 'local_ledger.dart';
+import 'membership.dart';
 import 'monthly_activity.dart';
 import 'offline_journal.dart';
 
@@ -15,10 +16,12 @@ class AnalyticsPage extends StatefulWidget {
     super.key,
     required this.ledger,
     required this.hideAmounts,
+    this.membership,
   });
 
   final LocalLedger ledger;
   final bool hideAmounts;
+  final MembershipAccess? membership;
 
   @override
   State<AnalyticsPage> createState() => _AnalyticsPageState();
@@ -37,7 +40,8 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
     final now = DateTime.now();
     const advancedPreview =
         !kReleaseMode && bool.fromEnvironment('SNAP_ADVANCED_PREVIEW');
-    return Scaffold(
+    final membership = widget.membership;
+    Widget page() => Scaffold(
       appBar: AppBar(title: Text(text.analyticsTitle)),
       body: FutureBuilder<LedgerSnapshot?>(
         future: _snapshot,
@@ -65,15 +69,34 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
             now,
           );
           final currencies = activity.totals.keys.toList()..sort();
-          final advanced = !advancedPreview || snapshot == null
+          final advanced =
+              (!advancedPreview && membership?.plus != true) || snapshot == null
               ? null
               : TextButton(
                   onPressed: () => Navigator.of(context).push<void>(
                     MaterialPageRoute(
-                      builder: (_) => AdvancedAnalyticsPage(
-                        snapshot: snapshot,
-                        hideAmounts: widget.hideAmounts,
-                      ),
+                      builder: (_) {
+                        final report = AdvancedAnalyticsPage(
+                          snapshot: snapshot,
+                          hideAmounts: widget.hideAmounts,
+                        );
+                        if (advancedPreview || membership == null) {
+                          return report;
+                        }
+                        return ListenableBuilder(
+                          listenable: membership,
+                          builder: (context, _) => membership.plus
+                              ? report
+                              : Scaffold(
+                                  appBar: AppBar(
+                                    title: Text(text.advancedAnalytics),
+                                  ),
+                                  body: Center(
+                                    child: Text(text.plusStatusUnavailable),
+                                  ),
+                                ),
+                        );
+                      },
                     ),
                   ),
                   child: Text(text.advancedAnalytics),
@@ -248,5 +271,11 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
         },
       ),
     );
+    return membership == null
+        ? page()
+        : ListenableBuilder(
+            listenable: membership,
+            builder: (context, _) => page(),
+          );
   }
 }

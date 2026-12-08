@@ -32,12 +32,16 @@ class AuthClient {
   final Uri endpoint;
   final FlutterSecureStorage _storage;
   String? _accessToken;
+  final sessionChanges = ValueNotifier<int>(0);
+
+  void _sessionChanged() => sessionChanges.value++;
 
   Future<Map<String, dynamic>> _call(
     String path, {
     Map<String, dynamic>? payload,
     String? method,
     String? bearer,
+    String? adminToken,
   }) async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
     try {
@@ -48,6 +52,9 @@ class AuthClient {
       request.followRedirects = false;
       if (bearer != null) {
         request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $bearer');
+      }
+      if (adminToken != null) {
+        request.headers.set('X-Snap-Admin-Token', adminToken);
       }
       if (payload != null) {
         request.headers.contentType = ContentType.json;
@@ -69,7 +76,14 @@ class AuthClient {
     }
   }
 
-  Future<String?> restore() async {
+  Future<String?>? _restoring;
+
+  Future<String?> restore() =>
+      _restoring ??= _restoreSession().whenComplete(() {
+        _restoring = null;
+      });
+
+  Future<String?> _restoreSession() async {
     if (_accessToken != null) {
       try {
         return await _email();
@@ -91,6 +105,7 @@ class AuthClient {
       _accessToken = null;
       await _storage.delete(key: _refreshKey);
       await _storage.delete(key: _ownerKey);
+      _sessionChanged();
       return null;
     }
     return _email();
@@ -119,13 +134,16 @@ class AuthClient {
   }
 
   Future<String> login(String email, String password) async {
-    await _saveSession(
-      await _call(
-        'auth/login',
-        payload: {'email': email, 'password': password},
-      ),
+    final session = await _call(
+      'auth/login',
+      payload: {'email': email, 'password': password},
     );
-    return _email();
+    await _storage.delete(key: _ownerKey);
+    await _saveSession(session);
+    _sessionChanged();
+    final authenticated = await _email();
+    _sessionChanged();
+    return authenticated;
   }
 
   Future<String> _email() async {
@@ -188,11 +206,34 @@ class AuthClient {
         : {'base_revision': baseRevision, 'snapshot': snapshot},
   );
 
+  Future<Map<String, dynamic>> membership({required String owner}) =>
+      _authorized('membership', owner: owner);
+
+  Future<Map<String, dynamic>> confirmOwner(
+    String code, {
+    required String owner,
+  }) => _authorized('admin/confirm', owner: owner, payload: {'code': code});
+
+  Future<Map<String, dynamic>> ownerRequest(
+    String path, {
+    required String owner,
+    required String adminToken,
+    String? method,
+    Map<String, dynamic>? payload,
+  }) => _authorized(
+    'admin/$path',
+    owner: owner,
+    method: method,
+    payload: payload,
+    adminToken: adminToken,
+  );
+
   Future<Map<String, dynamic>> _authorized(
     String path, {
     Map<String, dynamic>? payload,
     String? method,
     String? owner,
+    String? adminToken,
   }) async {
     if (_accessToken == null && await restore() == null) {
       throw const AuthFailure(401);
@@ -203,7 +244,13 @@ class AuthClient {
           (owner != await rememberedOwner() || token != _accessToken)) {
         throw const AuthFailure(401);
       }
-      return _call(path, bearer: token, method: method, payload: payload);
+      return _call(
+        path,
+        bearer: token,
+        method: method,
+        payload: payload,
+        adminToken: adminToken,
+      );
     }
 
     try {
@@ -222,5 +269,6 @@ class AuthClient {
     await _storage.delete(key: _refreshKey);
     await _storage.delete(key: _ownerKey);
     _accessToken = null;
+    _sessionChanged();
   }
 }

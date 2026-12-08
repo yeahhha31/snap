@@ -5,6 +5,7 @@ import 'auth_client.dart';
 import 'device_sync.dart';
 import 'l10n/app_localizations.dart';
 import 'local_ledger.dart';
+import 'membership.dart';
 import 'offline_journal.dart';
 import 'onboarding.dart';
 import 'shell.dart';
@@ -17,7 +18,7 @@ Future<void> main() async {
     SnapApp(
       preferences: preferences,
       auth: AuthClient.fromEnvironment(),
-      ledger: LocalLedger(OfflineJournal.openOnDevice),
+      ledger: LocalLedger(OfflineJournal.openOnDevice, enforceFreeTier: true),
     ),
   );
 }
@@ -36,6 +37,7 @@ class SnapApp extends StatefulWidget {
 class _SnapAppState extends State<SnapApp> {
   late final SharedPreferences _preferences = widget.preferences;
   DeviceSync? _deviceSync;
+  MembershipAccess? _membership;
 
   @override
   void initState() {
@@ -43,11 +45,14 @@ class _SnapAppState extends State<SnapApp> {
     final auth = widget.auth;
     final ledger = widget.ledger;
     if (auth != null && ledger != null) _deviceSync = DeviceSync(ledger, auth);
+    if (auth != null) _membership = MembershipAccess(auth);
+    ledger?.bindPlusAccess(() => _membership?.plus == true);
   }
 
   @override
   void dispose() {
     _deviceSync?.dispose();
+    _membership?.dispose();
     super.dispose();
   }
 
@@ -96,6 +101,7 @@ class _SnapAppState extends State<SnapApp> {
         ? SnapShell(
             auth: widget.auth,
             deviceSync: _deviceSync,
+            membership: _membership,
             ledger: widget.ledger,
             themeMode: _themeMode,
             language: _language,

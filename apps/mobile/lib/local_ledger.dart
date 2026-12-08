@@ -14,10 +14,18 @@ enum LedgerInvalid implements Exception {
   limit,
   payment,
   debt,
+  freeTier,
 }
 
 class LocalLedger extends ChangeNotifier {
-  LocalLedger(this._journal);
+  LocalLedger(this._journal, {this.enforceFreeTier = false});
+
+  final bool enforceFreeTier;
+  bool Function()? _canUsePlus;
+
+  void bindPlusAccess(bool Function() canUsePlus) {
+    _canUsePlus = canUsePlus;
+  }
 
   final Future<OfflineJournal> Function() _journal;
   static const _amountLimit = 1000000000000000;
@@ -49,16 +57,38 @@ class LocalLedger extends ChangeNotifier {
 
   Future<void> _write(LedgerSnapshot Function(LedgerSnapshot) update) async {
     await (await _journal()).updateDeviceLedger((current) {
-      return update(
-        current ??
-            LedgerSnapshot(
-              accounts: [],
-              operations: [],
-              syncedAt: DateTime.now(),
-            ),
-      );
+      final before =
+          current ??
+          LedgerSnapshot(
+            accounts: [],
+            operations: [],
+            syncedAt: DateTime.now(),
+          );
+      final next = update(before);
+      if (enforceFreeTier && _canUsePlus?.call() != true) {
+        final previousCounts = _freeCounts(before);
+        for (final (index, count) in _freeCounts(next).indexed) {
+          if (count > 1 && count > previousCounts[index]) {
+            throw LedgerInvalid.freeTier;
+          }
+        }
+      }
+      return next;
     });
     notifyListeners();
+  }
+
+  static List<int> _freeCounts(LedgerSnapshot snapshot) {
+    final active = snapshot.accounts.where((row) => row['archived'] != true);
+    final bank = active.where((row) => row['goal_target_minor'] == null);
+    final savings = active.where((row) => row['goal_target_minor'] != null);
+    return [
+      bank.length,
+      savings.length,
+      active.map((row) => row['currency']).toSet().length,
+      snapshot.payments.where((row) => !row.archived).length,
+      snapshot.debts.where((row) => !row.archived && !row.isSettled).length,
+    ];
   }
 
   Future<void> createAccount(JournalEntry entry) => _write((snapshot) {
