@@ -158,25 +158,6 @@ class DeviceSync extends ChangeNotifier {
       final remoteFingerprint = await snapshotFingerprint(remote);
       final remoteChanged = revision != baseRevision;
       final same = remoteFingerprint == localFingerprint;
-      final existingConflict = conflict;
-      if (!same &&
-          localChanged &&
-          remoteChanged &&
-          (resolution == null ||
-              existingConflict?.cloudRevision != revision ||
-              existingConflict?.localFingerprint != localFingerprint)) {
-        conflict = (
-          cloudRevision: revision,
-          localFingerprint: localFingerprint,
-          localDate: local?.syncedAt,
-          cloudDate: remote?.syncedAt,
-          localOperations: local?.operations.length ?? 0,
-          cloudOperations: remote?.operations.length ?? 0,
-        );
-        _refresh(CloudSyncStatus.conflict);
-        return;
-      }
-
       Future<JournalEntry> accepted(
         int rev,
         String? fingerprint,
@@ -198,8 +179,83 @@ class DeviceSync extends ChangeNotifier {
           'revision': rev,
           'fingerprint': fingerprint,
           'operation_fingerprints': hashes,
+          'merge_base': confirmed?.toJson(),
           'last_success': DateTime.now().toUtc().toIso8601String(),
         };
+      }
+
+      final existingConflict = conflict;
+      if (!same &&
+          localChanged &&
+          remoteChanged &&
+          (resolution == null ||
+              existingConflict?.cloudRevision != revision ||
+              existingConflict?.localFingerprint != localFingerprint)) {
+        if (resolution == null && local != null && remote != null) {
+          final storedBase = state['merge_base'];
+          final base = switch (storedBase) {
+            final JournalEntry snapshot => LedgerSnapshot.fromJson(snapshot),
+            null when state['revision'] == 0 && baseFingerprint == null =>
+              LedgerSnapshot(
+                accounts: [],
+                operations: [],
+                syncedAt: DateTime.utc(1970),
+              ),
+            _ => null,
+          };
+          if (base != null &&
+              (baseRevision == 0 ||
+                  await snapshotFingerprint(base) == baseFingerprint)) {
+            final merged = ledger.mergeSnapshots(base, local, remote);
+            if (merged != null) {
+              final metadata = await accepted(
+                revision,
+                remoteFingerprint,
+                remote,
+              );
+              if (owner != await auth.rememberedOwner() || _disposed) return;
+              final expected = _snapshotContents(local);
+              final applied = await ledger.restoreCloudSnapshot(
+                merged,
+                metadata,
+                (current) => _snapshotContents(current) == expected,
+              );
+              if (applied) {
+                hasRecovery = true;
+                conflict = null;
+                if (owner == await auth.rememberedOwner() && !_disposed) {
+                  final result = await auth.deviceSync(
+                    owner,
+                    baseRevision: revision,
+                    snapshot: merged.toJson(),
+                  );
+                  await ledger.saveDeviceSyncState(
+                    await accepted(
+                      result['revision'] as int,
+                      await snapshotFingerprint(merged),
+                      merged,
+                    ),
+                  );
+                  await _finishSync();
+                  return;
+                }
+              }
+              _refresh(CloudSyncStatus.pending);
+              _schedule();
+              return;
+            }
+          }
+        }
+        conflict = (
+          cloudRevision: revision,
+          localFingerprint: localFingerprint,
+          localDate: local?.syncedAt,
+          cloudDate: remote?.syncedAt,
+          localOperations: local?.operations.length ?? 0,
+          cloudOperations: remote?.operations.length ?? 0,
+        );
+        _refresh(CloudSyncStatus.conflict);
+        return;
       }
 
       if (!same &&
@@ -222,6 +278,7 @@ class DeviceSync extends ChangeNotifier {
         }
         hasRecovery = local != null || hasRecovery;
       } else if (!same && local != null && localChanged) {
+        if (owner != await auth.rememberedOwner() || _disposed) return;
         final result = await auth.deviceSync(
           owner,
           baseRevision: revision,
@@ -236,15 +293,7 @@ class DeviceSync extends ChangeNotifier {
         );
       }
 
-      enabled = true;
-      lastSuccess = DateTime.now();
-      conflict = null;
-      pending =
-          await snapshotFingerprint(await ledger.read()) ==
-              (await ledger.readDeviceSyncState())?['fingerprint']
-          ? 0
-          : 1;
-      _refresh(pending == 0 ? CloudSyncStatus.synced : CloudSyncStatus.pending);
+      await _finishSync();
     } on AuthFailure catch (error) {
       _refresh(switch (error.status) {
         401 || 403 => CloudSyncStatus.signIn,
@@ -257,6 +306,19 @@ class DeviceSync extends ChangeNotifier {
     } finally {
       _busy = false;
     }
+  }
+
+  Future<void> _finishSync() async {
+    enabled = true;
+    lastSuccess = DateTime.now();
+    conflict = null;
+    pending =
+        await snapshotFingerprint(await ledger.read()) ==
+            (await ledger.readDeviceSyncState())?['fingerprint']
+        ? 0
+        : 1;
+    _refresh(pending == 0 ? CloudSyncStatus.synced : CloudSyncStatus.pending);
+    if (pending != 0) _schedule();
   }
 
   Future<void> recover() async {

@@ -6,6 +6,8 @@ import 'finance_categories.dart';
 import 'offline_journal.dart';
 import 'planned_payment.dart';
 
+part 'ledger_merge.dart';
+
 bool isManualOperation(JournalEntry entry) =>
     const {
       'income',
@@ -67,6 +69,25 @@ class LocalLedger extends ChangeNotifier {
     );
     if (restored) notifyListeners();
     return restored;
+  }
+
+  LedgerSnapshot? mergeSnapshots(
+    LedgerSnapshot base,
+    LedgerSnapshot local,
+    LedgerSnapshot remote,
+  ) {
+    final merged = _mergeLedger(base, local, remote);
+    if (merged == null || !enforceFreeTier || canUsePlus) return merged;
+    final localCounts = _freeCounts(local);
+    final remoteCounts = _freeCounts(remote);
+    for (final (index, count) in _freeCounts(merged).indexed) {
+      if (count > 1 &&
+          count > localCounts[index] &&
+          count > remoteCounts[index]) {
+        return null;
+      }
+    }
+    return merged;
   }
 
   Future<LedgerSnapshot?> recoverySnapshot() async =>
@@ -417,12 +438,16 @@ class LocalLedger extends ChangeNotifier {
     JournalEntry entry, {
     bool allowArchived = false,
     Set<Object?> previouslyUsed = const {},
+    Map<Object?, int>? accountIndexes,
   }) {
     bool unavailable(JournalEntry account) =>
         account['archived'] == true &&
         !allowArchived &&
         !previouslyUsed.contains(account['id']);
-    final source = _accountIndex(accounts, entry['account_id']);
+    int indexFor(Object? id) => accountIndexes == null
+        ? _accountIndex(accounts, id)
+        : accountIndexes[id] ?? (throw LedgerInvalid.account);
+    final source = indexFor(entry['account_id']);
     final sourceRow = accounts[source];
     if (unavailable(sourceRow)) throw LedgerInvalid.account;
     final amount = _positive(entry['amount_minor']);
@@ -444,7 +469,7 @@ class LocalLedger extends ChangeNotifier {
         return {source: -amount};
       case 'transfer':
       case 'exchange':
-        final destination = _accountIndex(accounts, entry['destination_id']);
+        final destination = indexFor(entry['destination_id']);
         final destinationRow = accounts[destination];
         if (destination == source ||
             unavailable(destinationRow) ||
