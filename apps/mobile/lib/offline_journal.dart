@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'debt.dart';
+import 'income_source.dart';
 import 'planned_payment.dart';
 
 typedef JournalEntry = Map<String, dynamic>;
@@ -17,6 +18,7 @@ class LedgerSnapshot {
     required this.syncedAt,
     this.payments = const [],
     this.debts = const [],
+    this.incomeSources = const [],
   });
 
   factory LedgerSnapshot.fromJson(JournalEntry json) => LedgerSnapshot(
@@ -26,6 +28,10 @@ class LedgerSnapshot {
     payments: (json['payments'] as List? ?? [])
         .cast<JournalEntry>()
         .map(PlannedPayment.fromJson)
+        .toList(),
+    incomeSources: (json['income_sources'] as List? ?? [])
+        .cast<JournalEntry>()
+        .map(IncomeSource.fromJson)
         .toList(),
     debts: (json['debts'] as List? ?? [])
         .cast<JournalEntry>()
@@ -38,17 +44,20 @@ class LedgerSnapshot {
   final DateTime syncedAt;
   final List<PlannedPayment> payments;
   final List<Debt> debts;
+  final List<IncomeSource> incomeSources;
 
   LedgerSnapshot updated({
     List<JournalEntry>? accounts,
     List<JournalEntry>? operations,
     List<PlannedPayment>? payments,
     List<Debt>? debts,
+    List<IncomeSource>? incomeSources,
   }) => LedgerSnapshot(
     accounts: accounts ?? this.accounts,
     operations: operations ?? this.operations,
     payments: payments ?? this.payments,
     debts: debts ?? this.debts,
+    incomeSources: incomeSources ?? this.incomeSources,
     syncedAt: DateTime.now(),
   );
 
@@ -58,6 +67,8 @@ class LedgerSnapshot {
     if (payments.isNotEmpty)
       'payments': payments.map((payment) => payment.toJson()).toList(),
     if (debts.isNotEmpty) 'debts': debts.map((debt) => debt.toJson()).toList(),
+    if (incomeSources.isNotEmpty)
+      'income_sources': incomeSources.map((source) => source.toJson()).toList(),
     'synced_at': syncedAt.toUtc().toIso8601String(),
   };
 }

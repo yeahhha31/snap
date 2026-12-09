@@ -4,9 +4,11 @@ import 'debt.dart';
 import 'debt_schedule.dart';
 import 'finance_categories.dart';
 import 'offline_journal.dart';
+import 'income_source.dart';
 import 'planned_payment.dart';
 
 part 'ledger_merge.dart';
+part 'local_income.dart';
 
 bool isManualOperation(JournalEntry entry) =>
     const {
@@ -16,7 +18,8 @@ bool isManualOperation(JournalEntry entry) =>
       'exchange',
     }.contains(entry['kind']) &&
     entry['planned_payment_id'] == null &&
-    entry['debt_id'] == null;
+    entry['debt_id'] == null &&
+    entry['income_source_id'] == null;
 
 int refundableAmount(JournalEntry expense, Iterable<JournalEntry> operations) {
   if (expense['kind'] != 'expense') return 0;
@@ -33,6 +36,7 @@ enum LedgerInvalid implements Exception {
   limit,
   payment,
   debt,
+  income,
   freeTier,
 }
 
@@ -167,7 +171,9 @@ class LocalLedger extends ChangeNotifier {
       });
 
   Future<void> record(JournalEntry entry) => _write((snapshot) {
-    if (entry['kind'] == 'refund' || entry.containsKey('refund_of')) {
+    if (entry['kind'] == 'refund' ||
+        entry.containsKey('refund_of') ||
+        entry.containsKey('income_source_id')) {
       throw LedgerInvalid.operation;
     }
     return _record(snapshot, entry);

@@ -45,6 +45,12 @@ String? _snapshotContents(LedgerSnapshot? snapshot) {
   return jsonEncode(_orderedJson(content));
 }
 
+JournalEntry _cloudSnapshot(LedgerSnapshot snapshot, LedgerSnapshot? remote) =>
+    {
+      if (remote?.incomeSources.isNotEmpty == true) 'income_sources': const [],
+      ...snapshot.toJson(),
+    };
+
 Future<String?> snapshotFingerprint(LedgerSnapshot? snapshot) async {
   final content = _snapshotContents(snapshot);
   if (content == null) return null;
@@ -227,7 +233,7 @@ class DeviceSync extends ChangeNotifier {
                   final result = await auth.deviceSync(
                     owner,
                     baseRevision: revision,
-                    snapshot: merged.toJson(),
+                    snapshot: _cloudSnapshot(merged, remote),
                   );
                   await ledger.saveDeviceSyncState(
                     await accepted(
@@ -282,7 +288,7 @@ class DeviceSync extends ChangeNotifier {
         final result = await auth.deviceSync(
           owner,
           baseRevision: revision,
-          snapshot: local.toJson(),
+          snapshot: _cloudSnapshot(local, remote),
         );
         await ledger.saveDeviceSyncState(
           await accepted(result['revision'] as int, localFingerprint, local),

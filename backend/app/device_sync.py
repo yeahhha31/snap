@@ -23,6 +23,7 @@ class DeviceLedger(BaseModel):
     operations: list[dict[str, Any]]
     payments: list[dict[str, Any]] = Field(default_factory=list)
     debts: list[dict[str, Any]] = Field(default_factory=list)
+    income_sources: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class DeviceUpdate(BaseModel):
@@ -70,6 +71,12 @@ def write_version(user_id, payload: DeviceUpdate) -> DeviceVersion:
         current = current_version(db, user_id)
         if current.snapshot == snapshot:
             return current
+        if (current.snapshot or {}).get(
+            "income_sources"
+        ) and "income_sources" not in snapshot:
+            raise HTTPException(
+                409, "Update Snap before replacing a ledger with income sources"
+            )
         if current.revision != payload.base_revision:
             raise HTTPException(409, "Device ledger changed on another device")
         revision = current.revision + 1

@@ -207,6 +207,26 @@ call(
     expected=409,
 )
 assert call(device_sync, bearer=access) == second_sync
+with_income = {
+    **device_snapshot,
+    "operations": [],
+    "income_sources": [{"id": "test-salary", "amount_minor": 12500}],
+}
+third_sync = call(
+    device_sync,
+    method="PUT",
+    data={"base_revision": 2, "snapshot": with_income},
+    bearer=access,
+)
+assert third_sync["snapshot"]["income_sources"] == with_income["income_sources"]
+call(
+    device_sync,
+    method="PUT",
+    data={**updated_sync, "base_revision": 3},
+    bearer=access,
+    expected=409,
+)
+assert call(device_sync, bearer=access) == third_sync
 
 
 refreshed = call(

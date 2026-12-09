@@ -1,8 +1,12 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_client.dart';
 import 'device_sync.dart';
+import 'daily_budget.dart';
 import 'l10n/app_localizations.dart';
 import 'local_ledger.dart';
 import 'membership.dart';
@@ -38,6 +42,9 @@ class _SnapAppState extends State<SnapApp> {
   late final SharedPreferences _preferences = widget.preferences;
   DeviceSync? _deviceSync;
   MembershipAccess? _membership;
+  AppLifecycleListener? _incomeLifecycle;
+  Timer? _incomeTimer;
+  bool _checkingIncome = false;
 
   @override
   void initState() {
@@ -47,10 +54,37 @@ class _SnapAppState extends State<SnapApp> {
     if (auth != null && ledger != null) _deviceSync = DeviceSync(ledger, auth);
     if (auth != null) _membership = MembershipAccess(auth);
     ledger?.bindPlusAccess(() => _membership?.plus == true);
+    if (ledger != null && _membership != null) {
+      _incomeLifecycle = AppLifecycleListener(onResume: _checkIncome);
+      _membership!.addListener(_checkIncome);
+      _incomeTimer = Timer.periodic(
+        const Duration(minutes: 1),
+        (_) => _checkIncome(),
+      );
+    }
+  }
+
+  Future<void> _checkIncome() async {
+    if (_checkingIncome ||
+        _membership?.plus != true ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    _checkingIncome = true;
+    try {
+      await widget.ledger!.recordDueIncome(DateTime.now());
+    } on Exception {
+      // The due entry stays available for manual confirmation or a retry.
+    } finally {
+      _checkingIncome = false;
+    }
   }
 
   @override
   void dispose() {
+    _incomeLifecycle?.dispose();
+    _incomeTimer?.cancel();
+    _membership?.removeListener(_checkIncome);
     _deviceSync?.dispose();
     _membership?.dispose();
     super.dispose();
@@ -63,6 +97,30 @@ class _SnapAppState extends State<SnapApp> {
     _ => ThemeMode.system,
   };
   late String _language = _readLanguage();
+  late DailyBudgetSettings _dailyBudget = _readDailyBudget();
+
+  DailyBudgetSettings _readDailyBudget() {
+    final stored = _preferences.getString('daily_budget');
+    if (stored != null) {
+      try {
+        return DailyBudgetSettings.fromJson(
+          jsonDecode(stored) as Map<String, dynamic>,
+        );
+      } on FormatException {
+        return const DailyBudgetSettings();
+      } on ArgumentError {
+        return const DailyBudgetSettings();
+      } on TypeError {
+        return const DailyBudgetSettings();
+      }
+    }
+    return const DailyBudgetSettings();
+  }
+
+  void _changeDailyBudget(DailyBudgetSettings settings) {
+    setState(() => _dailyBudget = settings);
+    _preferences.setString('daily_budget', jsonEncode(settings.toJson()));
+  }
 
   String _readLanguage() {
     final language = _preferences.getString('language') ?? '';
@@ -105,6 +163,8 @@ class _SnapAppState extends State<SnapApp> {
             ledger: widget.ledger,
             themeMode: _themeMode,
             language: _language,
+            dailyBudget: _dailyBudget,
+            onDailyBudgetChanged: _changeDailyBudget,
             onThemeChanged: _changeTheme,
             onLanguageChanged: _changeLanguage,
           )

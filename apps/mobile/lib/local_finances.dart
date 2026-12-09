@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'advanced_activity.dart';
 import 'debt.dart';
+import 'daily_budget.dart';
+import 'daily_budget_page.dart';
 import 'debts_page.dart';
 import 'device_sync.dart';
 import 'finance_categories.dart';
@@ -12,6 +14,8 @@ import 'finance_page.dart';
 import 'goal_artwork.dart';
 import 'history_query.dart';
 import 'history_view.dart';
+import 'income_page.dart';
+import 'income_source.dart';
 import 'l10n/app_localizations.dart';
 import 'local_finance_editor.dart';
 import 'local_ledger.dart';
@@ -37,11 +41,15 @@ class LocalFinances extends StatefulWidget {
     required this.onToggleAmounts,
     this.membership,
     this.deviceSync,
+    required this.dailyBudget,
+    required this.onDailyBudgetChanged,
   });
 
   final LocalLedger ledger;
   final MembershipAccess? membership;
   final DeviceSync? deviceSync;
+  final DailyBudgetSettings dailyBudget;
+  final ValueChanged<DailyBudgetSettings> onDailyBudgetChanged;
   final LocalSection section;
   final VoidCallback onHistory;
   final VoidCallback onPreferences;
@@ -192,14 +200,18 @@ class _LocalFinancesState extends State<LocalFinances> {
   void initState() {
     super.initState();
     widget.ledger.addListener(_reload);
+    widget.membership?.addListener(_membershipChanged);
   }
 
   @override
   void dispose() {
     widget.ledger.removeListener(_reload);
+    widget.membership?.removeListener(_membershipChanged);
     _historySearch.dispose();
     super.dispose();
   }
+
+  void _membershipChanged() => setState(() {});
 
   void _reload() {
     final updated = widget.ledger.read();
@@ -230,23 +242,20 @@ class _LocalFinancesState extends State<LocalFinances> {
         if (section == LocalSection.history &&
             operations.isNotEmpty &&
             !snapshot.hasError) {
-          return ListenableBuilder(
-            listenable: Listenable.merge([widget.membership]),
-            builder: (context, _) => HistoryView(
-              accounts: accounts,
-              operations: operations,
-              deviceSync: widget.deviceSync,
-              query: _historyQuery,
-              search: _historySearch,
-              onQuery: (query) => setState(() => _historyQuery = query),
-              hideAmounts: _hidden,
-              onToggleAmounts: widget.onToggleAmounts,
-              onAction: (action, entry) =>
-                  _historyAction(action, entry, accounts, text),
-              onCategorizeMany: widget.ledger.canUsePlus
-                  ? (entries) => _editCategories(entries, text)
-                  : null,
-            ),
+          return HistoryView(
+            accounts: accounts,
+            operations: operations,
+            deviceSync: widget.deviceSync,
+            query: _historyQuery,
+            search: _historySearch,
+            onQuery: (query) => setState(() => _historyQuery = query),
+            hideAmounts: _hidden,
+            onToggleAmounts: widget.onToggleAmounts,
+            onAction: (action, entry) =>
+                _historyAction(action, entry, accounts, text),
+            onCategorizeMany: widget.ledger.canUsePlus
+                ? (entries) => _editCategories(entries, text)
+                : null,
           );
         }
 
@@ -294,6 +303,7 @@ class _LocalFinancesState extends State<LocalFinances> {
                   _ordered(operations),
                   snapshot.data?.payments ?? [],
                   snapshot.data?.debts ?? [],
+                  snapshot.data?.incomeSources ?? [],
                   text,
                 ),
                 LocalSection.history => [_emptyHistory(accounts, text)],
@@ -310,6 +320,7 @@ class _LocalFinancesState extends State<LocalFinances> {
     List<JournalEntry> operations,
     List<PlannedPayment> payments,
     List<Debt> debts,
+    List<IncomeSource> incomeSources,
     AppLocalizations text,
   ) {
     final theme = Theme.of(context);
@@ -326,11 +337,16 @@ class _LocalFinancesState extends State<LocalFinances> {
           BigInt.from(row['balance_minor'] as int);
     }
     final now = DateTime.now();
+    final budgetSettings = widget.ledger.canUsePlus
+        ? widget.dailyBudget
+        : const DailyBudgetSettings();
+    final budgetEnds = budgetSettings.endDates(accounts, incomeSources, now);
     final budgets = monthBudget(
       accounts: accounts,
       payments: payments,
       debts: debts,
       today: now,
+      through: budgetEnds,
     );
     final lastDay = DateTime(now.year, now.month + 1, 0).day;
     final start = activityWindow(_period, now).from;
@@ -447,7 +463,9 @@ class _LocalFinancesState extends State<LocalFinances> {
             color: const Color(0xFF151515),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
-              onTap: _openPayments,
+              onTap: widget.ledger.canUsePlus
+                  ? () => _editDailyBudget(budgets.keys.toList())
+                  : _openPayments,
               child: Padding(
                 padding: const EdgeInsets.all(15),
                 child: Column(
@@ -470,7 +488,13 @@ class _LocalFinancesState extends State<LocalFinances> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      _exactMoney(item.value.daily, item.key),
+                      _exactMoney(
+                        budgetSettings.dailyAmount(
+                          item.value.daily,
+                          item.key,
+                        ),
+                        item.key,
+                      ),
                       style: theme.textTheme.headlineMedium?.copyWith(
                         color: Colors.white,
                       ),
@@ -478,7 +502,12 @@ class _LocalFinancesState extends State<LocalFinances> {
                     const SizedBox(height: 9),
                     Text(
                       [
-                        text.toMonthEnd,
+                        if (budgetEnds[item.key] case final end?)
+                          text.dailyThrough(
+                            DateFormat.yMMMd(locale).format(end),
+                          )
+                        else
+                          text.toMonthEnd,
                         if (!_hidden && item.value.reserved > BigInt.zero)
                           text.paymentReserved(
                             formatExactMoney(
@@ -492,15 +521,17 @@ class _LocalFinancesState extends State<LocalFinances> {
                       ].join('\n'),
                       style: const TextStyle(color: Color(0xFFB6B6B6)),
                     ),
-                    const SizedBox(height: 10),
-                    LinearProgressIndicator(
-                      value: now.day / lastDay,
-                      minHeight: 4,
-                      borderRadius: BorderRadius.circular(4),
-                      backgroundColor: const Color(0xFF454545),
-                      color: Colors.white,
-                      semanticsLabel: text.toMonthEnd,
-                    ),
+                    if (!budgetEnds.containsKey(item.key)) ...[
+                      const SizedBox(height: 10),
+                      LinearProgressIndicator(
+                        value: now.day / lastDay,
+                        minHeight: 4,
+                        borderRadius: BorderRadius.circular(4),
+                        backgroundColor: const Color(0xFF454545),
+                        color: Colors.white,
+                        semanticsLabel: text.toMonthEnd,
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -544,6 +575,27 @@ class _LocalFinancesState extends State<LocalFinances> {
           ),
         ),
       ],
+      if (incomeSources.any(
+        (source) =>
+            !source.archived &&
+            source.remind &&
+            source.due != null &&
+            !source.due!.isAfter(calendarDay(now)) &&
+            byId.containsKey(source.accountId),
+      ))
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.south_west),
+            title: Text(text.incomeAwaiting),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) =>
+                    IncomePage(ledger: widget.ledger, hideAmounts: _hidden),
+              ),
+            ),
+          ),
+        ),
       if (upcoming.isNotEmpty) ...[
         Card(
           child: Column(
@@ -701,6 +753,20 @@ class _LocalFinancesState extends State<LocalFinances> {
   String _number(BigInt value, String currency) {
     final formatted = _exactMoney(value, currency);
     return formatted.substring(0, formatted.length - currency.length - 1);
+  }
+
+  Future<void> _editDailyBudget(List<String> currencies) async {
+    final updated = await Navigator.of(context).push<DailyBudgetSettings>(
+      MaterialPageRoute(
+        builder: (_) => DailyBudgetPage(
+          settings: widget.dailyBudget,
+          currencies: currencies,
+        ),
+      ),
+    );
+    if (mounted && updated != null && widget.ledger.canUsePlus) {
+      widget.onDailyBudgetChanged(updated);
+    }
   }
 
   void _openPayments() => Navigator.of(context).push<void>(

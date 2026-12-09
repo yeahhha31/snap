@@ -6,9 +6,11 @@ import 'analytics_page.dart';
 import 'auth_client.dart';
 import 'auth_page.dart';
 import 'debts_page.dart';
+import 'daily_budget.dart';
 import 'device_sync.dart';
 import 'device_sync_page.dart';
 import 'finance_page.dart';
+import 'income_page.dart';
 import 'payments_page.dart';
 import 'l10n/app_localizations.dart';
 import 'local_finances.dart';
@@ -27,6 +29,8 @@ class SnapShell extends StatefulWidget {
     required this.language,
     required this.onThemeChanged,
     required this.onLanguageChanged,
+    required this.dailyBudget,
+    required this.onDailyBudgetChanged,
   });
 
   final AuthClient? auth;
@@ -35,6 +39,8 @@ class SnapShell extends StatefulWidget {
   final MembershipAccess? membership;
   final ThemeMode themeMode;
   final String language;
+  final DailyBudgetSettings dailyBudget;
+  final ValueChanged<DailyBudgetSettings> onDailyBudgetChanged;
   final ValueChanged<ThemeMode> onThemeChanged;
   final ValueChanged<String> onLanguageChanged;
 
@@ -134,6 +140,8 @@ class _SnapShellState extends State<SnapShell> {
                   ledger: ledger,
                   membership: widget.membership,
                   deviceSync: widget.deviceSync,
+                  dailyBudget: widget.dailyBudget,
+                  onDailyBudgetChanged: widget.onDailyBudgetChanged,
                   section: switch (_destination) {
                     1 => LocalSection.history,
                     3 => LocalSection.goals,
@@ -431,6 +439,18 @@ class _Preferences extends StatelessWidget {
           MaterialPageRoute(
             builder: (_) =>
                 PaymentsPage(ledger: local, hideAmounts: hideAmounts),
+          ),
+        ),
+      ),
+    ),
+    Card(
+      child: ListTile(
+        leading: const Icon(Icons.south_west),
+        title: Text(text.incomeSources),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => IncomePage(ledger: local, hideAmounts: hideAmounts),
           ),
         ),
       ),

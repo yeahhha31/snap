@@ -167,9 +167,15 @@ Map<String, ({BigInt free, BigInt reserved, BigInt daily})> monthBudget({
   required Iterable<PlannedPayment> payments,
   required DateTime today,
   Iterable<Debt> debts = const [],
+  Map<String, DateTime> through = const {},
 }) {
-  final lastDay = DateTime.utc(today.year, today.month + 1, 0);
-  final remaining = BigInt.from(lastDay.day - today.day + 1);
+  final currentDay = calendarDay(today);
+  final monthEnd = DateTime.utc(today.year, today.month + 1, 0);
+  DateTime lastDay(String currency) {
+    final candidate = calendarDay(through[currency] ?? monthEnd);
+    return candidate.isBefore(currentDay) ? currentDay : candidate;
+  }
+
   final eligible = {
     for (final account in accounts)
       if (account['archived'] != true &&
@@ -193,7 +199,7 @@ Map<String, ({BigInt free, BigInt reserved, BigInt daily})> monthBudget({
     reserves[currency] =
         (reserves[currency] ?? BigInt.zero) +
         BigInt.from(payment.amountMinor) *
-            BigInt.from(payment.occurrencesThrough(lastDay));
+            BigInt.from(payment.occurrencesThrough(lastDay(currency)));
   }
   for (final debt in debts) {
     final account = eligible[debt.accountId];
@@ -201,14 +207,14 @@ Map<String, ({BigInt free, BigInt reserved, BigInt daily})> monthBudget({
     if (debt.moneyLent ||
         debt.archived ||
         due == null ||
-        due.isAfter(lastDay) ||
+        due.isAfter(lastDay(debt.currency)) ||
         account?['currency'] != debt.currency) {
       continue;
     }
     final reserve = debt.schedule.isEmpty
         ? BigInt.from(debt.duePrincipalMinor) + BigInt.from(debt.dueCostsMinor)
         : debt.schedule
-              .where((row) => !row.date.isAfter(lastDay))
+              .where((row) => !row.date.isAfter(lastDay(debt.currency)))
               .fold(
                 BigInt.zero,
                 (total, row) =>
@@ -223,6 +229,9 @@ Map<String, ({BigInt free, BigInt reserved, BigInt daily})> monthBudget({
   return balances.map((currency, balance) {
     final reserved = reserves[currency] ?? BigInt.zero;
     final free = balance - reserved;
+    final remaining = BigInt.from(
+      lastDay(currency).difference(currentDay).inDays + 1,
+    );
     return MapEntry(currency, (
       free: free,
       reserved: reserved,

@@ -406,5 +406,43 @@
   "historyRefundPurchase": "Original purchase",
   "historyRefundAmount": "Enter an amount up to the remaining refundable balance.",
   "historyBulkCategories": "Change categories for multiple transactions",
-  "historyLocalOperation": "Saved on this device"
+  "historyLocalOperation": "Saved on this device",
+  "incomeSources": "Income sources",
+  "incomeAdd": "Add income source",
+  "incomeAdvance": "Salary advance",
+  "incomeExtra": "Additional income",
+  "incomeIrregular": "Irregular",
+  "incomeCustom": "Custom source",
+  "incomeTwiceMonthly": "Twice a month",
+  "incomeLinkedSalary": "Linked salary",
+  "incomeNextDate": "Next receipt date",
+  "incomeNetAmount": "Amount after tax",
+  "incomeNeedsAccount": "Add an account to plan income.",
+  "incomeConfirm": "Record receipt",
+  "incomePostpone": "Postpone",
+  "incomeSkip": "Skip this receipt",
+  "incomeAwaiting": "Income awaiting confirmation",
+  "incomeFirstDay": "First day of month",
+  "incomeSecondDay": "Second day of month",
+  "incomeBudget": "Use date for daily budget",
+  "incomeRemind": "Show a reminder in Snap",
+  "incomeAuto": "Record automatically on the due date",
+  "incomeArchive": "Archive source",
+  "dailyBudgetTitle": "Daily budget",
+  "dailyBudgetMode": "Budget mode",
+  "dailyAutomatic": "Automatic",
+  "dailyFixed": "Fixed daily amount",
+  "dailyEconomy": "Economy",
+  "dailyReserve": "Set aside from the daily amount",
+  "dailyHorizon": "Budget period",
+  "dailyNextIncome": "Until the next income",
+  "dailyCustomEnd": "Choose an end date",
+  "dailyThrough": "Through {date}",
+  "@dailyThrough": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  }
 }

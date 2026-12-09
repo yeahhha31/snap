@@ -187,6 +187,15 @@ LedgerSnapshot? _mergeLedger(
     );
     _verifyIndependentPostings(base, local, remote, 'debt_id', debts);
 
+    Iterable<JournalEntry> income(LedgerSnapshot snapshot) =>
+        snapshot.incomeSources.map((item) => item.toJson());
+    _verifyIndependentPostings(base, local, remote, 'income_source_id', income);
+    final incomeMerged = _mergeRows(
+      income(base),
+      income(local),
+      income(remote),
+    ).map(IncomeSource.fromJson).toList();
+
     final operations = _mergeRows(
       base.operations,
       local.operations,
@@ -219,11 +228,21 @@ LedgerSnapshot? _mergeLedger(
         )) {
       return null;
     }
+    final incomeById = {for (final item in incomeMerged) item.id: item};
+    if (incomeMerged.any(
+      (item) =>
+          !byAccount.containsKey(item.accountId) ||
+          (item.salaryId != null &&
+              incomeById[item.salaryId]?.kind != IncomeKind.salary),
+    )) {
+      return null;
+    }
     return local.updated(
       accounts: accounts,
       operations: operations,
       payments: paymentsMerged,
       debts: debtsMerged,
+      incomeSources: incomeMerged,
     );
   } on _MergeConflict {
     return null;
