@@ -12,6 +12,7 @@ import 'finance_category_chart.dart';
 import 'finance_empty_state.dart';
 import 'finance_page.dart';
 import 'goal_artwork.dart';
+import 'goal_plan.dart';
 import 'history_query.dart';
 import 'history_view.dart';
 import 'income_page.dart';
@@ -1129,7 +1130,19 @@ class _LocalFinancesState extends State<LocalFinances> {
   }
 
   List<Widget> _goals(List<JournalEntry> accounts, AppLocalizations text) {
-    final goals = accounts.where((row) => row['goal_target_minor'] != null);
+    final goals =
+        accounts.where((row) => row['goal_target_minor'] != null).toList()
+          ..sort((first, second) {
+            final archived = (first['archived'] == true ? 1 : 0).compareTo(
+              second['archived'] == true ? 1 : 0,
+            );
+            return archived != 0
+                ? archived
+                : goalPriority(first['goal_priority']).index
+                      .compareTo(goalPriority(second['goal_priority']).index);
+          });
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final now = DateTime.now();
     if (goals.isEmpty) {
       return [
         FinanceEmptyState(
@@ -1160,12 +1173,34 @@ class _LocalFinancesState extends State<LocalFinances> {
                   GoalArtwork(model: model, progress: _goalFraction(goal)),
                   const SizedBox(height: 12),
                   Text(
-                    model.title,
+                    model.label(text),
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                   const SizedBox(height: 4),
                 ],
                 _goalProgress(goal, text),
+                if (goalDeadline(goal['goal_deadline']) case final deadline?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      '${text.goalDeadline} · ${DateFormat.yMMMd(locale).format(deadline)}',
+                    ),
+                  ),
+                if (goal['goal_paused'] == true)
+                  Text(text.goalPaused)
+                else if (goalContribution(
+                      goal['balance_minor'] as int,
+                      goal['goal_target_minor'] as int,
+                      goalDeadline(goal['goal_deadline']),
+                      now,
+                    )
+                    case final plan? when goal['archived'] != true)
+                  Text(
+                    text.goalFundingPlan(
+                      _exactMoney(plan.daily, goal['currency'] as String),
+                      _exactMoney(plan.monthly, goal['currency'] as String),
+                    ),
+                  ),
                 if (goal['archived'] == true)
                   Padding(
                     padding: const EdgeInsets.only(top: 10),

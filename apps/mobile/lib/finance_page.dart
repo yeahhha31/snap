@@ -9,6 +9,7 @@ import 'auth_client.dart';
 import 'auth_page.dart';
 import 'finance_categories.dart';
 import 'goal_artwork.dart';
+import 'goal_plan.dart';
 import 'l10n/app_localizations.dart';
 import 'local_ledger.dart';
 import 'offline_journal.dart';
@@ -478,6 +479,13 @@ class _FinanceEditorState extends State<FinanceEditor> {
     },
   );
   late GoalModel? _goalModel = GoalModel.fromId(widget.existing?['goal_model']);
+  late GoalPriority _goalPriority = goalPriority(
+    widget.existing?['goal_priority'],
+  );
+  late DateTime? _goalDeadline = goalDeadline(
+    widget.existing?['goal_deadline'],
+  );
+  late bool _goalPaused = widget.existing?['goal_paused'] == true;
   late String _kind =
       widget.operationDraft?['kind'] as String? ?? widget.initialKind;
   late String _category =
@@ -540,6 +548,22 @@ class _FinanceEditorState extends State<FinanceEditor> {
     super.dispose();
   }
 
+  Future<void> _pickGoalDeadline() async {
+    final selected = _goalDeadline ?? DateTime.now();
+    final result = await showDatePicker(
+      context: context,
+      firstDate: DateTime(1900),
+      initialDate: DateTime(selected.year, selected.month, selected.day),
+      lastDate: DateTime(selected.year > 2199 ? selected.year : 2199, 12, 31),
+    );
+    if (result != null && mounted) {
+      setState(
+        () =>
+            _goalDeadline = DateTime.utc(result.year, result.month, result.day),
+      );
+    }
+  }
+
   Future<void> _save() async {
     if (_saving || !_form.currentState!.validate()) return;
     setState(() {
@@ -560,6 +584,9 @@ class _FinanceEditorState extends State<FinanceEditor> {
           'include_in_budget': widget.goal ? false : _includeBudget,
           if (widget.goal) ...{
             'goal_target_minor': minorUnits(_target.text, currency),
+            'goal_priority': _goalPriority.name,
+            'goal_deadline': _goalDeadline?.toIso8601String(),
+            'goal_paused': _goalPaused,
             if (_goalModel != null ||
                 GoalModel.fromId(widget.existing?['goal_model']) != null)
               'goal_model': _goalModel?.id,
@@ -737,6 +764,46 @@ class _FinanceEditorState extends State<FinanceEditor> {
                           _currency.text.trim().toUpperCase(),
                     ),
                   ),
+                  Card(
+                    child: ListTile(
+                      title: Text(text.goalDeadline),
+                      subtitle: _goalDeadline == null
+                          ? null
+                          : Text(
+                              DateFormat.yMMMd(
+                                Localizations.localeOf(context).toLanguageTag(),
+                              ).format(_goalDeadline!),
+                            ),
+                      onTap: _saving ? null : _pickGoalDeadline,
+                      trailing: _goalDeadline == null
+                          ? const Icon(Icons.event_outlined)
+                          : IconButton(
+                              tooltip: text.debtClearDue,
+                              onPressed: _saving
+                                  ? null
+                                  : () => setState(() => _goalDeadline = null),
+                              icon: const Icon(Icons.clear),
+                            ),
+                    ),
+                  ),
+                  DropdownButtonFormField<GoalPriority>(
+                    initialValue: _goalPriority,
+                    decoration: InputDecoration(labelText: text.goalPriority),
+                    items: [
+                      for (final priority in GoalPriority.values)
+                        DropdownMenuItem(
+                          value: priority,
+                          child: Text(switch (priority) {
+                            GoalPriority.high => text.goalPriorityHigh,
+                            GoalPriority.normal => text.goalPriorityNormal,
+                            GoalPriority.low => text.goalPriorityLow,
+                          }),
+                        ),
+                    ],
+                    onChanged: _saving
+                        ? null
+                        : (value) => setState(() => _goalPriority = value!),
+                  ),
                   DropdownButtonFormField<String>(
                     initialValue: _goalModel?.id ?? '',
                     decoration: InputDecoration(
@@ -750,7 +817,7 @@ class _FinanceEditorState extends State<FinanceEditor> {
                       for (final model in GoalModel.values)
                         DropdownMenuItem(
                           value: model.id,
-                          child: Text(model.title),
+                          child: Text(model.label(text)),
                         ),
                     ],
                     onChanged: _saving
@@ -759,6 +826,21 @@ class _FinanceEditorState extends State<FinanceEditor> {
                             () => _goalModel = GoalModel.fromId(value),
                           ),
                   ),
+                  if (_goalModel case final model?)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: GoalArtwork(model: model, progress: 1),
+                    ),
+                  if (widget.existing != null)
+                    CheckboxListTile(
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(text.goalPaused),
+                      value: _goalPaused,
+                      onChanged: _saving
+                          ? null
+                          : (value) =>
+                                setState(() => _goalPaused = value ?? false),
+                    ),
                 ],
                 if (!widget.goal)
                   DropdownButtonFormField<String>(

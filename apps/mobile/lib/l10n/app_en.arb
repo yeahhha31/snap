@@ -509,5 +509,23 @@
   "financeCalendarEmpty": "No events in this period",
   "financeCalendarChoose": "Choose another period to see events.",
   "financeCalendarToday": "Today",
-  "financeCalendarActual": "Recorded"
+  "financeCalendarActual": "Recorded",
+  "goalModelVilla": "Modern villa",
+  "goalDeadline": "Target date",
+  "goalPriority": "Priority",
+  "goalPriorityHigh": "High",
+  "goalPriorityNormal": "Normal",
+  "goalPriorityLow": "Low",
+  "goalPaused": "Goal paused",
+  "goalFundingPlan": "{daily} a day or {monthly} a month",
+  "@goalFundingPlan": {
+    "placeholders": {
+      "daily": {
+        "type": "String"
+      },
+      "monthly": {
+        "type": "String"
+      }
+    }
+  }
 }

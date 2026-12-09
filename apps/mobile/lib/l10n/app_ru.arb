@@ -404,5 +404,13 @@
   "financeCalendarEmpty": "В этом периоде нет событий",
   "financeCalendarChoose": "Выбери другой период, чтобы увидеть события.",
   "financeCalendarToday": "Сегодня",
-  "financeCalendarActual": "Записано"
+  "financeCalendarActual": "Записано",
+  "goalModelVilla": "Современная вилла",
+  "goalDeadline": "Желаемый срок",
+  "goalPriority": "Приоритет",
+  "goalPriorityHigh": "Высокий",
+  "goalPriorityNormal": "Обычный",
+  "goalPriorityLow": "Низкий",
+  "goalPaused": "Цель на паузе",
+  "goalFundingPlan": "{daily} в день или {monthly} в месяц"
 }

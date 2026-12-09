@@ -165,6 +165,9 @@ class LocalLedger extends ChangeNotifier {
             'include_in_budget',
             'goal_target_minor',
             'goal_model',
+            'goal_priority',
+            'goal_deadline',
+            'goal_paused',
           ])
             if (settings.containsKey(field)) field: settings[field],
         };

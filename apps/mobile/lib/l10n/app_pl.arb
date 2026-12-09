@@ -404,5 +404,13 @@
   "financeCalendarEmpty": "Brak zdarzeń w tym okresie",
   "financeCalendarChoose": "Wybierz inny okres, aby zobaczyć zdarzenia.",
   "financeCalendarToday": "Dzisiaj",
-  "financeCalendarActual": "Zapisano"
+  "financeCalendarActual": "Zapisano",
+  "goalModelVilla": "Nowoczesna willa",
+  "goalDeadline": "Termin realizacji",
+  "goalPriority": "Priorytet",
+  "goalPriorityHigh": "Wysoki",
+  "goalPriorityNormal": "Zwykły",
+  "goalPriorityLow": "Niski",
+  "goalPaused": "Cel wstrzymany",
+  "goalFundingPlan": "{daily} dziennie lub {monthly} miesięcznie"
 }

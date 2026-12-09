@@ -1,8 +1,17 @@
 import 'debt_schedule.dart';
+import 'goal_plan.dart';
 import 'offline_journal.dart';
 import 'planned_payment.dart';
 
-enum CalendarEventKind { actual, income, payment, subscription, debt, trial }
+enum CalendarEventKind {
+  actual,
+  income,
+  payment,
+  subscription,
+  debt,
+  trial,
+  goal,
+}
 
 typedef CalendarEvent = ({
   DateTime day,
@@ -114,6 +123,21 @@ List<CalendarEvent> financeCalendar(
         debt.name,
         debt.accountId,
         debt.moneyLent ? value : -value,
+      );
+    }
+  }
+  for (final account in accounts.values) {
+    if (account['goal_target_minor'] == null ||
+        account['goal_paused'] == true) {
+      continue;
+    }
+    if (goalDeadline(account['goal_deadline']) case final deadline?) {
+      planned(
+        deadline,
+        CalendarEventKind.goal,
+        account['name'] as String,
+        account['id'] as String,
+        null,
       );
     }
   }

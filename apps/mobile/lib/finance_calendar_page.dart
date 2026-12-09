@@ -172,6 +172,7 @@ class _FinanceCalendarPageState extends State<FinanceCalendarPage> {
                         for (final event in day.value)
                           ListTile(
                             leading: Icon(switch (event.kind) {
+                              CalendarEventKind.goal => Icons.savings_outlined,
                               CalendarEventKind.actual =>
                                 Icons.check_circle_outline,
                               CalendarEventKind.income => Icons.south_west,
@@ -192,6 +193,7 @@ class _FinanceCalendarPageState extends State<FinanceCalendarPage> {
                                   ),
                             ),
                             subtitle: Text(switch (event.kind) {
+                              CalendarEventKind.goal => text.goalDeadline,
                               CalendarEventKind.actual =>
                                 text.financeCalendarActual,
                               CalendarEventKind.income => text.incomeAwaiting,
