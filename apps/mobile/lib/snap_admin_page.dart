@@ -10,14 +10,16 @@ import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
 import 'membership.dart';
 import 'snap_business_page.dart';
+import 'snap_reminders.dart';
 import 'theme.dart';
 
 enum _AdminSection { overview, users, ads, business }
 
 class SnapAdminPage extends StatefulWidget {
-  const SnapAdminPage({super.key, required this.access});
+  const SnapAdminPage({super.key, required this.access, this.reminders});
 
   final MembershipAccess access;
+  final SnapReminders? reminders;
 
   @override
   State<SnapAdminPage> createState() => _SnapAdminPageState();
@@ -451,6 +453,12 @@ class _SnapAdminPageState extends State<SnapAdminPage> {
     if (_section == _AdminSection.business) {
       return SnapBusinessPage(
         request: _request,
+        onReminderDates: (payload) async {
+          final owner = _account;
+          if (_confirmed && owner != null) {
+            await widget.reminders?.cacheBusinessDates(owner, payload);
+          }
+        },
         onBack: () => _selectSection(_AdminSection.overview),
         onAccessExpired: () {
           if (mounted) setState(_clearConfirmation);

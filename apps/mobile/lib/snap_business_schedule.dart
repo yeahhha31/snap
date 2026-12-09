@@ -16,11 +16,13 @@ class SnapBusinessSchedule extends StatefulWidget {
     required this.request,
     required this.onBack,
     required this.onAccessExpired,
+    this.onReminderDates,
   });
 
   final BusinessRequest request;
   final VoidCallback onBack;
   final VoidCallback onAccessExpired;
+  final Future<void> Function(Object?)? onReminderDates;
 
   @override
   State<SnapBusinessSchedule> createState() => _SnapBusinessScheduleState();
@@ -62,7 +64,12 @@ class _SnapBusinessScheduleState extends State<SnapBusinessSchedule> {
   }
 
   Future<void> _read(int offset) async {
-    final result = await widget.request('business/scheduled?offset=$offset');
+    final today = businessDate(DateTime.now());
+    final result = await widget.request(
+      'business/scheduled?offset=$offset&reminders_on=$today',
+    );
+    if (!mounted) return;
+    await widget.onReminderDates?.call(result['business_reminders']);
     if (!mounted) return;
     _items = (result['items'] as List).cast<Map<String, dynamic>>();
     _hasMore = result['has_more'] == true;

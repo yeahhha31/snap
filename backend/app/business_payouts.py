@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -6,6 +6,7 @@ import psycopg
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .business_reminder_dates import BusinessReminderDates, read_business_reminder_dates
 from .ledger import PositiveMinor
 from .snap_admin import Admin, audit
 from .snap_business import BusinessWindow, PayoutTotals, read_payout_totals
@@ -73,6 +74,7 @@ class PayoutPage(BaseModel):
     items: list[PayoutView]
     totals: list[PayoutTotals]
     has_more: bool
+    business_reminders: BusinessReminderDates
 
 
 class StateChange(BaseModel):
@@ -115,6 +117,10 @@ def list_payouts(window: PayoutWindow, _admin: Admin, response: Response) -> Pay
             (window.offset,),
         ).fetchall()
         totals = read_payout_totals(db, window.since, window.through)
+        today = datetime.now(UTC).date()
+        if abs((window.as_of - today).days) <= 1:
+            today = window.as_of
+        reminders = read_business_reminder_dates(db, today)
     items = []
     for row in rows[:50]:
         payout = PayoutInput(
@@ -142,6 +148,7 @@ def list_payouts(window: PayoutWindow, _admin: Admin, response: Response) -> Pay
         items=items,
         totals=totals,
         has_more=len(rows) > 50,
+        business_reminders=reminders,
     )
 
 

@@ -676,5 +676,7 @@
         "type": "int"
       }
     }
-  }
+  },
+  "businessExpenseReminder": "Recurring business expenses",
+  "businessPayoutReminder": "Overdue business payouts"
 }

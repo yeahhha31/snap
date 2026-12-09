@@ -22,12 +22,14 @@ class SnapBusinessPayouts extends StatefulWidget {
     required this.request,
     required this.onBack,
     required this.onAccessExpired,
+    this.onReminderDates,
   });
 
   final ActivityWindow window;
   final BusinessRequest request;
   final VoidCallback onBack;
   final VoidCallback onAccessExpired;
+  final Future<void> Function(Object?)? onReminderDates;
 
   @override
   State<SnapBusinessPayouts> createState() => _SnapBusinessPayoutsState();
@@ -78,6 +80,8 @@ class _SnapBusinessPayoutsState extends State<SnapBusinessPayouts> {
         'offset': offset,
       },
     );
+    if (!mounted) return;
+    await widget.onReminderDates?.call(result['business_reminders']);
     if (!mounted) return;
     _items = (result['items'] as List).cast<Map<String, dynamic>>();
     _offset = offset;

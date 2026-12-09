@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .business_expense_category import ExpenseCategory, ExpenseClassification
+from .business_reminder_dates import BusinessReminderDates, read_business_reminder_dates
 from .business_schedule import run_scheduled_expenses, validate_schedule_day
 from .ledger import PositiveMinor
 from .snap_admin import Admin, audit
@@ -119,6 +120,7 @@ class BusinessOverview(BaseModel):
     payouts: list[PayoutTotals]
     expense_categories: list[ExpenseTotals]
     scheduled_due: int | None = None
+    business_reminders: BusinessReminderDates | None = None
 
 
 def entry_row(row) -> BusinessEntry:
@@ -197,6 +199,11 @@ def business_overview(
             if window.run_schedule_on is not None
             else None
         )
+        reminders = (
+            read_business_reminder_dates(db, window.run_schedule_on)
+            if window.run_schedule_on is not None
+            else None
+        )
 
     return BusinessOverview(
         items=[entry_row(row) for row in entries[:_PAGE_SIZE]],
@@ -213,6 +220,7 @@ def business_overview(
         has_more=len(entries) > _PAGE_SIZE,
         payouts=payouts,
         scheduled_due=pending,
+        business_reminders=reminders,
         expense_categories=[
             ExpenseTotals(
                 currency=currency,

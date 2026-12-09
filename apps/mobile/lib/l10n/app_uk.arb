@@ -502,5 +502,7 @@
   "businessScheduleArchive": "Архівувати",
   "businessScheduleRestore": "Відновити",
   "businessScheduleAttention": "Розкладів з витратами до запису: {count}",
-  "businessCadenceLabel": "{cadence, select, weekly {Щотижня} monthly {Щомісяця} quarterly {Щокварталу} yearly {Щороку} other {—}}"
+  "businessCadenceLabel": "{cadence, select, weekly {Щотижня} monthly {Щомісяця} quarterly {Щокварталу} yearly {Щороку} other {—}}",
+  "businessExpenseReminder": "Регулярні витрати бізнесу",
+  "businessPayoutReminder": "Прострочені виплати бізнесу"
 }

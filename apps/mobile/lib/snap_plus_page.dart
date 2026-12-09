@@ -5,16 +5,19 @@ import 'auth_page.dart';
 import 'l10n/app_localizations.dart';
 import 'membership.dart';
 import 'snap_admin_page.dart';
+import 'snap_reminders.dart';
 import 'theme.dart';
 
 class SnapPlusPage extends StatefulWidget {
   const SnapPlusPage({
     super.key,
     this.access,
+    this.reminders,
     this.designPreview = const bool.fromEnvironment('SNAP_PLUS_DESIGN_PREVIEW'),
   });
 
   final MembershipAccess? access;
+  final SnapReminders? reminders;
   final bool designPreview;
 
   @override
@@ -169,7 +172,10 @@ class _SnapPlusPageState extends State<SnapPlusPage> {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push<void>(
                   MaterialPageRoute(
-                    builder: (_) => SnapAdminPage(access: controller),
+                    builder: (_) => SnapAdminPage(
+                      access: controller,
+                      reminders: widget.reminders,
+                    ),
                   ),
                 ),
               ),

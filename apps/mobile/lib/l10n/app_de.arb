@@ -502,5 +502,7 @@
   "businessScheduleArchive": "Archivieren",
   "businessScheduleRestore": "Wiederherstellen",
   "businessScheduleAttention": "Fällige Zeitpläne: {count}",
-  "businessCadenceLabel": "{cadence, select, weekly {Wöchentlich} monthly {Monatlich} quarterly {Vierteljährlich} yearly {Jährlich} other {—}}"
+  "businessCadenceLabel": "{cadence, select, weekly {Wöchentlich} monthly {Monatlich} quarterly {Vierteljährlich} yearly {Jährlich} other {—}}",
+  "businessExpenseReminder": "Regelmäßige Geschäftsausgaben",
+  "businessPayoutReminder": "Überfällige Geschäftsauszahlungen"
 }

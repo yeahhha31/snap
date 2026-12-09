@@ -709,7 +709,8 @@ class _Preferences extends StatelessWidget {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push<void>(
                   MaterialPageRoute(
-                    builder: (_) => SnapPlusPage(access: membership),
+                    builder: (_) =>
+                        SnapPlusPage(access: membership, reminders: reminders),
                   ),
                 ),
               ),

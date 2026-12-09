@@ -502,5 +502,7 @@
   "businessScheduleArchive": "Архивировать",
   "businessScheduleRestore": "Восстановить",
   "businessScheduleAttention": "Расписаний с расходом к записи: {count}",
-  "businessCadenceLabel": "{cadence, select, weekly {Раз в неделю} monthly {Раз в месяц} quarterly {Раз в квартал} yearly {Раз в год} other {—}}"
+  "businessCadenceLabel": "{cadence, select, weekly {Раз в неделю} monthly {Раз в месяц} quarterly {Раз в квартал} yearly {Раз в год} other {—}}",
+  "businessExpenseReminder": "Регулярные расходы бизнеса",
+  "businessPayoutReminder": "Задержанные выплаты бизнеса"
 }

@@ -54,15 +54,15 @@ class _SnapAppState extends State<SnapApp> {
     super.initState();
     final auth = widget.auth;
     final ledger = widget.ledger;
+    if (auth != null) _membership = MembershipAccess(auth);
     if (ledger != null && SnapReminders.supported) {
-      _reminders = SnapReminders(ledger, _preferences);
+      _reminders = SnapReminders(ledger, _preferences, membership: _membership);
       _reminders!.setLocale(_language.isEmpty ? null : Locale(_language));
       _reminderLifecycle = AppLifecycleListener(
         onResume: _reminders!.queueRefresh,
       );
     }
     if (auth != null && ledger != null) _deviceSync = DeviceSync(ledger, auth);
-    if (auth != null) _membership = MembershipAccess(auth);
     ledger?.bindPlusAccess(() => _membership?.plus == true);
     if (ledger != null && _membership != null) {
       _automationLifecycle = AppLifecycleListener(onResume: _checkAutomation);

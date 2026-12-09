@@ -67,12 +67,13 @@ class SnapRemindersPage extends StatelessWidget {
                   child: Column(
                     children: [
                       for (final kind in ReminderKind.values)
-                        CheckboxListTile(
-                          title: Text(reminderLabel(text, kind)),
-                          value: reminders.kinds.contains(kind),
-                          onChanged: (value) =>
-                              reminders.setKind(kind, value ?? false),
-                        ),
+                        if (!kind.business || reminders.canShowBusinessSettings)
+                          CheckboxListTile(
+                            title: Text(reminderLabel(text, kind)),
+                            value: reminders.kinds.contains(kind),
+                            onChanged: (value) =>
+                                reminders.setKind(kind, value ?? false),
+                          ),
                     ],
                   ),
                 ),

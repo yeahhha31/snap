@@ -24,6 +24,7 @@ if (project, api) not in {
     ("snap-plus-check-payouts", "http://127.0.0.1:18084"),
     ("snap-plus-check-expenses", "http://127.0.0.1:18085"),
     ("snap-plus-check-schedule", "http://127.0.0.1:18086"),
+    ("snap-plus-check-reminders", "http://127.0.0.1:18087"),
 }:
     raise SystemExit(
         "Use an isolated Snap Plus test project on its assigned loopback port."
@@ -306,6 +307,8 @@ def saved_payout():
 
 
 assert saved_payout()["status"] == "delayed"
+payout_page = call(payout_api + "/list", who, admin=admin, body=payout_window)
+assert payout_page["business_reminders"]["payouts"] == [today]
 assert saved_payout()["expected_minor"] == 11000
 receipts = f"{payout_api}/{payout['id']}/receipts"
 payment = {"id": str(uuid4()), "amount_minor": 3001, "received_on": today}
@@ -324,6 +327,12 @@ final_payment = {**payment, "id": str(uuid4()), "amount_minor": 7999}
 call(receipts, who, admin=admin, body=final_payment, status=201)
 assert saved_payout()["status"] == "received"
 assert not saved_payout()["overdue"]
+assert (
+    call(payout_api + "/list", who, admin=admin, body=payout_window)[
+        "business_reminders"
+    ]["payouts"]
+    == []
+)
 assert saved_payout()["last_received_on"] == today
 final_business = call(
     business_api + "/overview", who, admin=admin, body=business_window
@@ -352,8 +361,17 @@ assert call(schedule_api, who, admin=admin, body=manual, status=201) == initial_
 state_url = f"{schedule_api}/{manual['id']}/state"
 occurrence_url = f"{schedule_api}/{manual['id']}/occurrence"
 decision = {"today": today, "due_on": today, "action": "record"}
+schedule_reminders_url = f"{schedule_api}?reminders_on={today}"
+call(schedule_reminders_url, target, admin=admin, status=403)
+dates = call(schedule_reminders_url, who, admin=admin)["business_reminders"]
+assert dates == {"expenses": [today], "payouts": []}
 call(state_url, who, admin=admin, method="PUT", body={"paused": True}, status=204)
 call(occurrence_url, who, admin=admin, body=decision, status=409)
+assert (
+    call(schedule_reminders_url, who, admin=admin)["business_reminders"]["expenses"]
+    == []
+)
+
 call(state_url, who, admin=admin, method="PUT", body={"paused": False}, status=204)
 with ThreadPoolExecutor(max_workers=2) as pool:
     first_post, second_post = pool.map(
@@ -368,6 +386,10 @@ manual_row = next(
     if row["id"] == manual["id"]
 )
 assert manual_row["next_on"] == (now + timedelta(days=7)).date().isoformat()
+assert call(schedule_reminders_url, who, admin=admin)["business_reminders"][
+    "expenses"
+] == [manual_row["next_on"]]
+
 call(
     occurrence_url,
     who,

@@ -502,5 +502,7 @@
   "businessScheduleArchive": "Archiwizuj",
   "businessScheduleRestore": "Przywróć",
   "businessScheduleAttention": "Harmonogramy z wydatkami do zapisania: {count}",
-  "businessCadenceLabel": "{cadence, select, weekly {Co tydzień} monthly {Co miesiąc} quarterly {Co kwartał} yearly {Co rok} other {—}}"
+  "businessCadenceLabel": "{cadence, select, weekly {Co tydzień} monthly {Co miesiąc} quarterly {Co kwartał} yearly {Co rok} other {—}}",
+  "businessExpenseReminder": "Cykliczne wydatki firmy",
+  "businessPayoutReminder": "Opóźnione wypłaty firmy"
 }

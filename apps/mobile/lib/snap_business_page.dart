@@ -28,11 +28,13 @@ class SnapBusinessPage extends StatefulWidget {
     required this.request,
     required this.onBack,
     required this.onAccessExpired,
+    this.onReminderDates,
   });
 
   final BusinessRequest request;
   final VoidCallback onBack;
   final VoidCallback onAccessExpired;
+  final Future<void> Function(Object?)? onReminderDates;
 
   @override
   State<SnapBusinessPage> createState() => _SnapBusinessPageState();
@@ -109,6 +111,8 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
         },
       },
     );
+    if (!mounted) return;
+    await widget.onReminderDates?.call(result['business_reminders']);
     if (!mounted) return;
     _overview = result;
     _offset = offset;
@@ -204,6 +208,7 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
           request: widget.request,
           onBack: closeSchedule,
           onAccessExpired: widget.onAccessExpired,
+          onReminderDates: widget.onReminderDates,
         ),
       );
     }
@@ -223,6 +228,7 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
           request: widget.request,
           onBack: closePayouts,
           onAccessExpired: widget.onAccessExpired,
+          onReminderDates: widget.onReminderDates,
         ),
       );
     }

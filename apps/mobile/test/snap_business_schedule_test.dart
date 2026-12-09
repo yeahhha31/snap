@@ -26,7 +26,10 @@ void main() {
         due = '2090-02-28';
         return {'entry_id': 'synthetic-entry'};
       }
-      expect(path, 'business/scheduled?offset=0');
+      expect(
+        path,
+        'business/scheduled?offset=0&reminders_on=${businessDate(DateTime.now())}',
+      );
       return {
         'items': [
           {

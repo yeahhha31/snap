@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .business_expense_category import ExpenseClassification
+from .business_reminder_dates import BusinessReminderDates, read_business_reminder_dates
 from .ledger import PositiveMinor
 from .snap_admin import Admin, audit
 
@@ -44,6 +45,7 @@ class ScheduleView(ExpenseSchedule):
 class SchedulePage(BaseModel):
     items: list[ScheduleView]
     has_more: bool
+    business_reminders: BusinessReminderDates | None = None
 
 
 class ScheduleState(BaseModel):
@@ -98,11 +100,19 @@ def schedule_view(row) -> ScheduleView:
 
 
 @router.get("", response_model_exclude_none=True)
-def list_schedules(_admin: Admin, response: Response, offset: int = 0) -> SchedulePage:
+def list_schedules(
+    _admin: Admin, response: Response, offset: int = 0, reminders_on: date | None = None
+) -> SchedulePage:
     response.headers["Cache-Control"] = "no-store"
     if not 0 <= offset <= 2**31 - 1:
         raise HTTPException(422, "Invalid offset")
+    if reminders_on is not None:
+        try:
+            validate_schedule_day(reminders_on)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
     with psycopg.connect(connect_timeout=3) as db:
+        db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         rows = db.execute(
             f"""
             SELECT {_FIELDS} FROM snap_business_expense_schedule
@@ -110,8 +120,15 @@ def list_schedules(_admin: Admin, response: Response, offset: int = 0) -> Schedu
             """,
             (offset,),
         ).fetchall()
+        reminders = (
+            read_business_reminder_dates(db, reminders_on)
+            if reminders_on is not None
+            else None
+        )
     return SchedulePage(
-        items=[schedule_view(row) for row in rows[:50]], has_more=len(rows) > 50
+        items=[schedule_view(row) for row in rows[:50]],
+        has_more=len(rows) > 50,
+        business_reminders=reminders,
     )
 
 

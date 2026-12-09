@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ui' show Locale, PlatformDispatcher;
 
 import 'package:flutter/foundation.dart';
@@ -9,19 +10,36 @@ import 'finance_calendar.dart';
 import 'goal_plan.dart';
 import 'l10n/app_localizations.dart';
 import 'local_ledger.dart';
+import 'membership.dart';
 import 'offline_journal.dart';
 import 'planned_payment.dart';
 
-enum ReminderKind { income, payments, debts, subscriptions, goals, budget }
+enum ReminderKind {
+  income,
+  payments,
+  debts,
+  subscriptions,
+  goals,
+  budget,
+  businessExpenses,
+  businessPayouts;
+
+  bool get business =>
+      this == ReminderKind.businessExpenses ||
+      this == ReminderKind.businessPayouts;
+
+  bool get defaultsOn => !business && this != ReminderKind.budget;
+}
 
 typedef SnapReminder = ({String id, ReminderKind kind, DateTime when});
 
 List<SnapReminder> planReminders(
-  LedgerSnapshot snapshot,
+  LedgerSnapshot? snapshot,
   DateTime now, {
   required Set<ReminderKind> enabled,
   required int hour,
   required int minute,
+  Map<ReminderKind, List<DateTime>> businessDates = const {},
 }) {
   final today = calendarDay(now);
   final end = today.add(const Duration(days: 30));
@@ -33,51 +51,59 @@ List<SnapReminder> planReminders(
     reminders[id] = (id: id, kind: kind, when: at);
   }
 
-  final active = {
-    for (final account in snapshot.accounts)
-      if (account['archived'] != true) account['id'],
-  };
-  final incomeDays = {
-    for (final income in snapshot.incomeSources)
-      if (!income.archived &&
-          income.remind &&
-          active.contains(income.accountId))
-        ?income.due,
-  };
-  for (final date in incomeDays) {
-    add(ReminderKind.income, date);
+  if (snapshot != null) {
+    final active = {
+      for (final account in snapshot.accounts)
+        if (account['archived'] != true) account['id'],
+    };
+    final incomeDays = {
+      for (final income in snapshot.incomeSources)
+        if (!income.archived &&
+            income.remind &&
+            active.contains(income.accountId))
+          ?income.due,
+    };
+    for (final date in incomeDays) {
+      add(ReminderKind.income, date);
+    }
+    for (final payment in snapshot.payments) {
+      final days = payment.reminderDays;
+      if (days == null || !active.contains(payment.accountId)) continue;
+      final kind = payment.subscription == null
+          ? ReminderKind.payments
+          : ReminderKind.subscriptions;
+      for (final due in payment.datesInRange(
+        today,
+        end.add(Duration(days: days)),
+      )) {
+        add(kind, due.subtract(Duration(days: days)));
+      }
+      if (payment.subscription?.trialEnds case final trial?
+          when !payment.archived && !payment.paused) {
+        add(ReminderKind.subscriptions, trial.subtract(Duration(days: days)));
+      }
+    }
+    for (final event in financeCalendar(snapshot, today, end)) {
+      if (event.kind == CalendarEventKind.debt) {
+        add(ReminderKind.debts, event.day);
+      }
+      if (event.kind == CalendarEventKind.goal) {
+        add(ReminderKind.goals, event.day);
+      }
+    }
+    for (
+      var day = today;
+      !day.isAfter(end);
+      day = day.add(const Duration(days: 1))
+    ) {
+      add(ReminderKind.budget, day);
+    }
   }
-  for (final payment in snapshot.payments) {
-    final days = payment.reminderDays;
-    if (days == null || !active.contains(payment.accountId)) continue;
-    final kind = payment.subscription == null
-        ? ReminderKind.payments
-        : ReminderKind.subscriptions;
-    for (final due in payment.datesInRange(
-      today,
-      end.add(Duration(days: days)),
-    )) {
-      add(kind, due.subtract(Duration(days: days)));
+  for (final entry in businessDates.entries) {
+    if (!entry.key.business) continue;
+    for (final date in entry.value) {
+      add(entry.key, calendarDay(date));
     }
-    if (payment.subscription?.trialEnds case final trial?
-        when !payment.archived && !payment.paused) {
-      add(ReminderKind.subscriptions, trial.subtract(Duration(days: days)));
-    }
-  }
-  for (final event in financeCalendar(snapshot, today, end)) {
-    if (event.kind == CalendarEventKind.debt) {
-      add(ReminderKind.debts, event.day);
-    }
-    if (event.kind == CalendarEventKind.goal) {
-      add(ReminderKind.goals, event.day);
-    }
-  }
-  for (
-    var day = today;
-    !day.isAfter(end);
-    day = day.add(const Duration(days: 1))
-  ) {
-    add(ReminderKind.budget, day);
   }
   final ordered = reminders.values.toList()
     ..sort((a, b) {
@@ -89,12 +115,84 @@ List<SnapReminder> planReminders(
 }
 
 class SnapReminders extends ChangeNotifier {
-  SnapReminders(this.ledger, this.preferences) {
+  SnapReminders(this.ledger, this.preferences, {this.membership}) {
+    _lastBusinessOwner = _businessOwner;
     ledger.addListener(queueRefresh);
+    membership?.addListener(_membershipChanged);
   }
 
   final LocalLedger ledger;
   final SharedPreferences preferences;
+  final MembershipAccess? membership;
+  static const _businessDatesKey = 'snap_business_reminder_dates';
+  String? _lastBusinessOwner;
+  String? get _businessOwner =>
+      membership?.current?.owner == true ? membership?.account : null;
+  bool get canShowBusinessSettings => _businessOwner != null;
+
+  void _membershipChanged() {
+    final owner = _businessOwner;
+    if (owner == _lastBusinessOwner) return;
+    _lastBusinessOwner = owner;
+    _updated();
+  }
+
+  Future<void> cacheBusinessDates(String owner, Object? payload) async {
+    if (!canShowBusinessSettings ||
+        membership?.account != owner ||
+        payload is! Map) {
+      return;
+    }
+    final dates = <String, List<String>>{};
+    for (final field in ['expenses', 'payouts']) {
+      final values = payload[field];
+      if (values is! List) return;
+      dates[field] = [
+        for (final value in values.take(31))
+          if (value is String && _parseBusinessDay(value) != null) value,
+      ];
+    }
+    final serialized = jsonEncode({'owner': owner, ...dates});
+    if (preferences.getString(_businessDatesKey) != serialized) {
+      await preferences.setString(_businessDatesKey, serialized);
+    }
+    queueRefresh();
+  }
+
+  Map<ReminderKind, List<DateTime>> _businessDates() {
+    final owner = _businessOwner;
+    final serialized = preferences.getString(_businessDatesKey);
+    if (owner == null || serialized == null) {
+      return const {};
+    }
+    final Object? cache;
+    try {
+      cache = jsonDecode(serialized);
+    } on FormatException {
+      return const {};
+    }
+    if (cache is! Map || cache['owner'] != owner) return const {};
+    return {
+      for (final (kind, field) in [
+        (ReminderKind.businessExpenses, 'expenses'),
+        (ReminderKind.businessPayouts, 'payouts'),
+      ])
+        kind: [
+          if (cache[field] case final List values)
+            for (final value in values)
+              if (value is String) ?_parseBusinessDay(value),
+        ],
+    };
+  }
+
+  static DateTime? _parseBusinessDay(String value) {
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) return null;
+    final date = DateTime.tryParse(value);
+    return date != null && date.toIso8601String().startsWith('${value}T')
+        ? date
+        : null;
+  }
+
   static const channel = MethodChannel('snap/platform');
   static bool get supported =>
       !kIsWeb &&
@@ -107,9 +205,7 @@ class SnapReminders extends ChangeNotifier {
   Set<ReminderKind> get kinds {
     final saved = preferences.getStringList('snap_reminder_kinds');
     return ReminderKind.values
-        .where(
-          (kind) => saved?.contains(kind.name) ?? kind != ReminderKind.budget,
-        )
+        .where((kind) => saved?.contains(kind.name) ?? kind.defaultsOn)
         .toSet();
   }
 
@@ -188,33 +284,33 @@ class SnapReminders extends ChangeNotifier {
     _busy = true;
     try {
       final rows = <Map<String, Object>>[];
-      if (await ledger.read() case final snapshot?) {
-        final primary = _locale ?? PlatformDispatcher.instance.locale;
-        final language =
-            AppLocalizations.supportedLocales
-                .where((locale) => locale.languageCode == primary.languageCode)
-                .firstOrNull ??
-            const Locale('en');
-        final text = await AppLocalizations.delegate.load(language);
-        if (enabled) {
-          for (final item in planReminders(
-            snapshot,
-            DateTime.now(),
-            enabled: kinds,
-            hour: hour,
-            minute: minute,
-          )) {
-            rows.add({
-              'id': item.id,
-              'when': item.when.millisecondsSinceEpoch,
-              'title': r'$nap',
-              'body': reminderLabel(text, item.kind),
-              'quiet': quiet,
-            });
-          }
+      final snapshot = await ledger.read();
+      final primary = _locale ?? PlatformDispatcher.instance.locale;
+      final language =
+          AppLocalizations.supportedLocales
+              .where((locale) => locale.languageCode == primary.languageCode)
+              .firstOrNull ??
+          const Locale('en');
+      final text = await AppLocalizations.delegate.load(language);
+      if (enabled) {
+        for (final item in planReminders(
+          snapshot,
+          DateTime.now(),
+          enabled: kinds,
+          hour: hour,
+          minute: minute,
+          businessDates: _businessDates(),
+        )) {
+          rows.add({
+            'id': item.id,
+            'when': item.when.millisecondsSinceEpoch,
+            'title': r'$nap',
+            'body': reminderLabel(text, item.kind),
+            'quiet': quiet,
+          });
         }
-        await _checkGoalMilestones(snapshot, text);
       }
+      if (snapshot != null) await _checkGoalMilestones(snapshot, text);
       if (_last.toString() != rows.toString() && !_disposed) {
         await channel.invokeMethod<void>('replaceReminders', rows);
         _last = rows;
@@ -272,6 +368,7 @@ class SnapReminders extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     ledger.removeListener(queueRefresh);
+    membership?.removeListener(_membershipChanged);
     _timer?.cancel();
     super.dispose();
   }
@@ -285,4 +382,6 @@ String reminderLabel(AppLocalizations text, ReminderKind kind) =>
       ReminderKind.subscriptions => text.subscriptionsTitle,
       ReminderKind.goals => text.goalDeadline,
       ReminderKind.budget => text.dailyBudgetTitle,
+      ReminderKind.businessExpenses => text.businessExpenseReminder,
+      ReminderKind.businessPayouts => text.businessPayoutReminder,
     };
