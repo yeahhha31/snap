@@ -8,7 +8,7 @@ import psycopg
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials
 from psycopg.types.json import Jsonb
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from .auth import EmailPayload, bearer, limit
 from .auth_security import create_token, token_digest
@@ -159,6 +159,63 @@ def owner_only(
 
 
 Admin = Annotated[UUID, Depends(owner_only)]
+
+
+class AdminWindow(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    since: AwareDatetime
+    until: AwareDatetime
+
+    @model_validator(mode="after")
+    def ordered(self):
+        if self.until <= self.since:
+            raise ValueError("Invalid reporting period")
+        return self
+
+
+class AdminOverview(BaseModel):
+    users: int
+    registrations: int
+    plus: int
+    free: int
+    gifts: int
+    trials: int
+
+
+@router.post("/overview")
+def overview(window: AdminWindow, _admin: Admin, response: Response) -> AdminOverview:
+    response.headers["Cache-Control"] = "no-store"
+    with psycopg.connect(connect_timeout=3) as db:
+        users, registrations, plus, gifts, trials = db.execute(
+            """
+            WITH active AS (
+                SELECT user_id, bool_or(source = 'gift') AS gift,
+                       bool_or(source = 'trial') AS trial
+                FROM plus_entitlement
+                WHERE revoked_at IS NULL AND starts_at <= now()
+                  AND (ends_at IS NULL OR ends_at > now())
+                GROUP BY user_id
+            )
+            SELECT count(*),
+                   count(*) FILTER (WHERE u.created_at >= %s AND u.created_at < %s),
+                   count(*) FILTER (WHERE a.user_id IS NOT NULL OR o.user_id IS NOT NULL),
+                   count(*) FILTER (WHERE a.gift),
+                   count(*) FILTER (WHERE a.trial)
+            FROM snap_user u
+            LEFT JOIN active a ON a.user_id = u.id
+            LEFT JOIN snap_owner o ON o.user_id = u.id
+            """,
+            (window.since, window.until),
+        ).fetchone()
+    return AdminOverview(
+        users=users,
+        registrations=registrations,
+        plus=plus,
+        free=users - plus,
+        gifts=gifts,
+        trials=trials,
+    )
 
 
 @router.post("/find-user")

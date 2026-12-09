@@ -19,6 +19,7 @@ project = sys.argv[3]
 if (project, api) not in {
     ("snap-plus-check", "http://127.0.0.1:18081"),
     ("snap-plus-check-targeting", "http://127.0.0.1:18082"),
+    ("snap-plus-check-owners", "http://127.0.0.1:18083"),
 }:
     raise SystemExit(
         "Use an isolated Snap Plus test project on its assigned loopback port."
@@ -96,6 +97,23 @@ subject = call(admin_api + "/find-user", who, admin=admin, body={"email": target
 assert subject["id"] == target_id and not subject["gifts"]
 
 now = datetime.now(UTC)
+window = {
+    "since": (now - timedelta(hours=1)).isoformat(),
+    "until": (now + timedelta(hours=1)).isoformat(),
+}
+call(admin_api + "/overview", who, body=window, status=403)
+call(admin_api + "/overview", target, admin=admin, body=window, status=403)
+call(
+    admin_api + "/overview",
+    who,
+    admin=admin,
+    body={"since": window["until"], "until": window["since"]},
+    status=422,
+)
+before_overview = call(admin_api + "/overview", who, admin=admin, body=window)
+assert before_overview["users"] >= 2 and before_overview["registrations"] >= 2
+assert before_overview["plus"] + before_overview["free"] == before_overview["users"]
+assert before_overview["plus"] >= 1  # includes the Owner
 gift = {
     "id": str(uuid4()),
     "user_id": target_id,
@@ -111,6 +129,88 @@ assert all(
     not active["ads"][name]
     for name in ("enabled", "native", "interstitial", "rewarded")
 )
+
+after_overview = call(admin_api + "/overview", who, admin=admin, body=window)
+assert after_overview["plus"] == before_overview["plus"] + 1
+assert after_overview["free"] == before_overview["free"] - 1
+assert after_overview["gifts"] == before_overview["gifts"] + 1
+
+business_api = admin_api + "/business"
+today = now.date().isoformat()
+business_window = {"since": today, "through": today}
+call(business_api + "/overview", who, body=business_window, status=403)
+call(business_api + "/overview", target, admin=admin, body=business_window, status=403)
+before_business = call(
+    business_api + "/overview", who, admin=admin, body=business_window
+)
+business_rows = [
+    dict(
+        id=str(uuid4()),
+        kind=kind,
+        currency=currency,
+        amount_minor=amount,
+        booked_on=today,
+        description="Synthetic project entry",
+    )
+    for kind, currency, amount in [
+        ("revenue", "USD", 12501),
+        ("expense", "USD", 5001),
+        ("tax", "USD", 123),
+        ("expense", "EUR", 700),
+    ]
+]
+for row in business_rows:
+    assert (
+        call(business_api + "/entries", who, admin=admin, body=row, status=201) == row
+    )
+    assert (
+        call(business_api + "/entries", who, admin=admin, body=row, status=201) == row
+    )
+    call(
+        business_api + "/entries",
+        who,
+        admin=admin,
+        body={**row, "amount_minor": 1},
+        status=409,
+    )
+
+
+def business_total(snapshot, currency, key):
+    return next(
+        (int(row[key]) for row in snapshot["totals"] if row["currency"] == currency),
+        0,
+    )
+
+
+business = call(business_api + "/overview", who, admin=admin, body=business_window)
+for currency, key, delta in [
+    ("USD", "revenue", 12501),
+    ("USD", "expenses", 5001),
+    ("USD", "taxes", 123),
+    ("USD", "profit", 7377),
+    ("EUR", "profit", -700),
+]:
+    assert business_total(business, currency, key) == (
+        business_total(before_business, currency, key) + delta
+    )
+project_expense = next(row for row in business_rows if row["kind"] == "expense")
+delete_path = f"{business_api}/entries/{project_expense['id']}"
+call(delete_path, who, admin=admin, method="DELETE", status=204)
+call(delete_path, who, admin=admin, method="DELETE", status=204)
+call(business_api + "/entries", who, admin=admin, body=project_expense, status=409)
+for row in business_rows:
+    call(
+        f"{business_api}/entries/{row['id']}",
+        who,
+        admin=admin,
+        method="DELETE",
+        status=204,
+    )
+after_business = call(
+    business_api + "/overview", who, admin=admin, body=business_window
+)
+assert after_business["totals"] == before_business["totals"]
+
 
 paid_id = str(uuid4())
 container(

@@ -589,5 +589,23 @@
         "type": "String"
       }
     }
-  }
+  },
+  "adminUsers": "Users",
+  "adminNewRegistrations": "New registrations",
+  "adminOwnerDashboard": "Owner dashboard",
+  "adminRegistrationPeriod": "Registration period",
+  "adminRevenue": "Project revenue",
+  "adminNotConnected": "Not connected",
+  "adminTrials": "Active trials",
+  "businessRevenue": "Revenue",
+  "businessTax": "Taxes",
+  "businessProfit": "Profit on recorded entries",
+  "businessPeriod": "Reporting period",
+  "businessExpectedPayouts": "Expected payouts",
+  "businessAdd": "Add project entry",
+  "businessEntries": "Project entries",
+  "businessVoid": "Void entry",
+  "businessVoidDetails": "The entry will be excluded from totals and retained in the audit history.",
+  "businessEmpty": "No project entries for this period.",
+  "businessCurrency": "Currency code"
 }
