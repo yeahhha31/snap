@@ -58,7 +58,12 @@ class _IncomePageState extends State<IncomePage> {
     super.dispose();
   }
 
-  void _reload() => setState(() => _data = widget.ledger.read());
+  void _reload() {
+    final updated = widget.ledger.read();
+    setState(() {
+      _data = updated;
+    });
+  }
 
   Future<void> _edit(LedgerSnapshot snapshot, [IncomeSource? source]) async {
     await Navigator.of(context).push<void>(

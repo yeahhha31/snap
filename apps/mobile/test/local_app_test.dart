@@ -316,6 +316,71 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('3.50 EUR'), findsWidgets);
       expect(find.text('Coffee'), findsWidgets);
+
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('More').last);
+      await tester.pumpAndSettle();
+      final sources = find.widgetWithText(ListTile, 'Income sources');
+      await tester.ensureVisible(sources);
+      await tester.runAsync(() async => tester.tap(sources));
+      final addSource = find.widgetWithText(FilledButton, 'Add income source');
+      await waitFor(addSource);
+      await tester.tap(addSource);
+      await tester.pumpAndSettle();
+      final incomeFields = find.byType(TextFormField);
+      await tester.enterText(incomeFields.first, 'Test salary');
+      await tester.enterText(incomeFields.at(1), '125.00');
+      final saveSource = find.widgetWithText(FilledButton, 'Save');
+      await tester.ensureVisible(saveSource);
+      await tester.runAsync(() async => tester.tap(saveSource));
+      await waitForText('Test salary');
+      await tester.runAsync(() async {
+        final data = (await ledger.read())!;
+        expect(data.incomeSources.single.amountMinor, 12500);
+        expect(
+          data.operations.where((row) => row['income_source_id'] != null),
+          isEmpty,
+        );
+      });
+      final recordReceipt = find.widgetWithText(TextButton, 'Record receipt');
+      await waitFor(recordReceipt);
+      await tester.runAsync(() async => tester.tap(recordReceipt));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextFormField),
+        ),
+        '120.00',
+      );
+      final confirmReceipt = find.widgetWithText(
+        FilledButton,
+        'Record receipt',
+      );
+      await tester.runAsync(() async => tester.tap(confirmReceipt));
+      await tester.pumpAndSettle();
+      final awaitingReceipt = find.textContaining(
+        'Income awaiting confirmation',
+      );
+      for (
+        var attempt = 0;
+        attempt < 30 && awaitingReceipt.evaluate().isNotEmpty;
+        attempt++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(awaitingReceipt, findsNothing);
+      await tester.runAsync(() async {
+        final data = (await ledger.read())!;
+        final receipt = data.operations.singleWhere(
+          (row) => row['income_source_id'] == data.incomeSources.single.id,
+        );
+        expect(receipt['amount_minor'], 12000);
+      });
       expect(tester.takeException(), isNull);
     },
   );
