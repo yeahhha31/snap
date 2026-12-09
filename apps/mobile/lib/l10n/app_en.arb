@@ -1,0 +1,682 @@
+{
+  "@@locale": "en",
+  "welcomeRules": "Your money. Your rules.",
+  "welcomeQuick": "One tap. Done.",
+  "welcomeGoals": "Get closer to your goals.",
+  "welcomeFuture": "Take charge of your future.",
+  "describeRules": "Get a clear picture of where your money goes.",
+  "describeQuick": "Capture an expense in seconds.",
+  "describeGoals": "Set money aside for what matters to you.",
+  "describeFuture": "Plan ahead with a clearer view of your finances.",
+  "next": "Next",
+  "skip": "Skip",
+  "start": "Get started",
+  "home": "Home",
+  "history": "History",
+  "goals": "Goals",
+  "more": "More",
+  "quickAdd": "Quick add",
+  "homeTitle": "Your finances",
+  "homeDescription": "Your accounts and balances will appear here once they’re set up.",
+  "historyTitle": "Activity",
+  "historyDescription": "Recorded transactions will appear here.",
+  "goalsTitle": "Savings",
+  "goalsDescription": "Your savings goals will appear here.",
+  "preferences": "Preferences",
+  "appearance": "Appearance",
+  "language": "Language",
+  "system": "System",
+  "light": "Light",
+  "dark": "Dark",
+  "quickDescription": "Quick entry will be available when accounts and transactions are enabled.",
+  "close": "Close",
+  "authAccount": "Account",
+  "authLogin": "Sign in",
+  "authRegister": "Create account",
+  "authReset": "Reset password",
+  "authConfirm": "Confirm email code",
+  "authLogout": "Sign out",
+  "authRateLimit": "Too many attempts. Try again in 15 minutes.",
+  "authInvalid": "Check the details you entered and try again.",
+  "authUnavailable": "Couldn’t reach Snap Cloud. Try again.",
+  "authConfirmed": "Confirmed. You can sign in now.",
+  "authCheckEmail": "If a code was sent, copy it from your email.",
+  "authCode": "Email code",
+  "authEmail": "Email",
+  "authPassword": "Password",
+  "authPasswordHint": "Use 12–128 characters.",
+  "setupTitle": "Snap Setup",
+  "setupPersonal": "About you",
+  "setupCurrencies": "Currencies",
+  "setupIncome": "Income sources",
+  "setupParameters": "Income details",
+  "setupBalances": "Opening balances",
+  "setupInterests": "Your interests",
+  "setupReview": "Review",
+  "setupOptional": "You can leave any field blank.",
+  "setupName": "Name",
+  "setupCountry": "Country code (e.g. PL)",
+  "setupIncomeCurrency": "Income currency",
+  "setupExpenseCurrency": "Spending currency",
+  "setupReportingCurrency": "Reporting currency",
+  "setupAdditionalCurrency": "Other income currency",
+  "setupSalary": "Salary",
+  "setupFreelance": "Freelance",
+  "setupBusiness": "Business",
+  "setupMultiple": "Multiple sources",
+  "setupIrregular": "Irregular",
+  "setupNoIncome": "No income",
+  "setupWeekly": "Weekly",
+  "setupMonthly": "Monthly",
+  "setupNetIncome": "Take-home pay",
+  "setupFrequency": "Frequency",
+  "setupPayday": "Payday (1–31)",
+  "setupAdvanceDay": "Advance day (1–31)",
+  "setupAdvance": "Advance amount",
+  "setupAdditionalIncome": "Additional income sources",
+  "setupCash": "Cash",
+  "setupCard": "Bank card",
+  "setupBank": "Bank account",
+  "setupExpenses": "Track spending",
+  "setupSavings": "Start saving",
+  "setupDebts": "Pay down debt",
+  "setupEmergency": "Build an emergency fund",
+  "setupPurchase": "Save for a large purchase",
+  "setupPlanning": "Plan ahead",
+  "setupFinish": "Finish",
+  "setupBack": "Back",
+  "setupLater": "Save for later",
+  "financeAccounts": "Accounts and activity",
+  "financeIncome": "Income",
+  "financeExpense": "Expense",
+  "financeTransfer": "Transfer",
+  "financeExchange": "Currency exchange",
+  "financeRefresh": "Try again",
+  "financeAddAccount": "Add account",
+  "financeDestination": "Destination account",
+  "financeAmount": "Amount",
+  "financeReceived": "Amount received",
+  "financeSaveFailed": "Couldn’t save. Check the details and try again.",
+  "financeSave": "Save",
+  "financeEdit": "Edit account",
+  "financeCustom": "Custom",
+  "financeWallet": "Electronic wallet",
+  "financeAccountType": "Account type",
+  "financeForBalance": "Include in overall balance",
+  "financeForBudget": "Include in daily budget",
+  "financeArchived": "Archived",
+  "syncOffline": "Offline mode. New operations are saved on this device.",
+  "syncLast": "Last sync",
+  "syncPending": "Waiting to sync",
+  "syncConflict": "An operation could not sync. It remains saved on this device.",
+  "totalBalance": "Total balance",
+  "dailyBudget": "Available per day",
+  "toMonthEnd": "Through the end of this month",
+  "thisMonth": "This month",
+  "accountList": "Accounts",
+  "recentOperations": "Recent transactions",
+  "showAmounts": "Show amounts",
+  "hideAmounts": "Hide amounts",
+  "operationNote": "Note",
+  "addGoal": "Add goal",
+  "editGoal": "Edit goal",
+  "goalTarget": "Target amount",
+  "fundGoal": "Fund goal",
+  "deviceStorage": "Your finances are stored on this device.",
+  "cloudAccount": "Cloud account",
+  "cloudLedger": "Cloud ledger",
+  "localLoadFailed": "Could not open your finances on this device.",
+  "operationDate": "Transaction date",
+  "plannedPayments": "Planned payments",
+  "paymentAdd": "Add planned payment",
+  "paymentEdit": "Edit planned payment",
+  "paymentDue": "Payment date",
+  "paymentOnce": "Once",
+  "paymentDaily": "Daily",
+  "paymentFortnightly": "Every two weeks",
+  "paymentQuarterly": "Quarterly",
+  "paymentSemiannual": "Every six months",
+  "paymentYearly": "Yearly",
+  "paymentCustom": "Custom interval",
+  "paymentEveryDays": "Interval in days",
+  "paymentRequired": "Required payment",
+  "paymentOverdue": "Overdue",
+  "paymentConfirm": "Record as paid",
+  "paymentSkip": "Skip this payment",
+  "paymentNeedsAccount": "Add an account to schedule a payment.",
+  "budgetDeficit": "Budget deficit",
+  "paymentReserved": "Reserved for payments: {amount}",
+  "@paymentReserved": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentCategory": "Category",
+  "paymentPaused": "Paused",
+  "paymentCategoryLabel": "{category, select, rent {Rent} utilities {Utilities} internet {Internet} mobile {Mobile service} insurance {Insurance} education {Education} sport {Sports} transport {Transport} taxes {Taxes} medical {Medical expenses} other {Other}}",
+  "@paymentCategoryLabel": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "debtsTitle": "Loans and debts",
+  "debtAdd": "Add loan or debt",
+  "debtEdit": "Edit loan or debt",
+  "debtsEmpty": "No loans or debts yet.",
+  "debtNeedsAccount": "Add a financial account to track a debt.",
+  "debtType": "Debt type",
+  "debtCounterparty": "Lender or borrower",
+  "debtOriginal": "Original principal",
+  "debtOutstanding": "Outstanding principal",
+  "debtNextPayment": "Next payment",
+  "debtClearDue": "Clear next payment",
+  "debtPrincipal": "Principal",
+  "debtCosts": "Interest and fees",
+  "debtInterest": "Interest",
+  "debtFee": "Fees",
+  "debtNote": "Notes",
+  "debtFunding": "Record the original funds on this account",
+  "debtSettled": "Settled",
+  "debtRepay": "Record repayment",
+  "debtReceive": "Record repayment received",
+  "debtPrincipalIn": "Debt principal received",
+  "debtPrincipalOut": "Debt principal paid",
+  "debtCostIn": "Debt interest and fees received",
+  "debtCostOut": "Debt interest and fees paid",
+  "debtTypeLabel": "{type, select, loan {Loan} bank {Bank loan} installment {Installment plan} mortgage {Mortgage} auto {Auto loan} creditCard {Credit card} lease {Lease} personal {Personal debt} lent {Money lent} other {Custom type}}",
+  "@debtTypeLabel": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "analyticsTitle": "Analytics",
+  "analyticsEmpty": "There are no income or expense entries this month.",
+  "analyticsNoExpenses": "There are no expenses in this currency this month.",
+  "analyticsExpenseChart": "Monthly expenses by category",
+  "ledgerCategoryLabel": "{category, select, none {Uncategorized} groceries {Groceries} dining {Cafés and restaurants} transport {Transport} car {Car} housing {Housing} health {Health} education {Education} entertainment {Entertainment} clothing {Clothing} electronics {Electronics} gifts {Gifts} travel {Travel} otherExpense {Other expenses} salary {Salary} freelance {Freelance} business {Business} otherIncome {Other income} other {Uncategorized}}",
+  "@ledgerCategoryLabel": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "debtSchedule": "Repayment schedule",
+  "scheduleLastDate": "Expected last payment",
+  "loanAnnuity": "Annuity",
+  "loanDifferentiated": "Differentiated",
+  "scheduleAddPayment": "Add installment",
+  "scheduleEstimate": "Fixed-rate calculations are estimates. Use a manual schedule for the amounts in your contract.",
+  "scheduleApply": "Apply to draft",
+  "loanMonths": "Months remaining (1–600)",
+  "loanAnnualRate": "Annual interest rate (%)",
+  "advancedAnalytics": "Advanced analytics",
+  "analyticsPeriod": "Period",
+  "analyticsAllAccounts": "All accounts",
+  "analyticsNonCash": "Non-cash",
+  "analyticsCashFlow": "Cash flow",
+  "analyticsPreviousExpenses": "Expenses in comparison period",
+  "analyticsChange": "Change from comparison period",
+  "analyticsAverage": "Average purchase",
+  "analyticsLargest": "Largest purchase",
+  "analyticsNoSpendDays": "Days without expenses",
+  "analyticsPeakWeekday": "Highest-spend weekday",
+  "analyticsTodayBalances": "Current balances",
+  "analyticsNetWorth": "Net worth",
+  "analyticsHeatmap": "Spending calendar",
+  "deviceSyncTitle": "Cloud sync",
+  "deviceSyncInfo": "Sync sends your device ledger to Snap Cloud. It includes accounts, transactions, savings, planned payments and debts. You can pause it at any time.",
+  "deviceSyncEnable": "Enable sync",
+  "deviceSyncNow": "Sync now",
+  "deviceSyncPause": "Pause sync",
+  "syncConflictLocal": "This device",
+  "syncConflictCloud": "Cloud version",
+  "syncKeepLocal": "Keep this device",
+  "syncKeepLocalInfo": "This device becomes the latest cloud version. The preceding cloud version stays in the server history.",
+  "syncKeepCloud": "Restore cloud version",
+  "syncKeepCloudInfo": "The cloud version will replace this device’s ledger. The previous local ledger can be recovered here.",
+  "syncRecover": "Recover previous local ledger",
+  "syncRecoverInfo": "The previous local ledger will replace the active copy. The current copy becomes the recovery copy.",
+  "analyticsPeriodLabel": "{period, select, today {Today} yesterday {Yesterday} week {Week} month {Month} quarter {Quarter} halfYear {Half year} year {Year} all {All time} custom {Custom} other {—}}",
+  "deviceSyncStatus": "{status, select, disabled {Sync paused} syncing {Syncing…} synced {Up to date} pending {Changes pending} conflict {Choose which version to keep} failed {Cloud unavailable. Your local ledger is safe.} signIn {Sign in to the linked Snap Cloud account} other {—}}",
+  "@analyticsPeriodLabel": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "@deviceSyncStatus": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "snapPlus": "Snap Plus",
+  "snapFree": "Snap Free",
+  "plusCurrentPlan": "Current plan",
+  "plusNoExpiry": "No expiry",
+  "plusStatusUnavailable": "Could not verify access.",
+  "plusBenefits": "Plus benefits available in this build",
+  "plusNoAds": "No ads",
+  "plusStorePending": "Store purchases and restores are pending store setup. A gift does not require payment.",
+  "plusRefresh": "Refresh access",
+  "snapAdmin": "Snap Admin",
+  "adminConfirmationRequired": "Confirm the Owner account again.",
+  "adminNotFound": "No account matches that email.",
+  "adSettingsChanged": "The settings have changed. Reload them and try again.",
+  "adminSaved": "Saved.",
+  "adminConfirmationInfo": "Enter the code from your authenticator. Confirmation lasts up to five minutes.",
+  "adminCode": "Authenticator code",
+  "adminConfirm": "Confirm Owner",
+  "adSettingsTitle": "Advertising settings",
+  "adIntegrationPending": "These rules apply when an advertising provider is connected.",
+  "adsEnabled": "Enable advertising",
+  "adFormatNative": "Native ads",
+  "adFormatInterstitial": "Interstitial ads",
+  "adFormatRewarded": "Rewarded ads",
+  "adHistoryFrequency": "History interval in records",
+  "adInterval": "Minimum interstitial interval in minutes",
+  "adPlacements": "Allowed placements",
+  "giftTitle": "Gift Plus",
+  "adminFindUser": "Find account",
+  "giftGrant": "Grant Plus",
+  "giftRevoked": "Revoked",
+  "giftEdit": "Change expiry",
+  "giftRevoke": "Revoke gift",
+  "giftRevokeExplanation": "Only this gift will be revoked. Other access, including subscriptions, remains active.",
+  "giftStarts": "Starts",
+  "giftTerm": "Term",
+  "giftExpiry": "Last day of access",
+  "giftReason": "Reason",
+  "plusSource": "{source, select, app_store {App Store} google_play {Google Play} web {Website} trial {Trial} gift {Gift} promo {Promo code} referral {Referral} other {—}}",
+  "plusValidUntil": "Valid until {date}",
+  "giftDays": "{days} days",
+  "adPlacementLabel": "{placement, select, home {Home} history {History} analytics {Analytics} goals {Savings} debts {Loans and debts} payments {Planned payments} other {—}}",
+  "@plusSource": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "@plusValidUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@giftDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "@adPlacementLabel": {
+    "placeholders": {
+      "placement": {
+        "type": "String"
+      }
+    }
+  },
+  "plusFreeLimit": "This change exceeds the Snap Free limit. You can still view and edit your existing entries.",
+  "adPlatforms": "Platforms (empty means all)",
+  "adCountries": "Countries (e.g. BY, PL)",
+  "adFirstBuild": "Minimum app build",
+  "adLastBuild": "Maximum app build",
+  "firstAccountTitle": "Your first account",
+  "firstAccountDescription": "Start with the cash or card you use. Enter its currency and current balance.",
+  "firstTransactionTitle": "Your first transaction",
+  "firstTransactionDescription": "Record income or an expense to see money moving through your accounts.",
+  "firstGoalTitle": "Your first savings goal",
+  "firstGoalDescription": "Set a target amount and currency, then add money by transferring it from an account.",
+  "firstDebtTitle": "Your first loan or debt",
+  "firstDebtDescription": "Add the balance and next payment to keep track of what remains to be paid.",
+  "firstPaymentTitle": "Your first planned payment",
+  "paymentsEmpty": "Set an amount and date. Include it in the daily budget to reserve the money in advance.",
+  "analyticsNeedsAccount": "Add the account you use for income or expenses to start building reports.",
+  "analyticsFirstExpense": "First expense in this currency",
+  "recordExpense": "Record an expense",
+  "recordIncome": "Record income",
+  "historyDetails": "Transaction details",
+  "historyTags": "Tags",
+  "historyEditCategory": "Change category",
+  "historySearch": "Search transactions",
+  "historyClearSearch": "Clear search",
+  "historyFilters": "Filters",
+  "historyAll": "All",
+  "historyNoResults": "No matching transactions",
+  "historyTryFilters": "Try a different search or clear the filters.",
+  "historyReset": "Clear filters",
+  "historyAny": "Any",
+  "historySort": "Sort by date",
+  "historyNewest": "Newest first",
+  "historyOldest": "Oldest first",
+  "historyDayExpenses": "Expenses for the day: {amount}",
+  "@historyDayExpenses": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "historyApply": "Apply filters",
+  "historyIncome": "Income",
+  "historyExpenses": "Expenses",
+  "historyTransfers": "Transfers",
+  "profileTab": "Profile",
+  "overviewTransactions": "Transactions",
+  "securityHeading": "Protect your finances.",
+  "securityEnterCode": "Enter the six-digit code from your authenticator app.",
+  "availableToday": "Available today",
+  "savingsTab": "Savings",
+  "quickEntryPrompt": "What are we recording?",
+  "plusTagline": "Your finances. Without limits.",
+  "plusUnlimitedAccounts": "Unlimited accounts and savings goals",
+  "overviewUpcoming": "Upcoming payments",
+  "overviewGoal": "My goal",
+  "goalRemaining": "Left to save",
+  "newPaymentTitle": "New payment",
+  "debtRemaining": "Remaining to repay",
+  "debtRepaid": "Principal repaid",
+  "goalVisualModel": "Visual model",
+  "goalNoModel": "No model",
+  "historyEdit": "Edit transaction",
+  "historyRepeat": "Repeat transaction",
+  "historyDelete": "Delete transaction",
+  "historyConfirmDelete": "Delete this transaction? Its effect on the balances will be reversed.",
+  "historyDeleted": "Transaction deleted",
+  "historyUndo": "Undo",
+  "operationTitle": "Title",
+  "operationTagsInput": "Tags (comma-separated)",
+  "historyChangeFailed": "Couldn’t change the transaction. It may have changed on another device.",
+  "historyRepeated": "Transaction repeated",
+  "historySchedulePayment": "Schedule as a recurring payment",
+  "historyRefund": "Refund",
+  "historyAddRefund": "Record refund",
+  "historyRefundPurchase": "Original purchase",
+  "historyRefundAmount": "Enter an amount up to the remaining refundable balance.",
+  "historyBulkCategories": "Change categories for multiple transactions",
+  "historyLocalOperation": "Saved on this device",
+  "incomeSources": "Income sources",
+  "incomeAdd": "Add income source",
+  "incomeAdvance": "Salary advance",
+  "incomeExtra": "Additional income",
+  "incomeIrregular": "Irregular",
+  "incomeCustom": "Custom source",
+  "incomeTwiceMonthly": "Twice a month",
+  "incomeLinkedSalary": "Linked salary",
+  "incomeNextDate": "Next receipt date",
+  "incomeNetAmount": "Amount after tax",
+  "incomeNeedsAccount": "Add an account to plan income.",
+  "incomeConfirm": "Record receipt",
+  "incomePostpone": "Postpone",
+  "incomeSkip": "Skip this receipt",
+  "incomeAwaiting": "Income awaiting confirmation",
+  "incomeFirstDay": "First day of month",
+  "incomeSecondDay": "Second day of month",
+  "incomeBudget": "Use date for daily budget",
+  "incomeRemind": "Show a reminder in Snap",
+  "incomeAuto": "Record automatically on the due date",
+  "incomeArchive": "Archive source",
+  "dailyBudgetTitle": "Daily budget",
+  "dailyBudgetMode": "Budget mode",
+  "dailyAutomatic": "Automatic",
+  "dailyFixed": "Fixed daily amount",
+  "dailyEconomy": "Economy",
+  "dailyReserve": "Set aside from the daily amount",
+  "dailyHorizon": "Budget period",
+  "dailyNextIncome": "Until the next income",
+  "dailyCustomEnd": "Choose an end date",
+  "dailyThrough": "Through {date}",
+  "@dailyThrough": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "debtPayoffDate": "Estimated payoff",
+  "debtRateStartsAt": "From payment number",
+  "debtAddRateChange": "Add rate change",
+  "debtDeferSchedule": "Defer schedule",
+  "paymentAutomatic": "Record payment automatically",
+  "paymentReminder": "Reminder",
+  "paymentReminderOff": "Off",
+  "paymentReminderSameDay": "On the due date",
+  "paymentReminderBefore": "{days} days before",
+  "paymentNotifyOnCompletion": "Notify when recorded in Snap",
+  "paymentVariable": "Variable amount",
+  "paymentPendingFunds": "Waiting for sufficient funds",
+  "paymentReminderReady": "Payment reminder",
+  "paymentAutoRecorded": "Recorded automatically",
+  "paymentRecorded": "Payment recorded",
+  "paymentPostpone": "Postpone payment",
+  "paymentCancel": "Cancel payment",
+  "paymentCancelled": "Cancelled",
+  "paymentThisMonth": "Due through the end of the month",
+  "paymentAddButton": "Add",
+  "@paymentReminderBefore": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "subscriptionsTitle": "Subscriptions",
+  "subscriptionsMonthly": "Estimated per month",
+  "subscriptionsAnnual": "{amount} per year",
+  "subscriptionsEmpty": "Add and track subscriptions here.",
+  "subscriptionsAdd": "Add subscription",
+  "subscriptionsTrialEnds": "Trial ends",
+  "subscriptionsTrialReminder": "Trial ending soon",
+  "subscriptionsService": "Service",
+  "subscriptionsRenewal": "Renewal date",
+  "subscriptionsManagement": "Management link",
+  "subscriptionsCopyLink": "Copy management link",
+  "subscriptionsPriceHistory": "Price history",
+  "subscriptionsAnnualSavings": "Estimated annual savings in Snap: {amount}",
+  "incomeThisMonth": "Income this month",
+  "@subscriptionsAnnual": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@subscriptionsAnnualSavings": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeCalendarTitle": "Financial calendar",
+  "financeCalendarDay": "Day",
+  "financeCalendarWeek": "Week",
+  "financeCalendarMonth": "Month",
+  "financeCalendarPrevious": "Previous period",
+  "financeCalendarNext": "Next period",
+  "financeCalendarEmpty": "No events in this period",
+  "financeCalendarChoose": "Choose another period to see events.",
+  "financeCalendarToday": "Today",
+  "financeCalendarActual": "Recorded",
+  "goalModelVilla": "Modern villa",
+  "goalDeadline": "Target date",
+  "goalPriority": "Priority",
+  "goalPriorityHigh": "High",
+  "goalPriorityNormal": "Normal",
+  "goalPriorityLow": "Low",
+  "goalPaused": "Goal paused",
+  "goalFundingPlan": "{daily} a day or {monthly} a month",
+  "@goalFundingPlan": {
+    "placeholders": {
+      "daily": {
+        "type": "String"
+      },
+      "monthly": {
+        "type": "String"
+      }
+    }
+  },
+  "goalAutoTitle": "Automatic contributions",
+  "goalAutoIncome": "Percent of received income",
+  "goalAutoSalary": "Fixed amount after salary",
+  "goalAutoRound": "Round purchases up to a multiple of",
+  "goalAutoProtected": "Keep at least on the funding account",
+  "goalAutoDaily": "Move unused daily budget",
+  "goalAutoBeforeSalary": "Move available funds before salary",
+  "systemReminders": "System notifications",
+  "systemReminderTime": "Reminder time",
+  "systemReminderQuiet": "Silent notifications",
+  "systemReminderPermission": "Allow notifications in system settings.",
+  "companionShowAmounts": "Show amounts on widgets and watches",
+  "goalReachedTitle": "Savings goal reached",
+  "goalCompletionActions": "Goal completed",
+  "goalMarkReached": "Mark as reached",
+  "goalKeepSaving": "Keep saving",
+  "goalRecordPurchase": "Record a purchase",
+  "goalArchive": "Archive goal",
+  "goalMilestone": "You reached {percent}% of a savings goal.",
+  "@goalMilestone": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "plusAutomation": "Finance automation",
+  "plusWidgetsAndWatches": "Widgets and smartwatches",
+  "plusInApp": "In app",
+  "plusOnWeb": "Website",
+  "plusMonths": "{months, plural, one {1 month} other {{months} months}}",
+  "plusSavings": "Save {percent}%",
+  "plusSevenDays": "Try 7 days free",
+  "plusThenPrice": "Then {price} for {period}",
+  "plusAutoRenew": "Auto-renews. Cancel any time.",
+  "plusPricingPreview": "Design preview. Prices and trial availability are set by the store.",
+  "plusContinueFree": "Continue for free",
+  "plusRestore": "Restore purchases",
+  "@plusMonths": {
+    "placeholders": {
+      "months": {
+        "type": "int"
+      }
+    }
+  },
+  "@plusSavings": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "@plusThenPrice": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "adminUsers": "Users",
+  "adminNewRegistrations": "New registrations",
+  "adminOwnerDashboard": "Owner dashboard",
+  "adminRegistrationPeriod": "Registration period",
+  "adminRevenue": "Project revenue",
+  "adminNotConnected": "Not connected",
+  "adminTrials": "Active trials",
+  "businessRevenue": "Revenue",
+  "businessTax": "Taxes",
+  "businessProfit": "Profit on recorded entries",
+  "businessPeriod": "Reporting period",
+  "businessExpectedPayouts": "Expected payouts",
+  "businessAdd": "Add project entry",
+  "businessEntries": "Project entries",
+  "businessVoid": "Void entry",
+  "businessVoidDetails": "The entry will be excluded from totals and retained in the audit history.",
+  "businessEmpty": "No project entries for this period.",
+  "businessCurrency": "Currency code",
+  "payoutsTitle": "Payouts",
+  "payoutAdd": "Add payout",
+  "payoutEmpty": "There are no payouts yet.",
+  "payoutSource": "Source",
+  "payoutDestination": "Destination account label",
+  "payoutGross": "Gross amount",
+  "payoutFee": "Fees",
+  "payoutWithholding": "Withholdings",
+  "payoutDue": "Expected date",
+  "payoutReceiptDate": "Receipt date",
+  "payoutReceived": "Received",
+  "payoutReceivedInPeriod": "Received in period",
+  "payoutRecordReceipt": "Record receipt",
+  "payoutMarkProcessing": "Mark as processing",
+  "payoutCancel": "Cancel payout",
+  "payoutCancelDetails": "The open amount will be removed from expected payouts. Receipts already recorded will be kept.",
+  "payoutStatusLabel": "{status, select, pending {Pending} processing {Processing} received {Received} partial {Partially received} delayed {Delayed} cancelled {Cancelled} other {—}}",
+  "@payoutStatusLabel": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "businessCategory": "Category",
+  "businessCategoryCustom": "Custom category name",
+  "businessCategoryEdit": "Change category",
+  "businessExpenseReport": "Expenses by category",
+  "businessNoExpenses": "No expenses or taxes for this period.",
+  "businessCategoryName": "{category, select, development {Development} programmers {Programmers} development_tools {Codex and development tools} servers {Servers} databases {Databases} storage {Object storage} backups {Backups} advertising {Advertising} promotion {Promotion} creators {Creators} staff {Staff} subscriptions {Service subscriptions} app_store {App Store Developer} google_play {Google Play Developer} legal {Legal services} accounting {Accounting} domain {Domain} website {Website} equipment {Equipment} bank_fees {Bank fees} tax {Taxes} custom {Custom category} uncategorized {Uncategorized} other {—}}",
+  "@businessCategoryName": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "businessSchedules": "Recurring expenses",
+  "businessScheduleAdd": "Add recurring expense",
+  "businessScheduleEdit": "Edit schedule",
+  "businessScheduleEmpty": "There are no recurring expenses yet.",
+  "businessScheduleCadence": "Repeat",
+  "businessScheduleFirst": "First due date",
+  "businessScheduleAuto": "Record automatically",
+  "businessScheduleAutoDetails": "Record due expenses when you open Snap Business.",
+  "businessScheduleDue": "Due",
+  "businessScheduleRecord": "Record expense",
+  "businessScheduleSkip": "Skip this date",
+  "businessSchedulePause": "Pause",
+  "businessSchedulePaused": "Paused",
+  "businessScheduleResume": "Resume",
+  "businessScheduleArchive": "Archive",
+  "businessScheduleRestore": "Restore",
+  "businessScheduleAttention": "Due schedules: {count}",
+  "businessCadenceLabel": "{cadence, select, weekly {Weekly} monthly {Monthly} quarterly {Quarterly} yearly {Yearly} other {—}}",
+  "@businessCadenceLabel": {
+    "placeholders": {
+      "cadence": {
+        "type": "String"
+      }
+    }
+  },
+  "@businessScheduleAttention": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "businessExpenseReminder": "Recurring business expenses",
+  "businessPayoutReminder": "Overdue business payouts"
+}

@@ -1,8 +1,39 @@
 import psycopg
-from fastapi import FastAPI, Response, status
+from fastapi import FastAPI, Request, Response, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from .auth import router as auth_router
+from .business_payouts import router as business_payouts_router
+from .business_schedule import router as business_schedule_router
+from .device_sync import router as device_sync_router
+from .ledger import router as ledger_router
+from .monetization import router as monetization_router
+from .setup import router as setup_router
+from .snap_admin import router as snap_admin_router
+from .snap_business import router as snap_business_router
+
 app = FastAPI(title="Snap Cloud", version="0.1.0")
+app.include_router(auth_router)
+app.include_router(setup_router)
+app.include_router(ledger_router)
+app.include_router(device_sync_router)
+app.include_router(monetization_router)
+app.include_router(snap_admin_router)
+app.include_router(snap_business_router)
+app.include_router(business_payouts_router)
+app.include_router(business_schedule_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(
+    _request: Request, error: RequestValidationError
+) -> JSONResponse:
+    details = [
+        {key: item[key] for key in ("loc", "msg", "type")} for item in error.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": details})
 
 
 class HealthStatus(BaseModel):

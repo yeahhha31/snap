@@ -1,0 +1,6 @@
+<resources>
+    <string name="snap_widget_name">Schnellerfassung in Snap</string>
+    <string name="snap_widget_income">Einnahme</string>
+    <string name="snap_widget_expense">Ausgabe</string>
+    <string name="snap_widget_description">Formular für Einnahmen oder Ausgaben öffnen</string>
+</resources>

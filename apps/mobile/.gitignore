@@ -1,0 +1,4 @@
+/.flutter-plugins-dependencies
+/.metadata.tmp
+/lib/l10n/app_localizations*.dart
+*.iml
