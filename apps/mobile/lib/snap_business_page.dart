@@ -7,6 +7,7 @@ import 'business_expense_category.dart';
 import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
 import 'snap_business_payouts.dart';
+import 'snap_business_schedule.dart';
 import 'theme.dart';
 
 enum _BusinessKind {
@@ -46,6 +47,7 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
   bool _failed = false;
   int _offset = 0;
   bool _showPayouts = false;
+  bool _showSchedule = false;
   ({String code, String? custom, String currency})? _expenseFilter;
 
   ActivityWindow get _window {
@@ -99,6 +101,7 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
         'since': businessDate(window.from),
         'through': businessDate(window.through),
         'offset': offset,
+        'run_schedule_on': businessDate(DateTime.now()),
         if (filter != null) ...{
           'expense_category': filter.code,
           'expense_currency': filter.currency,
@@ -186,6 +189,24 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_showSchedule) {
+      void closeSchedule() {
+        setState(() => _showSchedule = false);
+        _load();
+      }
+
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) closeSchedule();
+        },
+        child: SnapBusinessSchedule(
+          request: widget.request,
+          onBack: closeSchedule,
+          onAccessExpired: widget.onAccessExpired,
+        ),
+      );
+    }
     if (_showPayouts) {
       void closePayouts() {
         setState(() => _showPayouts = false);
@@ -269,6 +290,20 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
             for (final total in totals) _summary(total, text, locale),
           _payoutSummary(text, locale),
           _expenseReport(text, locale),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.event_repeat_outlined),
+              title: Text(text.businessSchedules),
+              subtitle: switch (_overview?['scheduled_due']) {
+                final int count when count > 0 => Text(
+                  text.businessScheduleAttention(count),
+                ),
+                _ => null,
+              },
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _busy ? null : () => setState(() => _showSchedule = true),
+            ),
+          ),
           const SizedBox(height: snapCardGap),
           FilledButton.icon(
             onPressed: _busy ? null : _record,

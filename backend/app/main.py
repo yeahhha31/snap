@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from .auth import router as auth_router
 from .business_payouts import router as business_payouts_router
+from .business_schedule import router as business_schedule_router
 from .device_sync import router as device_sync_router
 from .ledger import router as ledger_router
 from .monetization import router as monetization_router
@@ -22,6 +23,7 @@ app.include_router(monetization_router)
 app.include_router(snap_admin_router)
 app.include_router(snap_business_router)
 app.include_router(business_payouts_router)
+app.include_router(business_schedule_router)
 
 
 @app.exception_handler(RequestValidationError)

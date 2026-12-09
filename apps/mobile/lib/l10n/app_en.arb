@@ -644,5 +644,37 @@
         "type": "String"
       }
     }
+  },
+  "businessSchedules": "Recurring expenses",
+  "businessScheduleAdd": "Add recurring expense",
+  "businessScheduleEdit": "Edit schedule",
+  "businessScheduleEmpty": "There are no recurring expenses yet.",
+  "businessScheduleCadence": "Repeat",
+  "businessScheduleFirst": "First due date",
+  "businessScheduleAuto": "Record automatically",
+  "businessScheduleAutoDetails": "Record due expenses when you open Snap Business.",
+  "businessScheduleDue": "Due",
+  "businessScheduleRecord": "Record expense",
+  "businessScheduleSkip": "Skip this date",
+  "businessSchedulePause": "Pause",
+  "businessSchedulePaused": "Paused",
+  "businessScheduleResume": "Resume",
+  "businessScheduleArchive": "Archive",
+  "businessScheduleRestore": "Restore",
+  "businessScheduleAttention": "Due schedules: {count}",
+  "businessCadenceLabel": "{cadence, select, weekly {Weekly} monthly {Monthly} quarterly {Quarterly} yearly {Yearly} other {—}}",
+  "@businessCadenceLabel": {
+    "placeholders": {
+      "cadence": {
+        "type": "String"
+      }
+    }
+  },
+  "@businessScheduleAttention": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

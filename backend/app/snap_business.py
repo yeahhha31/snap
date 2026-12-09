@@ -6,51 +6,17 @@ import psycopg
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .business_expense_category import ExpenseCategory, ExpenseClassification
+from .business_schedule import run_scheduled_expenses, validate_schedule_day
 from .ledger import PositiveMinor
 from .snap_admin import Admin, audit
 
 router = APIRouter(prefix="/api/v1/admin/business", tags=["snap business"])
 
 EntryKind = Literal["revenue", "expense", "tax"]
-ExpenseCategory = Literal[
-    "development",
-    "programmers",
-    "development_tools",
-    "servers",
-    "databases",
-    "storage",
-    "backups",
-    "advertising",
-    "promotion",
-    "creators",
-    "staff",
-    "subscriptions",
-    "app_store",
-    "google_play",
-    "legal",
-    "accounting",
-    "domain",
-    "website",
-    "equipment",
-    "bank_fees",
-    "custom",
-]
 ReportCategory = ExpenseCategory | Literal["tax", "uncategorized"]
 _FIELDS = "id, kind, currency, amount_minor, booked_on, description, expense_category, custom_category"
 _PAGE_SIZE = 50
-
-
-class ExpenseClassification(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-
-    expense_category: ExpenseCategory | None = None
-    custom_category: str | None = Field(default=None, min_length=1, max_length=60)
-
-    @model_validator(mode="after")
-    def valid_category(self):
-        if (self.expense_category == "custom") != (self.custom_category is not None):
-            raise ValueError("A custom label belongs to a custom category")
-        return self
 
 
 class BusinessEntry(ExpenseClassification):
@@ -84,6 +50,7 @@ class BusinessWindow(BaseModel):
 
 class BusinessReportWindow(BusinessWindow):
     expense_category: ReportCategory | None = None
+    run_schedule_on: date | None = None
     expense_currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
     custom_category: str | None = Field(default=None, min_length=1, max_length=60)
 
@@ -93,6 +60,8 @@ class BusinessReportWindow(BusinessWindow):
             raise ValueError("A custom label belongs to a custom category")
         if self.expense_currency is not None and self.expense_category is None:
             raise ValueError("An expense currency filter requires a category")
+        if self.run_schedule_on is not None:
+            validate_schedule_day(self.run_schedule_on)
         return self
 
 
@@ -149,6 +118,7 @@ class BusinessOverview(BaseModel):
     has_more: bool
     payouts: list[PayoutTotals]
     expense_categories: list[ExpenseTotals]
+    scheduled_due: int | None = None
 
 
 def entry_row(row) -> BusinessEntry:
@@ -157,9 +127,12 @@ def entry_row(row) -> BusinessEntry:
 
 @router.post("/overview", response_model_exclude_none=True)
 def business_overview(
-    window: BusinessReportWindow, _admin: Admin, response: Response
+    window: BusinessReportWindow, admin: Admin, response: Response
 ) -> BusinessOverview:
     response.headers["Cache-Control"] = "no-store"
+    if window.run_schedule_on is not None:
+        with psycopg.connect(connect_timeout=3) as db:
+            run_scheduled_expenses(db, window.run_schedule_on, admin)
     with psycopg.connect(connect_timeout=3) as db:
         db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         totals = db.execute(
@@ -213,6 +186,17 @@ def business_overview(
             (window.since, window.through, *params, _PAGE_SIZE + 1, window.offset),
         ).fetchall()
         payouts = read_payout_totals(db, window.since, window.through)
+        pending = (
+            db.execute(
+                """
+                SELECT count(*) FROM snap_business_expense_schedule
+                WHERE NOT paused AND NOT archived AND next_on <= %s
+                """,
+                (window.run_schedule_on,),
+            ).fetchone()[0]
+            if window.run_schedule_on is not None
+            else None
+        )
 
     return BusinessOverview(
         items=[entry_row(row) for row in entries[:_PAGE_SIZE]],
@@ -228,6 +212,7 @@ def business_overview(
         ],
         has_more=len(entries) > _PAGE_SIZE,
         payouts=payouts,
+        scheduled_due=pending,
         expense_categories=[
             ExpenseTotals(
                 currency=currency,

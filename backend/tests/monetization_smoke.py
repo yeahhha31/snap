@@ -8,6 +8,7 @@ import runpy
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.error import HTTPError
@@ -22,6 +23,7 @@ if (project, api) not in {
     ("snap-plus-check-owners", "http://127.0.0.1:18083"),
     ("snap-plus-check-payouts", "http://127.0.0.1:18084"),
     ("snap-plus-check-expenses", "http://127.0.0.1:18085"),
+    ("snap-plus-check-schedule", "http://127.0.0.1:18086"),
 }:
     raise SystemExit(
         "Use an isolated Snap Plus test project on its assigned loopback port."
@@ -330,6 +332,69 @@ assert final_business["totals"] == after_business["totals"]
 assert final_business["payouts"] == [
     {"currency": "USD", "outstanding_minor": "0", "received_minor": "11000"}
 ]
+
+
+schedule_api = business_api + "/scheduled"
+manual = {
+    "id": str(uuid4()),
+    "currency": "USD",
+    "amount_minor": 125,
+    "description": "Synthetic recurring storage",
+    "expense_category": "storage",
+    "cadence": "weekly",
+    "first_on": today,
+    "automatic": False,
+}
+call(schedule_api, target, admin=admin, status=403)
+initial_schedule = call(schedule_api, who, admin=admin, body=manual, status=201)
+assert initial_schedule["next_on"] == today
+assert call(schedule_api, who, admin=admin, body=manual, status=201) == initial_schedule
+state_url = f"{schedule_api}/{manual['id']}/state"
+occurrence_url = f"{schedule_api}/{manual['id']}/occurrence"
+decision = {"today": today, "due_on": today, "action": "record"}
+call(state_url, who, admin=admin, method="PUT", body={"paused": True}, status=204)
+call(occurrence_url, who, admin=admin, body=decision, status=409)
+call(state_url, who, admin=admin, method="PUT", body={"paused": False}, status=204)
+with ThreadPoolExecutor(max_workers=2) as pool:
+    first_post, second_post = pool.map(
+        lambda _: call(occurrence_url, who, admin=admin, body=decision),
+        range(2),
+    )
+assert first_post == second_post and first_post["entry_id"]
+call(occurrence_url, who, admin=admin, body={**decision, "action": "skip"}, status=409)
+manual_row = next(
+    row
+    for row in call(schedule_api, who, admin=admin)["items"]
+    if row["id"] == manual["id"]
+)
+assert manual_row["next_on"] == (now + timedelta(days=7)).date().isoformat()
+call(
+    occurrence_url,
+    who,
+    admin=admin,
+    body={**decision, "due_on": manual_row["next_on"]},
+    status=409,
+)
+
+automatic = {**manual, "id": str(uuid4()), "automatic": True, "amount_minor": 75}
+call(schedule_api, who, admin=admin, body=automatic, status=201)
+view_window = {**business_window, "run_schedule_on": today}
+first_view = call(business_api + "/overview", who, admin=admin, body=view_window)
+second_view = call(business_api + "/overview", who, admin=admin, body=view_window)
+assert first_view == second_view and first_view["scheduled_due"] == 0
+assert business_total(first_view, "USD", "expenses") == (
+    business_total(final_business, "USD", "expenses") + 200
+)
+
+old_due = (now - timedelta(days=14)).date().isoformat()
+skip_schedule = {**manual, "id": str(uuid4()), "first_on": old_due}
+call(schedule_api, who, admin=admin, body=skip_schedule, status=201)
+skip_url = f"{schedule_api}/{skip_schedule['id']}/occurrence"
+skip = {"today": today, "due_on": old_due, "action": "skip"}
+assert call(skip_url, who, admin=admin, body=skip)["entry_id"] is None
+assert call(skip_url, who, admin=admin, body=skip)["action"] == "skip"
+after_skip = call(business_api + "/overview", who, admin=admin, body=view_window)
+assert after_skip["scheduled_due"] == 1 and after_skip["totals"] == first_view["totals"]
 
 
 paid_id = str(uuid4())
