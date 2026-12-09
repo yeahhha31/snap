@@ -412,5 +412,17 @@
   "goalPriorityNormal": "Обычный",
   "goalPriorityLow": "Низкий",
   "goalPaused": "Цель на паузе",
-  "goalFundingPlan": "{daily} в день или {monthly} в месяц"
+  "goalFundingPlan": "{daily} в день или {monthly} в месяц",
+  "goalAutoTitle": "Автопополнение",
+  "goalAutoIncome": "Процент от полученного дохода",
+  "goalAutoSalary": "Фиксированная сумма после зарплаты",
+  "goalAutoRound": "Округлять покупки до кратной суммы",
+  "goalAutoProtected": "Оставлять на счёте не меньше",
+  "goalAutoDaily": "Переводить остаток дневного бюджета",
+  "goalAutoBeforeSalary": "Переводить остаток перед зарплатой",
+  "systemReminders": "Системные уведомления",
+  "systemReminderTime": "Время напоминания",
+  "systemReminderQuiet": "Уведомления без звука",
+  "systemReminderPermission": "Разреши уведомления в настройках устройства.",
+  "companionShowAmounts": "Показывать суммы в виджетах и на часах"
 }

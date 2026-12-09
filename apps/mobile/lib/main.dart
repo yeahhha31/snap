@@ -13,6 +13,7 @@ import 'membership.dart';
 import 'offline_journal.dart';
 import 'onboarding.dart';
 import 'shell.dart';
+import 'snap_reminders.dart';
 import 'theme.dart';
 
 Future<void> main() async {
@@ -42,6 +43,8 @@ class _SnapAppState extends State<SnapApp> {
   late final SharedPreferences _preferences = widget.preferences;
   DeviceSync? _deviceSync;
   MembershipAccess? _membership;
+  SnapReminders? _reminders;
+  AppLifecycleListener? _reminderLifecycle;
   AppLifecycleListener? _automationLifecycle;
   Timer? _automationTimer;
   bool _checkingAutomation = false;
@@ -51,6 +54,13 @@ class _SnapAppState extends State<SnapApp> {
     super.initState();
     final auth = widget.auth;
     final ledger = widget.ledger;
+    if (ledger != null && SnapReminders.supported) {
+      _reminders = SnapReminders(ledger, _preferences);
+      _reminders!.setLocale(_language.isEmpty ? null : Locale(_language));
+      _reminderLifecycle = AppLifecycleListener(
+        onResume: _reminders!.queueRefresh,
+      );
+    }
     if (auth != null && ledger != null) _deviceSync = DeviceSync(ledger, auth);
     if (auth != null) _membership = MembershipAccess(auth);
     ledger?.bindPlusAccess(() => _membership?.plus == true);
@@ -75,6 +85,7 @@ class _SnapAppState extends State<SnapApp> {
       final now = DateTime.now();
       await widget.ledger!.recordDueIncome(now);
       await widget.ledger!.recordDuePayments(now);
+      await widget.ledger!.runGoalAutomation(now);
     } on Exception {
       // The due entry stays available for manual confirmation or a retry.
     } finally {
@@ -84,6 +95,8 @@ class _SnapAppState extends State<SnapApp> {
 
   @override
   void dispose() {
+    _reminderLifecycle?.dispose();
+    _reminders?.dispose();
     _automationLifecycle?.dispose();
     _automationTimer?.cancel();
     _membership?.removeListener(_checkAutomation);
@@ -99,6 +112,14 @@ class _SnapAppState extends State<SnapApp> {
     _ => ThemeMode.system,
   };
   late String _language = _readLanguage();
+  late bool _showCompanionAmounts =
+      _preferences.getBool('snap_companion_show_amounts') ?? false;
+
+  void _changeCompanionAmounts(bool value) {
+    setState(() => _showCompanionAmounts = value);
+    _preferences.setBool('snap_companion_show_amounts', value);
+  }
+
   late DailyBudgetSettings _dailyBudget = _readDailyBudget();
 
   DailyBudgetSettings _readDailyBudget() {
@@ -145,6 +166,7 @@ class _SnapAppState extends State<SnapApp> {
   void _changeLanguage(String language) {
     setState(() => _language = language);
     _preferences.setString('language', language);
+    _reminders?.setLocale(language.isEmpty ? null : Locale(language));
   }
 
   @override
@@ -166,6 +188,9 @@ class _SnapAppState extends State<SnapApp> {
             themeMode: _themeMode,
             language: _language,
             dailyBudget: _dailyBudget,
+            reminders: _reminders,
+            showCompanionAmounts: _showCompanionAmounts,
+            onCompanionAmountsChanged: _changeCompanionAmounts,
             onDailyBudgetChanged: _changeDailyBudget,
             onThemeChanged: _changeTheme,
             onLanguageChanged: _changeLanguage,

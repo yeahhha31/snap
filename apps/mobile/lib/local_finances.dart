@@ -12,6 +12,7 @@ import 'finance_category_chart.dart';
 import 'finance_empty_state.dart';
 import 'finance_page.dart';
 import 'goal_artwork.dart';
+import 'goal_automation_page.dart';
 import 'goal_plan.dart';
 import 'history_query.dart';
 import 'history_view.dart';
@@ -62,7 +63,11 @@ class LocalFinances extends StatefulWidget {
   State<LocalFinances> createState() => _LocalFinancesState();
 }
 
-Future<void> openLocalQuickAdd(BuildContext context, LocalLedger ledger) async {
+Future<void> openLocalQuickAdd(
+  BuildContext context,
+  LocalLedger ledger, {
+  String? initialKind,
+}) async {
   final text = AppLocalizations.of(context)!;
   final LedgerSnapshot? data;
   try {
@@ -78,6 +83,16 @@ Future<void> openLocalQuickAdd(BuildContext context, LocalLedger ledger) async {
   final accounts = _active(data?.accounts ?? []);
   final kinds = operationKinds(text);
   final currencies = accounts.map((row) => row['currency']).toSet();
+  if ((initialKind == 'expense' || initialKind == 'income') &&
+      accounts.isNotEmpty) {
+    await openLocalFinanceEditor(
+      context,
+      ledger,
+      kind: initialKind!,
+      accounts: accounts,
+    );
+    return;
+  }
   final options = {
     if (accounts.isEmpty) 'account': (Icons.add_card, text.financeAddAccount),
     if (accounts.isNotEmpty) ...{
@@ -1200,6 +1215,19 @@ class _LocalFinancesState extends State<LocalFinances> {
                       _exactMoney(plan.daily, goal['currency'] as String),
                       _exactMoney(plan.monthly, goal['currency'] as String),
                     ),
+                  ),
+                if (goal['archived'] != true)
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => GoalAutomationPage(
+                          ledger: widget.ledger,
+                          goal: goal,
+                          accounts: accounts,
+                        ),
+                      ),
+                    ),
+                    child: Text(text.goalAutoTitle),
                   ),
                 if (goal['archived'] == true)
                   Padding(

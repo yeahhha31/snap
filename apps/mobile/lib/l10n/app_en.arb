@@ -527,5 +527,17 @@
         "type": "String"
       }
     }
-  }
+  },
+  "goalAutoTitle": "Automatic contributions",
+  "goalAutoIncome": "Percent of received income",
+  "goalAutoSalary": "Fixed amount after salary",
+  "goalAutoRound": "Round purchases up to a multiple of",
+  "goalAutoProtected": "Keep at least on the funding account",
+  "goalAutoDaily": "Move unused daily budget",
+  "goalAutoBeforeSalary": "Move available funds before salary",
+  "systemReminders": "System notifications",
+  "systemReminderTime": "Reminder time",
+  "systemReminderQuiet": "Silent notifications",
+  "systemReminderPermission": "Allow notifications in system settings.",
+  "companionShowAmounts": "Show amounts on widgets and watches"
 }

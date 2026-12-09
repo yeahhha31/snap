@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+
 import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
@@ -18,6 +22,9 @@ import 'local_finances.dart';
 import 'local_ledger.dart';
 import 'membership.dart';
 import 'snap_plus_page.dart';
+import 'snap_companion.dart';
+import 'snap_reminders.dart';
+import 'snap_reminders_page.dart';
 
 class SnapShell extends StatefulWidget {
   const SnapShell({
@@ -31,6 +38,9 @@ class SnapShell extends StatefulWidget {
     required this.onThemeChanged,
     required this.onLanguageChanged,
     required this.dailyBudget,
+    this.reminders,
+    required this.showCompanionAmounts,
+    required this.onCompanionAmountsChanged,
     required this.onDailyBudgetChanged,
   });
 
@@ -41,6 +51,9 @@ class SnapShell extends StatefulWidget {
   final ThemeMode themeMode;
   final String language;
   final DailyBudgetSettings dailyBudget;
+  final SnapReminders? reminders;
+  final bool showCompanionAmounts;
+  final ValueChanged<bool> onCompanionAmountsChanged;
   final ValueChanged<DailyBudgetSettings> onDailyBudgetChanged;
   final ValueChanged<ThemeMode> onThemeChanged;
   final ValueChanged<String> onLanguageChanged;
@@ -54,6 +67,164 @@ class _SnapShellState extends State<SnapShell> {
   int _destination = 0;
   bool _quickOpen = false;
   bool _hideAmounts = false;
+  Timer? _companionTimer;
+  bool _drainingWatch = false;
+  bool _companionRefreshPending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (SnapReminders.supported && widget.ledger != null) {
+      widget.ledger!.addListener(_queueCompanion);
+      widget.membership?.addListener(_queueCompanion);
+      SnapReminders.channel.setMethodCallHandler((call) async {
+        if (call.method == 'quickActionAvailable') await _openWidgetAction();
+        if (call.method == 'companionAvailable') _queueCompanion();
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _openWidgetAction();
+        _queueCompanion();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _companionTimer?.cancel();
+    widget.ledger?.removeListener(_queueCompanion);
+    widget.membership?.removeListener(_queueCompanion);
+    if (SnapReminders.supported) {
+      SnapReminders.channel.setMethodCallHandler(null);
+    }
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant SnapShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.dailyBudget != widget.dailyBudget ||
+        oldWidget.language != widget.language ||
+        oldWidget.showCompanionAmounts != widget.showCompanionAmounts) {
+      _queueCompanion();
+    }
+  }
+
+  void _queueCompanion() {
+    if (!mounted || !SnapReminders.supported) return;
+    _companionTimer?.cancel();
+    _companionTimer = Timer(
+      const Duration(milliseconds: 300),
+      _publishCompanion,
+    );
+  }
+
+  Future<void> _publishCompanion() async {
+    final ledger = widget.ledger;
+    if (!mounted || ledger == null) return;
+    if (_drainingWatch) {
+      _companionRefreshPending = true;
+      return;
+    }
+    final membership = widget.membership;
+    final owner = membership?.account;
+    final current = membership?.current;
+    final now = DateTime.now();
+    _drainingWatch = true;
+    try {
+      final snapshot = await ledger.read();
+      if (!mounted) return;
+      if (membership?.account != owner || membership?.current != current) {
+        _companionRefreshPending = true;
+        return;
+      }
+      final text = AppLocalizations.of(context)!;
+      final locale = Localizations.localeOf(context).toLanguageTag();
+      if (snapshot == null || owner == null || current?.isPlusAt(now) != true) {
+        await SnapReminders.channel.invokeMethod<void>(
+          'publishCompanion',
+          <String, Object>{},
+        );
+        return;
+      }
+      final expiry = current!.expiresAt;
+      final verifiedWindow = now.add(const Duration(minutes: 5));
+      final widgetWindow = now.add(const Duration(days: 1));
+      await SnapReminders.channel.invokeMethod<void>(
+        'publishCompanion',
+        companionSnapshot(
+          snapshot,
+          widget.dailyBudget,
+          text,
+          locale,
+          now,
+          owner: owner,
+          hide: !widget.showCompanionAmounts || _hideAmounts,
+          widgetAccessUntil: expiry != null && expiry.isBefore(widgetWindow)
+              ? expiry
+              : widgetWindow,
+          accessUntil: expiry != null && expiry.isBefore(verifiedWindow)
+              ? expiry
+              : verifiedWindow,
+        ),
+      );
+      final items =
+          await SnapReminders.channel.invokeListMethod<Object?>(
+            'watchDrafts',
+          ) ??
+          [];
+      for (final item in items) {
+        if (!ledger.canUsePlus || membership?.account != owner) break;
+        if (item is! Map || item.keys.any((key) => key is! String)) continue;
+        final row = Map<String, dynamic>.from(item);
+        final id = row['id'];
+        if (id is! String) continue;
+        final entry = companionOperation(row, snapshot, owner);
+        if (entry == null) continue;
+        try {
+          await ledger.record(entry);
+          await SnapReminders.channel.invokeMethod<void>('ackWatchDraft', id);
+        } on LedgerInvalid {
+          // Keep the draft if the account was archived or the ledger needs review.
+        }
+      }
+    } on PlatformException {
+      return;
+    } on MissingPluginException {
+      return;
+    } finally {
+      _drainingWatch = false;
+      if (_companionRefreshPending) {
+        _companionRefreshPending = false;
+        _queueCompanion();
+      }
+    }
+  }
+
+  Future<void> _openWidgetAction() async {
+    if (!mounted || _quickOpen) return;
+    final ledger = widget.ledger;
+    if (ledger == null) return;
+    try {
+      final kind = await SnapReminders.channel.invokeMethod<String>(
+        'takeQuickAction',
+      );
+      if (!mounted ||
+          _quickOpen ||
+          (kind != 'income' && kind != 'expense' && kind != 'menu')) {
+        return;
+      }
+      _quickOpen = true;
+      try {
+        await openLocalQuickAdd(context, ledger, initialKind: kind);
+      } finally {
+        _quickOpen = false;
+      }
+    } on PlatformException {
+      return;
+    } on MissingPluginException {
+      return;
+    }
+  }
 
   Future<void> _selectDestination(int index) async {
     if (index != _quickIndex) {
@@ -130,6 +301,9 @@ class _SnapShellState extends State<SnapShell> {
       onThemeChanged: widget.onThemeChanged,
       onLanguageChanged: widget.onLanguageChanged,
       profile: profile,
+      reminders: widget.reminders,
+      showCompanionAmounts: widget.showCompanionAmounts,
+      onCompanionAmountsChanged: widget.onCompanionAmountsChanged,
     );
     return Scaffold(
       body: SafeArea(
@@ -149,8 +323,10 @@ class _SnapShellState extends State<SnapShell> {
                     _ => LocalSection.home,
                   },
                   hideAmounts: _hideAmounts,
-                  onToggleAmounts: () =>
-                      setState(() => _hideAmounts = !_hideAmounts),
+                  onToggleAmounts: () {
+                    setState(() => _hideAmounts = !_hideAmounts);
+                    _queueCompanion();
+                  },
                   onHistory: () => _selectDestination(1),
                   onGoals: () => _selectDestination(3),
                   onPreferences: () => Navigator.of(context).push<void>(
@@ -376,6 +552,9 @@ class _Preferences extends StatelessWidget {
     required this.onThemeChanged,
     required this.onLanguageChanged,
     required this.profile,
+    this.reminders,
+    required this.showCompanionAmounts,
+    required this.onCompanionAmountsChanged,
   });
 
   static const _languages = {
@@ -393,6 +572,9 @@ class _Preferences extends StatelessWidget {
   final LocalLedger? ledger;
   final bool hideAmounts;
   final bool profile;
+  final SnapReminders? reminders;
+  final bool showCompanionAmounts;
+  final ValueChanged<bool> onCompanionAmountsChanged;
   final ThemeMode themeMode;
   final String language;
   final ValueChanged<ThemeMode> onThemeChanged;
@@ -485,6 +667,27 @@ class _Preferences extends StatelessWidget {
         ),
       ),
     ),
+    if (SnapReminders.supported)
+      Card(
+        child: SwitchListTile(
+          title: Text(text.companionShowAmounts),
+          value: showCompanionAmounts,
+          onChanged: onCompanionAmountsChanged,
+        ),
+      ),
+    if (reminders case final controller?)
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.notifications_none),
+          title: Text(text.systemReminders),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push<void>(
+            MaterialPageRoute(
+              builder: (_) => SnapRemindersPage(reminders: controller),
+            ),
+          ),
+        ),
+      ),
   ];
 
   @override

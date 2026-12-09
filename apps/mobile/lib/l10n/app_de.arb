@@ -412,5 +412,17 @@
   "goalPriorityNormal": "Normal",
   "goalPriorityLow": "Niedrig",
   "goalPaused": "Sparziel pausiert",
-  "goalFundingPlan": "{daily} täglich oder {monthly} monatlich"
+  "goalFundingPlan": "{daily} täglich oder {monthly} monatlich",
+  "goalAutoTitle": "Automatische Einzahlungen",
+  "goalAutoIncome": "Prozent der erhaltenen Einnahmen",
+  "goalAutoSalary": "Fester Betrag nach Gehaltseingang",
+  "goalAutoRound": "Einkäufe auf dieses Vielfache aufrunden",
+  "goalAutoProtected": "Mindestens auf dem Konto belassen",
+  "goalAutoDaily": "Unverbrauchtes Tagesbudget übertragen",
+  "goalAutoBeforeSalary": "Verfügbare Mittel vor Gehaltseingang übertragen",
+  "systemReminders": "Systemmitteilungen",
+  "systemReminderTime": "Erinnerungszeit",
+  "systemReminderQuiet": "Stumme Mitteilungen",
+  "systemReminderPermission": "Erlaube Mitteilungen in den Systemeinstellungen.",
+  "companionShowAmounts": "Beträge auf Widgets und Uhren anzeigen"
 }

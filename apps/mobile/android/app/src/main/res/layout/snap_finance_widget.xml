@@ -1,0 +1,25 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/snap_finance_widget"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:padding="12dp" android:orientation="vertical"
+    android:gravity="center_vertical" android:background="@drawable/snap_widget_background">
+    <TextView android:id="@+id/snap_widget_balance_label"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="@color/snap_widget_text" android:textSize="11sp" android:maxLines="1"/>
+    <TextView android:id="@+id/snap_widget_balance_amount"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="@color/snap_widget_text" android:textSize="20sp" android:textStyle="bold"
+        android:maxLines="1" android:ellipsize="end"/>
+    <TextView android:id="@+id/snap_widget_budget_label"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:paddingTop="4dp" android:textColor="@color/snap_widget_text" android:textSize="11sp"
+        android:maxLines="1" android:ellipsize="end"/>
+    <TextView android:id="@+id/snap_widget_budget_amount"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="@color/snap_widget_text" android:textSize="16sp" android:textStyle="bold"
+        android:maxLines="1" android:ellipsize="end"/>
+    <TextView android:id="@+id/snap_widget_goal_text"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:paddingTop="5dp" android:textColor="@color/snap_widget_text" android:textSize="12sp"
+        android:maxLines="1" android:ellipsize="end"/>
+</LinearLayout>

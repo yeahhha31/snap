@@ -16,6 +16,11 @@
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
+		A2DA4E200000000000000001 /* SnapQuickWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2DA4E200000000000000003; };
+		A2DA4E200000000000000002 /* SnapQuickWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = A2DA4E200000000000000004; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+
+		A2DA4E200000000000000101 /* SnapWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2DA4E200000000000000103; };
+		A2DA4E200000000000000102 /* SnapWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = A2DA4E200000000000000104; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -25,6 +30,21 @@
 			proxyType = 1;
 			remoteGlobalIDString = 97C146ED1CF9000F007C117D;
 			remoteInfo = Runner;
+		};
+		A2DA4E200000000000000005 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D;
+			proxyType = 1;
+			remoteGlobalIDString = A2DA4E20000000000000000A;
+			remoteInfo = SnapQuickWidgets;
+		};
+
+		A2DA4E200000000000000105 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D;
+			proxyType = 1;
+			remoteGlobalIDString = A2DA4E20000000000000010A;
+			remoteInfo = SnapWatch;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -37,6 +57,25 @@
 			files = (
 			);
 			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A2DA4E200000000000000006 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (A2DA4E200000000000000002, );
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
+		A2DA4E200000000000000106 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (A2DA4E200000000000000102, );
+			name = "Embed Watch Content";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
@@ -59,6 +98,13 @@
 		97C146FD1CF9000F007C117D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A2DA4E200000000000000003 /* SnapQuickWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapQuickWidgets.swift; sourceTree = "<group>"; };
+		A2DA4E200000000000000004 /* SnapQuickWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SnapQuickWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A2DA4E200000000000000007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+
+		A2DA4E200000000000000103 /* SnapWatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapWatch.swift; sourceTree = "<group>"; };
+		A2DA4E200000000000000104 /* SnapWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SnapWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A2DA4E200000000000000107 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -96,6 +142,8 @@
 		97C146E51CF9000F007C117D = {
 			isa = PBXGroup;
 			children = (
+				A2DA4E200000000000000008 /* SnapQuickWidgets */,
+				A2DA4E200000000000000108 /* SnapWatch */,
 				9740EEB11CF90186004384FC /* Flutter */,
 				97C146F01CF9000F007C117D /* Runner */,
 				97C146EF1CF9000F007C117D /* Products */,
@@ -106,6 +154,8 @@
 		97C146EF1CF9000F007C117D /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				A2DA4E200000000000000004 /* SnapQuickWidgets.appex */,
+				A2DA4E200000000000000104 /* SnapWatch.app */,
 				97C146EE1CF9000F007C117D /* Runner.app */,
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
 			);
@@ -126,6 +176,19 @@
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
 			path = Runner;
+			sourceTree = "<group>";
+		};
+		A2DA4E200000000000000008 /* SnapQuickWidgets */ = {
+			isa = PBXGroup;
+			children = (A2DA4E200000000000000003, A2DA4E200000000000000007, );
+			path = SnapQuickWidgets;
+			sourceTree = "<group>";
+		};
+
+		A2DA4E200000000000000108 /* SnapWatch */ = {
+			isa = PBXGroup;
+			children = (A2DA4E200000000000000103, A2DA4E200000000000000107, );
+			path = SnapWatch;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -157,18 +220,42 @@
 				97C146EB1CF9000F007C117D /* Frameworks */,
 				97C146EC1CF9000F007C117D /* Resources */,
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
+				A2DA4E200000000000000006 /* Embed App Extensions */,
+				A2DA4E200000000000000106 /* Embed Watch Content */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
 			);
 			buildRules = (
 			);
-			dependencies = (
-			);
+			dependencies = (A2DA4E200000000000000009, A2DA4E200000000000000109, );
 			name = Runner;
 			packageProductDependencies = (
 				78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */,
 			);
 			productName = Runner;
 			productReference = 97C146EE1CF9000F007C117D /* Runner.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A2DA4E20000000000000000A /* SnapQuickWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A2DA4E20000000000000000B;
+			buildPhases = (A2DA4E20000000000000000C, );
+			buildRules = ();
+			dependencies = ();
+			name = SnapQuickWidgets;
+			productName = SnapQuickWidgets;
+			productReference = A2DA4E200000000000000004;
+			productType = "com.apple.product-type.app-extension";
+		};
+
+		A2DA4E20000000000000010A /* SnapWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A2DA4E20000000000000010B;
+			buildPhases = (A2DA4E20000000000000010C, );
+			buildRules = ();
+			dependencies = ();
+			name = SnapWatch;
+			productName = SnapWatch;
+			productReference = A2DA4E200000000000000104;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -207,6 +294,8 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+				A2DA4E20000000000000010A /* SnapWatch */,
+				A2DA4E20000000000000000A /* SnapQuickWidgets */,
 				97C146ED1CF9000F007C117D /* Runner */,
 				331C8080294A63A400263BE5 /* RunnerTests */,
 			);
@@ -287,6 +376,19 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A2DA4E20000000000000000C /* SnapQuickWidgets Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (A2DA4E200000000000000001, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
+		A2DA4E20000000000000010C /* SnapWatch Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (A2DA4E200000000000000101, );
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -294,6 +396,17 @@
 			isa = PBXTargetDependency;
 			target = 97C146ED1CF9000F007C117D /* Runner */;
 			targetProxy = 331C8085294A63A400263BE5 /* PBXContainerItemProxy */;
+		};
+		A2DA4E200000000000000009 = {
+			isa = PBXTargetDependency;
+			target = A2DA4E20000000000000000A;
+			targetProxy = A2DA4E200000000000000005;
+		};
+
+		A2DA4E200000000000000109 = {
+			isa = PBXTargetDependency;
+			target = A2DA4E20000000000000010A;
+			targetProxy = A2DA4E200000000000000105;
 		};
 /* End PBXTargetDependency section */
 
@@ -597,6 +710,126 @@
 			};
 			name = Release;
 		};
+		A2DA4E20000000000000000D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = NO;
+				CODE_SIGN_ENTITLEMENTS = SnapQuickWidgets/SnapQuickWidgets.entitlements;
+				INFOPLIST_FILE = SnapQuickWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", );
+				MARKETING_VERSION = 0.1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yeahhha31.snapMobile.QuickWidgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A2DA4E20000000000000000E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = NO;
+				CODE_SIGN_ENTITLEMENTS = SnapQuickWidgets/SnapQuickWidgets.entitlements;
+				INFOPLIST_FILE = SnapQuickWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", );
+				MARKETING_VERSION = 0.1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yeahhha31.snapMobile.QuickWidgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		A2DA4E20000000000000000F /* Profile */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = NO;
+				CODE_SIGN_ENTITLEMENTS = SnapQuickWidgets/SnapQuickWidgets.entitlements;
+				INFOPLIST_FILE = SnapQuickWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", );
+				MARKETING_VERSION = 0.1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yeahhha31.snapMobile.QuickWidgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Profile;
+		};
+
+		A2DA4E20000000000000010D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SnapWatch/Info.plist;
+				MARKETING_VERSION = 0.1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yeahhha31.snapMobile.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+
+		A2DA4E20000000000000010E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SnapWatch/Info.plist;
+				MARKETING_VERSION = 0.1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yeahhha31.snapMobile.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+
+		A2DA4E20000000000000010F /* Profile */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 2;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SnapWatch/Info.plist;
+				MARKETING_VERSION = 0.1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yeahhha31.snapMobile.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Profile;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -627,6 +860,19 @@
 				97C147071CF9000F007C117D /* Release */,
 				249021D4217E4FDB00AE95B9 /* Profile */,
 			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A2DA4E20000000000000000B = {
+			isa = XCConfigurationList;
+			buildConfigurations = (A2DA4E20000000000000000D, A2DA4E20000000000000000E, A2DA4E20000000000000000F, );
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+
+		A2DA4E20000000000000010B = {
+			isa = XCConfigurationList;
+			buildConfigurations = (A2DA4E20000000000000010D, A2DA4E20000000000000010E, A2DA4E20000000000000010F, );
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};

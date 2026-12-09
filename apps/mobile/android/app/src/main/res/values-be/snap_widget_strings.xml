@@ -1,0 +1,6 @@
+<resources>
+    <string name="snap_widget_name">Хуткі ўвод у Snap</string>
+    <string name="snap_widget_income">Даход</string>
+    <string name="snap_widget_expense">Расход</string>
+    <string name="snap_widget_description">Адкрыць форму даходу або расходу</string>
+</resources>

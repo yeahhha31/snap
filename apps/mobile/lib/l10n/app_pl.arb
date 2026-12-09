@@ -412,5 +412,17 @@
   "goalPriorityNormal": "Zwykły",
   "goalPriorityLow": "Niski",
   "goalPaused": "Cel wstrzymany",
-  "goalFundingPlan": "{daily} dziennie lub {monthly} miesięcznie"
+  "goalFundingPlan": "{daily} dziennie lub {monthly} miesięcznie",
+  "goalAutoTitle": "Automatyczne wpłaty",
+  "goalAutoIncome": "Procent otrzymanego dochodu",
+  "goalAutoSalary": "Stała kwota po wypłacie",
+  "goalAutoRound": "Zaokrąglaj zakupy do wielokrotności",
+  "goalAutoProtected": "Zostaw co najmniej na koncie",
+  "goalAutoDaily": "Przelewaj niewykorzystany budżet dzienny",
+  "goalAutoBeforeSalary": "Przelewaj wolne środki przed wypłatą",
+  "systemReminders": "Powiadomienia systemowe",
+  "systemReminderTime": "Godzina przypomnienia",
+  "systemReminderQuiet": "Ciche powiadomienia",
+  "systemReminderPermission": "Zezwól na powiadomienia w ustawieniach urządzenia.",
+  "companionShowAmounts": "Pokazuj kwoty w widżetach i na zegarku"
 }

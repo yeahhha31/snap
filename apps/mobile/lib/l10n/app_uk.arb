@@ -412,5 +412,17 @@
   "goalPriorityNormal": "Звичайний",
   "goalPriorityLow": "Низький",
   "goalPaused": "Ціль призупинено",
-  "goalFundingPlan": "{daily} на день або {monthly} на місяць"
+  "goalFundingPlan": "{daily} на день або {monthly} на місяць",
+  "goalAutoTitle": "Автопоповнення",
+  "goalAutoIncome": "Відсоток від отриманого доходу",
+  "goalAutoSalary": "Фіксована сума після зарплати",
+  "goalAutoRound": "Округлювати покупки до кратної суми",
+  "goalAutoProtected": "Залишати на рахунку щонайменше",
+  "goalAutoDaily": "Переказувати залишок денного бюджету",
+  "goalAutoBeforeSalary": "Переказувати залишок перед зарплатою",
+  "systemReminders": "Системні сповіщення",
+  "systemReminderTime": "Час нагадування",
+  "systemReminderQuiet": "Сповіщення без звуку",
+  "systemReminderPermission": "Дозволь сповіщення в налаштуваннях пристрою.",
+  "companionShowAmounts": "Показувати суми у віджетах і на годиннику"
 }

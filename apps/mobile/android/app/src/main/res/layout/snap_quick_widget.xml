@@ -1,0 +1,15 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:gravity="center" android:orientation="horizontal"
+    android:padding="8dp" android:background="@drawable/snap_widget_background">
+    <TextView android:id="@+id/snap_widget_income"
+        android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+        android:gravity="center" android:text="@string/snap_widget_income"
+        android:textColor="@color/snap_widget_text" android:textSize="14sp"
+        android:padding="6dp" android:contentDescription="@string/snap_widget_income"/>
+    <TextView android:id="@+id/snap_widget_expense"
+        android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"
+        android:gravity="center" android:text="@string/snap_widget_expense"
+        android:textColor="@color/snap_widget_text" android:textSize="14sp"
+        android:padding="6dp" android:contentDescription="@string/snap_widget_expense"/>
+</LinearLayout>
