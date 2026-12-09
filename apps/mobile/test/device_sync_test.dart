@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:snap_mobile/auth_client.dart';
 import 'package:snap_mobile/device_sync.dart';
 import 'package:snap_mobile/local_ledger.dart';
@@ -292,4 +293,74 @@ void main() {
       isFalse,
     );
   });
+
+  final endpoint = Platform.environment['SNAP_SYNC_TEST_URL'];
+  test('two device journals converge through Snap Cloud HTTP', () async {
+    sqfliteFfiInit();
+    FlutterSecureStorage.setMockInitialValues({});
+    final auth = AuthClient(Uri.parse(endpoint!));
+    await auth.login(
+      Platform.environment['SNAP_SYNC_TEST_EMAIL']!,
+      Platform.environment['SNAP_SYNC_TEST_PASSWORD']!,
+    );
+    final key = await AesGcm.with256bits().newSecretKey();
+    final directory = await Directory.systemTemp.createTemp('snap-http-merge-');
+    OfflineJournal open(String name) => OfflineJournal.open(
+      '${directory.path}/$name.db',
+      key,
+      factory: databaseFactoryFfi,
+    );
+    final a = open('first');
+    final b = open('second');
+    final first = LocalLedger(() async => a);
+    final second = LocalLedger(() async => b);
+    final left = DeviceSync(first, auth);
+    final right = DeviceSync(second, auth);
+    addTearDown(() async {
+      left.dispose();
+      right.dispose();
+      first.dispose();
+      second.dispose();
+      await a.close();
+      await b.close();
+      await directory.delete(recursive: true);
+    });
+    await Future.wait([left.ready, right.ready]);
+    await first.createAccount({
+      'id': 'cash',
+      'name': 'Cash',
+      'currency': 'EUR',
+      'opening_minor': 3000,
+    });
+    await left.sync(enable: true);
+    await right.sync(enable: true);
+
+    const row = {
+      'kind': 'expense',
+      'account_id': 'cash',
+      'occurred_at': '2026-12-01T10:00:00Z',
+    };
+    await first.record({...row, 'client_id': 'first', 'amount_minor': 110});
+    await second.record({...row, 'client_id': 'second', 'amount_minor': 390});
+    await left.sync();
+    await right.sync();
+    await left.sync();
+    expect(left.status, CloudSyncStatus.synced);
+    expect(right.status, CloudSyncStatus.synced);
+    for (final ledger in [first, second]) {
+      final result = (await ledger.read())!;
+      expect(result.accounts.single['balance_minor'], 2500);
+      expect(
+        result.operations.map((entry) => entry['client_id']),
+        unorderedEquals(['first', 'second']),
+      );
+    }
+    final cloud = await auth.deviceSync((await auth.rememberedOwner())!);
+    expect(cloud['revision'], 3);
+    await right.sync();
+    expect(
+      (await auth.deviceSync((await auth.rememberedOwner())!))['revision'],
+      3,
+    );
+  }, skip: endpoint == null);
 }
