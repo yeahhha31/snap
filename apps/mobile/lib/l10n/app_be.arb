@@ -478,5 +478,11 @@
   "payoutMarkProcessing": "Пазначыць у апрацоўцы",
   "payoutCancel": "Скасаваць выплату",
   "payoutCancelDetails": "Адкрыты астатак будзе выключаны з чаканых выплат. Запісаныя паступленні захаваюцца.",
-  "payoutStatusLabel": "{status, select, pending {Чакаецца} processing {Апрацоўваецца} received {Атрымана} partial {Часткова атрымана} delayed {Затрымана} cancelled {Скасавана} other {—}}"
+  "payoutStatusLabel": "{status, select, pending {Чакаецца} processing {Апрацоўваецца} received {Атрымана} partial {Часткова атрымана} delayed {Затрымана} cancelled {Скасавана} other {—}}",
+  "businessCategory": "Катэгорыя",
+  "businessCategoryCustom": "Назва сваёй катэгорыі",
+  "businessCategoryEdit": "Змяніць катэгорыю",
+  "businessExpenseReport": "Выдаткі па катэгорыях",
+  "businessNoExpenses": "За гэты перыяд выдаткаў і падаткаў няма.",
+  "businessCategoryName": "{category, select, development {Распрацоўка} programmers {Аплата праграмістаў} development_tools {Codex і інструменты распрацоўкі} servers {Серверы} databases {Базы даных} storage {Аб’ектныя сховішчы} backups {Рэзервовае капіяванне} advertising {Рэклама} promotion {Прасоўванне} creators {Блогеры} staff {Супрацоўнікі} subscriptions {Падпіскі на сэрвісы} app_store {App Store Developer} google_play {Google Play Developer} legal {Юрыдычныя паслугі} accounting {Бухгалтэрыя} domain {Дамен} website {Сайт} equipment {Абсталяванне} bank_fees {Банкаўскія камісіі} tax {Падаткі} custom {Свая катэгорыя} uncategorized {Без катэгорыі} other {—}}"
 }

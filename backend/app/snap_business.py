@@ -12,19 +12,60 @@ from .snap_admin import Admin, audit
 router = APIRouter(prefix="/api/v1/admin/business", tags=["snap business"])
 
 EntryKind = Literal["revenue", "expense", "tax"]
-_FIELDS = "id, kind, currency, amount_minor, booked_on, description"
+ExpenseCategory = Literal[
+    "development",
+    "programmers",
+    "development_tools",
+    "servers",
+    "databases",
+    "storage",
+    "backups",
+    "advertising",
+    "promotion",
+    "creators",
+    "staff",
+    "subscriptions",
+    "app_store",
+    "google_play",
+    "legal",
+    "accounting",
+    "domain",
+    "website",
+    "equipment",
+    "bank_fees",
+    "custom",
+]
+ReportCategory = ExpenseCategory | Literal["tax", "uncategorized"]
+_FIELDS = "id, kind, currency, amount_minor, booked_on, description, expense_category, custom_category"
 _PAGE_SIZE = 50
 
 
-class BusinessEntry(BaseModel):
+class ExpenseClassification(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
+    expense_category: ExpenseCategory | None = None
+    custom_category: str | None = Field(default=None, min_length=1, max_length=60)
+
+    @model_validator(mode="after")
+    def valid_category(self):
+        if (self.expense_category == "custom") != (self.custom_category is not None):
+            raise ValueError("A custom label belongs to a custom category")
+        return self
+
+
+class BusinessEntry(ExpenseClassification):
     id: UUID
     kind: EntryKind
     currency: str = Field(pattern=r"^[A-Z]{3}$")
     amount_minor: PositiveMinor
     booked_on: date
     description: str = Field(min_length=1, max_length=160)
+
+    @model_validator(mode="after")
+    def category_on_expense(self):
+        if self.expense_category is not None and self.kind != "expense":
+            raise ValueError("Only expenses have an editable category")
+        return self
 
 
 class BusinessWindow(BaseModel):
@@ -39,6 +80,28 @@ class BusinessWindow(BaseModel):
         if self.through < self.since:
             raise ValueError("Invalid reporting period")
         return self
+
+
+class BusinessReportWindow(BusinessWindow):
+    expense_category: ReportCategory | None = None
+    expense_currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
+    custom_category: str | None = Field(default=None, min_length=1, max_length=60)
+
+    @model_validator(mode="after")
+    def valid_filter(self):
+        if self.custom_category is not None and self.expense_category != "custom":
+            raise ValueError("A custom label belongs to a custom category")
+        if self.expense_currency is not None and self.expense_category is None:
+            raise ValueError("An expense currency filter requires a category")
+        return self
+
+
+class ExpenseTotals(BaseModel):
+    currency: str
+    category: ReportCategory
+    custom_category: str | None
+    amount_minor: str
+    count: int
 
 
 class CurrencyTotals(BaseModel):
@@ -85,15 +148,16 @@ class BusinessOverview(BaseModel):
     totals: list[CurrencyTotals]
     has_more: bool
     payouts: list[PayoutTotals]
+    expense_categories: list[ExpenseTotals]
 
 
 def entry_row(row) -> BusinessEntry:
-    return BusinessEntry(**dict(zip(BusinessEntry.model_fields, row, strict=True)))
+    return BusinessEntry(**dict(zip(_FIELDS.split(", "), row, strict=True)))
 
 
-@router.post("/overview")
+@router.post("/overview", response_model_exclude_none=True)
 def business_overview(
-    window: BusinessWindow, _admin: Admin, response: Response
+    window: BusinessReportWindow, _admin: Admin, response: Response
 ) -> BusinessOverview:
     response.headers["Cache-Control"] = "no-store"
     with psycopg.connect(connect_timeout=3) as db:
@@ -110,14 +174,43 @@ def business_overview(
             """,
             (window.since, window.through),
         ).fetchall()
+        categories = db.execute(
+            """
+            SELECT currency, CASE WHEN kind = 'tax' THEN 'tax'
+                          ELSE COALESCE(expense_category, 'uncategorized') END AS category,
+                   custom_category, sum(amount_minor), count(*)
+            FROM snap_business_entry
+            WHERE voided_at IS NULL AND booked_on BETWEEN %s AND %s
+              AND kind IN ('expense', 'tax')
+            GROUP BY currency, category, custom_category
+            ORDER BY currency, sum(amount_minor) DESC, category, custom_category
+            """,
+            (window.since, window.through),
+        ).fetchall()
+        category = window.expense_category
+        entry_filter = ""
+        params = ()
+        if category == "tax":
+            entry_filter = "AND kind = 'tax'"
+        elif category == "uncategorized":
+            entry_filter = "AND kind = 'expense' AND expense_category IS NULL"
+        elif category is not None:
+            entry_filter = "AND kind = 'expense' AND expense_category = %s"
+            params = (category,)
+            if window.custom_category is not None:
+                entry_filter += " AND custom_category = %s"
+                params += (window.custom_category,)
+        if window.expense_currency is not None:
+            entry_filter += " AND currency = %s"
+            params += (window.expense_currency,)
         entries = db.execute(
             f"""
             SELECT {_FIELDS} FROM snap_business_entry
-            WHERE voided_at IS NULL AND booked_on BETWEEN %s AND %s
+            WHERE voided_at IS NULL AND booked_on BETWEEN %s AND %s {entry_filter}
             ORDER BY booked_on DESC, created_at DESC, id DESC
             LIMIT %s OFFSET %s
             """,
-            (window.since, window.through, _PAGE_SIZE + 1, window.offset),
+            (window.since, window.through, *params, _PAGE_SIZE + 1, window.offset),
         ).fetchall()
         payouts = read_payout_totals(db, window.since, window.through)
 
@@ -135,10 +228,20 @@ def business_overview(
         ],
         has_more=len(entries) > _PAGE_SIZE,
         payouts=payouts,
+        expense_categories=[
+            ExpenseTotals(
+                currency=currency,
+                category=category,
+                custom_category=custom,
+                amount_minor=str(amount),
+                count=count,
+            )
+            for currency, category, custom, amount, count in categories
+        ],
     )
 
 
-@router.post("/entries", status_code=201)
+@router.post("/entries", status_code=201, response_model_exclude_none=True)
 def record_business_entry(
     entry: BusinessEntry, admin: Admin, response: Response
 ) -> BusinessEntry:
@@ -147,8 +250,8 @@ def record_business_entry(
         row = db.execute(
             f"""
             INSERT INTO snap_business_entry
-                (id, kind, currency, amount_minor, booked_on, description, created_by)
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
+                ({_FIELDS}, created_by)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (id) DO NOTHING
             RETURNING {_FIELDS}
             """,
@@ -159,6 +262,8 @@ def record_business_entry(
                 entry.amount_minor,
                 entry.booked_on,
                 entry.description,
+                entry.expense_category,
+                entry.custom_category,
                 admin,
             ),
         ).fetchone()
@@ -169,13 +274,51 @@ def record_business_entry(
             f"SELECT {_FIELDS}, voided_at FROM snap_business_entry WHERE id = %s",
             (entry.id,),
         ).fetchone()
-        if (
-            previous is None
-            or previous[-1] is not None
-            or entry_row(previous[:-1]) != entry
-        ):
+        if previous is None or previous[-1] is not None:
             raise HTTPException(409, "Business entry identifier already used")
-        return entry
+        existing = entry_row(previous[:-1])
+        editable = {"expense_category", "custom_category"}
+        if existing.model_dump(exclude=editable) != entry.model_dump(exclude=editable):
+            raise HTTPException(409, "Business entry identifier already used")
+        return existing
+
+
+@router.put("/entries/{entry_id}/category", response_model_exclude_none=True)
+def categorize_business_expense(
+    entry_id: UUID, change: ExpenseClassification, admin: Admin, response: Response
+) -> BusinessEntry:
+    response.headers["Cache-Control"] = "no-store"
+    with psycopg.connect(connect_timeout=3) as db:
+        row = db.execute(
+            f"""
+            SELECT {_FIELDS} FROM snap_business_entry
+            WHERE id = %s AND kind = 'expense' AND voided_at IS NULL FOR UPDATE
+            """,
+            (entry_id,),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(404, "Active business expense not found")
+        old = entry_row(row)
+        if (old.expense_category, old.custom_category) == (
+            change.expense_category,
+            change.custom_category,
+        ):
+            return old
+        updated = db.execute(
+            f"""
+            UPDATE snap_business_entry SET expense_category = %s, custom_category = %s
+            WHERE id = %s RETURNING {_FIELDS}
+            """,
+            (change.expense_category, change.custom_category, entry_id),
+        ).fetchone()
+        audit(
+            db,
+            admin,
+            "business.expense.category",
+            entry_id,
+            {"from": old.expense_category, "to": change.expense_category},
+        )
+        return entry_row(updated)
 
 
 @router.delete("/entries/{entry_id}", status_code=204)

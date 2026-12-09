@@ -478,5 +478,11 @@
   "payoutMarkProcessing": "Oznacz jako w trakcie",
   "payoutCancel": "Anuluj wypłatę",
   "payoutCancelDetails": "Pozostała kwota zostanie usunięta z oczekiwanych wypłat. Zapisane wpływy pozostaną.",
-  "payoutStatusLabel": "{status, select, pending {Oczekuje} processing {W trakcie} received {Otrzymano} partial {Otrzymano częściowo} delayed {Opóźniona} cancelled {Anulowana} other {—}}"
+  "payoutStatusLabel": "{status, select, pending {Oczekuje} processing {W trakcie} received {Otrzymano} partial {Otrzymano częściowo} delayed {Opóźniona} cancelled {Anulowana} other {—}}",
+  "businessCategory": "Kategoria",
+  "businessCategoryCustom": "Nazwa własnej kategorii",
+  "businessCategoryEdit": "Zmień kategorię",
+  "businessExpenseReport": "Wydatki według kategorii",
+  "businessNoExpenses": "Brak wydatków i podatków w tym okresie.",
+  "businessCategoryName": "{category, select, development {Rozwój} programmers {Wynagrodzenia programistów} development_tools {Codex i narzędzia programistyczne} servers {Serwery} databases {Bazy danych} storage {Pamięć obiektowa} backups {Kopie zapasowe} advertising {Reklama} promotion {Promocja} creators {Twórcy} staff {Pracownicy} subscriptions {Subskrypcje usług} app_store {App Store Developer} google_play {Google Play Developer} legal {Usługi prawne} accounting {Księgowość} domain {Domena} website {Strona} equipment {Sprzęt} bank_fees {Opłaty bankowe} tax {Podatki} custom {Własna kategoria} uncategorized {Bez kategorii} other {—}}"
 }

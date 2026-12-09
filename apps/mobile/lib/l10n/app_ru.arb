@@ -478,5 +478,11 @@
   "payoutMarkProcessing": "Отметить как обрабатываемую",
   "payoutCancel": "Отменить выплату",
   "payoutCancelDetails": "Непогашенный остаток будет исключён из ожидаемых выплат. Записанные поступления сохранятся.",
-  "payoutStatusLabel": "{status, select, pending {Ожидается} processing {Обрабатывается} received {Получено} partial {Частично получено} delayed {Задержано} cancelled {Отменено} other {—}}"
+  "payoutStatusLabel": "{status, select, pending {Ожидается} processing {Обрабатывается} received {Получено} partial {Частично получено} delayed {Задержано} cancelled {Отменено} other {—}}",
+  "businessCategory": "Категория",
+  "businessCategoryCustom": "Название своей категории",
+  "businessCategoryEdit": "Изменить категорию",
+  "businessExpenseReport": "Расходы по категориям",
+  "businessNoExpenses": "За этот период расходов и налогов нет.",
+  "businessCategoryName": "{category, select, development {Разработка} programmers {Оплата программистов} development_tools {Codex и инструменты разработки} servers {Серверы} databases {Базы данных} storage {Объектные хранилища} backups {Резервное копирование} advertising {Реклама} promotion {Продвижение} creators {Блогеры} staff {Сотрудники} subscriptions {Подписки сервисов} app_store {App Store Developer} google_play {Google Play Developer} legal {Юридические услуги} accounting {Бухгалтерия} domain {Домен} website {Сайт} equipment {Оборудование} bank_fees {Банковские комиссии} tax {Налоги} custom {Своя категория} uncategorized {Без категории} other {—}}"
 }

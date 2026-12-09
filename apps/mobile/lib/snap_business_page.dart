@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'advanced_activity.dart';
 import 'auth_client.dart';
+import 'business_expense_category.dart';
 import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
 import 'snap_business_payouts.dart';
@@ -37,6 +38,7 @@ class SnapBusinessPage extends StatefulWidget {
 }
 
 class _SnapBusinessPageState extends State<SnapBusinessPage> {
+  final _expenseReportController = ExpansibleController();
   ActivityPeriod _period = ActivityPeriod.month;
   DateTimeRange? _custom;
   Map<String, dynamic>? _overview;
@@ -44,6 +46,7 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
   bool _failed = false;
   int _offset = 0;
   bool _showPayouts = false;
+  ({String code, String? custom, String currency})? _expenseFilter;
 
   ActivityWindow get _window {
     final range = _custom;
@@ -57,6 +60,12 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _expenseReportController.dispose();
+    super.dispose();
   }
 
   Future<void> _perform(Future<void> Function() action) async {
@@ -83,12 +92,18 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
 
   Future<void> _read(int offset) async {
     final window = _window;
+    final filter = _expenseFilter;
     final result = await widget.request(
       'business/overview',
       payload: {
         'since': businessDate(window.from),
         'through': businessDate(window.through),
         'offset': offset,
+        if (filter != null) ...{
+          'expense_category': filter.code,
+          'expense_currency': filter.currency,
+          if (filter.custom != null) 'custom_category': filter.custom,
+        },
       },
     );
     if (!mounted) return;
@@ -126,6 +141,22 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
       ),
     );
     if (saved == true && mounted) await _load();
+  }
+
+  Future<void> _editCategory(Map<String, dynamic> row) async {
+    final category = await chooseBusinessCategory(context, (
+      code: row['expense_category'] as String?,
+      custom: row['custom_category'] as String?,
+    ));
+    if (category == null || !mounted) return;
+    await _perform(() async {
+      await widget.request(
+        'business/entries/${row['id']}/category',
+        method: 'PUT',
+        payload: expenseCategoryPayload(category),
+      );
+      if (mounted) await _read(0);
+    });
   }
 
   Future<void> _void(Map<String, dynamic> row, AppLocalizations text) async {
@@ -237,12 +268,31 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
           if (totals != null)
             for (final total in totals) _summary(total, text, locale),
           _payoutSummary(text, locale),
+          _expenseReport(text, locale),
           const SizedBox(height: snapCardGap),
           FilledButton.icon(
             onPressed: _busy ? null : _record,
             icon: const Icon(Icons.add),
             label: Text(text.businessAdd),
           ),
+          if (_expenseFilter case final filter?) ...[
+            const SizedBox(height: snapCardGap),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: InputChip(
+                label: Text(
+                  '${businessCategoryLabel(text, filter.code, filter.custom)} · ${filter.currency}',
+                ),
+                onDeleted: _busy
+                    ? null
+                    : () {
+                        _expenseFilter = null;
+                        _load();
+                      },
+              ),
+            ),
+            if (!_busy && rows.isEmpty) Text(text.businessEmpty),
+          ],
           if (rows.isNotEmpty) ...[
             const SizedBox(height: 18),
             Text(text.businessEntries, style: theme.textTheme.titleLarge),
@@ -255,6 +305,12 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
                       _BusinessKind.values
                           .byName(row['kind'] as String)
                           .label(text),
+                      if (row['kind'] == 'expense')
+                        businessCategoryLabel(
+                          text,
+                          row['expense_category'] as String?,
+                          row['custom_category'] as String?,
+                        ),
                       dates.format(DateTime.parse(row['booked_on'] as String)),
                       formatMoney(
                         row['amount_minor'] as int,
@@ -263,11 +319,32 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
                       ),
                     ].join(' · '),
                   ),
-                  trailing: IconButton(
-                    tooltip: text.businessVoid,
-                    icon: const Icon(Icons.remove_circle_outline),
-                    onPressed: _busy ? null : () => _void(row, text),
-                  ),
+                  trailing: row['kind'] == 'expense'
+                      ? PopupMenuButton<String>(
+                          enabled: !_busy,
+                          onSelected: (action) {
+                            if (action == 'category') {
+                              _editCategory(row);
+                            } else {
+                              _void(row, text);
+                            }
+                          },
+                          itemBuilder: (context) => [
+                            PopupMenuItem(
+                              value: 'category',
+                              child: Text(text.businessCategoryEdit),
+                            ),
+                            PopupMenuItem(
+                              value: 'void',
+                              child: Text(text.businessVoid),
+                            ),
+                          ],
+                        )
+                      : IconButton(
+                          tooltip: text.businessVoid,
+                          icon: const Icon(Icons.remove_circle_outline),
+                          onPressed: _busy ? null : () => _void(row, text),
+                        ),
                 ),
               ),
             if (_offset > 0 || _overview?['has_more'] == true)
@@ -292,6 +369,58 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
                 ],
               ),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _expenseReport(AppLocalizations text, String locale) {
+    final categories = (_overview?['expense_categories'] as List?)
+        ?.cast<Map<String, dynamic>>();
+    final totals = <String, BigInt>{};
+    for (final item in categories ?? const <Map<String, dynamic>>[]) {
+      final currency = item['currency'] as String;
+      final amount = BigInt.parse(item['amount_minor'] as String);
+      totals.update(currency, (sum) => sum + amount, ifAbsent: () => amount);
+    }
+    return Card(
+      child: ExpansionTile(
+        controller: _expenseReportController,
+        leading: const Icon(Icons.donut_large_outlined),
+        title: Text(text.businessExpenseReport),
+        children: [
+          if (categories == null || categories.isEmpty)
+            ListTile(title: Text(text.businessNoExpenses)),
+          for (final item in categories ?? const <Map<String, dynamic>>[])
+            Builder(
+              builder: (context) {
+                final currency = item['currency'] as String;
+                final category = item['category'] as String;
+                final custom = item['custom_category'] as String?;
+                final amount = BigInt.parse(item['amount_minor'] as String);
+                return ListTile(
+                  title: Text(businessCategoryLabel(text, category, custom)),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 5),
+                    child: LinearProgressIndicator(
+                      value: amount.toDouble() / totals[currency]!.toDouble(),
+                    ),
+                  ),
+                  trailing: Text(formatExactMoney(amount, currency, locale)),
+                  onTap: _busy
+                      ? null
+                      : () {
+                          _expenseFilter = (
+                            code: category,
+                            custom: custom,
+                            currency: currency,
+                          );
+                          _expenseReportController.collapse();
+                          _load();
+                        },
+                );
+              },
+            ),
         ],
       ),
     );
@@ -390,6 +519,8 @@ class _BusinessEntryDialogState extends State<_BusinessEntryDialog> {
   final _description = TextEditingController();
   final _currency = TextEditingController(text: 'USD');
   final _amount = TextEditingController();
+  final _customCategory = TextEditingController();
+  String? _category;
   final _id = newLedgerId();
   late DateTime _date = widget.date;
   _BusinessKind _kind = _BusinessKind.revenue;
@@ -403,6 +534,7 @@ class _BusinessEntryDialogState extends State<_BusinessEntryDialog> {
     _description.dispose();
     _currency.dispose();
     _amount.dispose();
+    _customCategory.dispose();
     super.dispose();
   }
 
@@ -422,6 +554,11 @@ class _BusinessEntryDialogState extends State<_BusinessEntryDialog> {
           'amount_minor': minorUnits(_amount.text, _currencyCode),
           'booked_on': businessDate(_date),
           'description': _description.text.trim(),
+          if (_kind == _BusinessKind.expense)
+            ...expenseCategoryPayload((
+              code: _category,
+              custom: _customCategory.text,
+            )),
         },
       );
       if (mounted) Navigator.pop(context, true);
@@ -465,6 +602,13 @@ class _BusinessEntryDialogState extends State<_BusinessEntryDialog> {
                 ],
                 onChanged: (value) => setState(() => _kind = value!),
               ),
+              if (_kind == _BusinessKind.expense)
+                BusinessCategoryField(
+                  code: _category,
+                  custom: _customCategory,
+                  enabled: !_busy,
+                  onChanged: (value) => setState(() => _category = value),
+                ),
               TextFormField(
                 controller: _description,
                 maxLength: 160,

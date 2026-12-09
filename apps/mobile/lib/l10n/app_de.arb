@@ -478,5 +478,11 @@
   "payoutMarkProcessing": "Als in Bearbeitung markieren",
   "payoutCancel": "Auszahlung stornieren",
   "payoutCancelDetails": "Der offene Betrag wird aus den erwarteten Auszahlungen entfernt. Erfasste Eingänge bleiben erhalten.",
-  "payoutStatusLabel": "{status, select, pending {Ausstehend} processing {In Bearbeitung} received {Eingegangen} partial {Teilweise eingegangen} delayed {Verspätet} cancelled {Storniert} other {—}}"
+  "payoutStatusLabel": "{status, select, pending {Ausstehend} processing {In Bearbeitung} received {Eingegangen} partial {Teilweise eingegangen} delayed {Verspätet} cancelled {Storniert} other {—}}",
+  "businessCategory": "Kategorie",
+  "businessCategoryCustom": "Name der eigenen Kategorie",
+  "businessCategoryEdit": "Kategorie ändern",
+  "businessExpenseReport": "Ausgaben nach Kategorie",
+  "businessNoExpenses": "Für diesen Zeitraum gibt es keine Ausgaben oder Steuern.",
+  "businessCategoryName": "{category, select, development {Entwicklung} programmers {Programmierer} development_tools {Codex und Entwicklungswerkzeuge} servers {Server} databases {Datenbanken} storage {Objektspeicher} backups {Backups} advertising {Werbung} promotion {Marketing} creators {Content-Creator} staff {Mitarbeitende} subscriptions {Dienstabonnements} app_store {App Store Developer} google_play {Google Play Developer} legal {Rechtsberatung} accounting {Buchhaltung} domain {Domain} website {Website} equipment {Ausrüstung} bank_fees {Bankgebühren} tax {Steuern} custom {Eigene Kategorie} uncategorized {Ohne Kategorie} other {—}}"
 }

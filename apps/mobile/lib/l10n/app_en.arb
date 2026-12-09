@@ -631,5 +631,18 @@
         "type": "String"
       }
     }
+  },
+  "businessCategory": "Category",
+  "businessCategoryCustom": "Custom category name",
+  "businessCategoryEdit": "Change category",
+  "businessExpenseReport": "Expenses by category",
+  "businessNoExpenses": "No expenses or taxes for this period.",
+  "businessCategoryName": "{category, select, development {Development} programmers {Programmers} development_tools {Codex and development tools} servers {Servers} databases {Databases} storage {Object storage} backups {Backups} advertising {Advertising} promotion {Promotion} creators {Creators} staff {Staff} subscriptions {Service subscriptions} app_store {App Store Developer} google_play {Google Play Developer} legal {Legal services} accounting {Accounting} domain {Domain} website {Website} equipment {Equipment} bank_fees {Bank fees} tax {Taxes} custom {Custom category} uncategorized {Uncategorized} other {—}}",
+  "@businessCategoryName": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
   }
 }

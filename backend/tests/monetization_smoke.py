@@ -21,6 +21,7 @@ if (project, api) not in {
     ("snap-plus-check-targeting", "http://127.0.0.1:18082"),
     ("snap-plus-check-owners", "http://127.0.0.1:18083"),
     ("snap-plus-check-payouts", "http://127.0.0.1:18084"),
+    ("snap-plus-check-expenses", "http://127.0.0.1:18085"),
 }:
     raise SystemExit(
         "Use an isolated Snap Plus test project on its assigned loopback port."
@@ -195,6 +196,68 @@ for currency, key, delta in [
         business_total(before_business, currency, key) + delta
     )
 project_expense = next(row for row in business_rows if row["kind"] == "expense")
+category_path = f"{business_api}/entries/{project_expense['id']}/category"
+call(
+    category_path,
+    target,
+    admin=admin,
+    method="PUT",
+    body={"expense_category": "servers"},
+    status=403,
+)
+call(
+    category_path,
+    who,
+    admin=admin,
+    method="PUT",
+    body={"expense_category": "custom"},
+    status=422,
+)
+call(
+    business_api + "/entries",
+    who,
+    admin=admin,
+    body={**business_rows[0], "expense_category": "servers"},
+    status=422,
+)
+change = {"expense_category": "custom", "custom_category": "  Test hosting  "}
+expected_change = {**project_expense, **change, "custom_category": "Test hosting"}
+assert (
+    call(category_path, who, admin=admin, method="PUT", body=change) == expected_change
+)
+assert (
+    call(category_path, who, admin=admin, method="PUT", body=change) == expected_change
+)
+assert (
+    call(business_api + "/entries", who, admin=admin, body=project_expense, status=201)
+    == expected_change
+)
+filtered = call(
+    business_api + "/overview",
+    who,
+    admin=admin,
+    body={
+        **business_window,
+        "expense_category": "custom",
+        "custom_category": "Test hosting",
+        "expense_currency": "USD",
+    },
+)
+assert filtered["items"] == [expected_change]
+assert filtered["totals"] == business["totals"]
+assert {
+    "currency": "USD",
+    "category": "custom",
+    "custom_category": "Test hosting",
+    "amount_minor": "5001",
+    "count": 1,
+} in filtered["expense_categories"]
+assert {
+    "currency": "USD",
+    "category": "tax",
+    "amount_minor": "123",
+    "count": 1,
+} in filtered["expense_categories"]
 delete_path = f"{business_api}/entries/{project_expense['id']}"
 call(delete_path, who, admin=admin, method="DELETE", status=204)
 call(delete_path, who, admin=admin, method="DELETE", status=204)
@@ -211,6 +274,7 @@ after_business = call(
     business_api + "/overview", who, admin=admin, body=business_window
 )
 assert after_business["totals"] == before_business["totals"]
+assert after_business["expense_categories"] == before_business["expense_categories"]
 
 
 payout_api = business_api + "/payouts"
