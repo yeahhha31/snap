@@ -1,7 +1,9 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:snap_mobile/goal_artwork.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test(
     'goal progress clamps to the part of the artwork that can be revealed',
     () {
@@ -17,5 +19,14 @@ void main() {
     expect(GoalModel.fromId(null), isNull);
     expect(GoalModel.fromId('future-model'), isNull);
     expect(GoalModel.fromId('porsche-911-gt3-rs'), GoalModel.porsche);
+  });
+
+  test('every catalogue image is available in Flutter assets', () async {
+    for (final model in GoalModel.values) {
+      for (final covered in [true, false]) {
+        final image = await rootBundle.load(model.asset(covered: covered));
+        expect(image.lengthInBytes, greaterThan(0));
+      }
+    }
   });
 }

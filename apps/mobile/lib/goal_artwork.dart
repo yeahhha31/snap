@@ -19,6 +19,9 @@ enum GoalModel {
   String label(AppLocalizations text) =>
       this == GoalModel.villa ? text.goalModelVilla : title;
 
+  String asset({required bool covered}) =>
+      'assets/goals/$id${covered ? '-covered' : ''}.jpg';
+
   static GoalModel? fromId(Object? id) =>
       values.where((model) => model.id == id).firstOrNull;
 }
@@ -43,16 +46,12 @@ class GoalArtwork extends StatelessWidget {
             ? Duration.zero
             : const Duration(milliseconds: 450),
         curve: Curves.easeOutCubic,
-        child: Image.asset('assets/goals/${model.id}.jpg', fit: BoxFit.cover),
-        builder: (context, visible, artwork) => Stack(
+        builder: (context, visible, _) => Stack(
           fit: StackFit.expand,
           children: [
-            Image.asset(
-              'assets/goals/${model.id}-covered.jpg',
-              fit: BoxFit.cover,
-            ),
+            if (visible < 1) _image(covered: true),
             if (visible >= 1)
-              artwork!
+              _image(covered: false)
             else if (visible > 0)
               ShaderMask(
                 blendMode: BlendMode.dstIn,
@@ -70,11 +69,20 @@ class GoalArtwork extends StatelessWidget {
                     1,
                   ],
                 ).createShader(bounds),
-                child: artwork!,
+                child: _image(covered: false),
               ),
           ],
         ),
       ),
+    ),
+  );
+
+  Widget _image({required bool covered}) => Image.asset(
+    model.asset(covered: covered),
+    fit: BoxFit.cover,
+    errorBuilder: (context, error, stackTrace) => ColoredBox(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: const Center(child: Icon(Icons.savings_outlined, size: 36)),
     ),
   );
 }
