@@ -448,5 +448,66 @@
   "debtPayoffDate": "Estimated payoff",
   "debtRateStartsAt": "From payment number",
   "debtAddRateChange": "Add rate change",
-  "debtDeferSchedule": "Defer schedule"
+  "debtDeferSchedule": "Defer schedule",
+  "paymentAutomatic": "Record payment automatically",
+  "paymentReminder": "Reminder",
+  "paymentReminderOff": "Off",
+  "paymentReminderSameDay": "On the due date",
+  "paymentReminderBefore": "{days} days before",
+  "paymentNotifyOnCompletion": "Notify when recorded in Snap",
+  "paymentVariable": "Variable amount",
+  "paymentPendingFunds": "Waiting for sufficient funds",
+  "paymentReminderReady": "Payment reminder",
+  "paymentAutoRecorded": "Recorded automatically",
+  "paymentRecorded": "Payment recorded",
+  "paymentPostpone": "Postpone payment",
+  "paymentCancel": "Cancel payment",
+  "paymentCancelled": "Cancelled",
+  "paymentThisMonth": "Due through the end of the month",
+  "paymentAddButton": "Add",
+  "@paymentReminderBefore": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "subscriptionsTitle": "Subscriptions",
+  "subscriptionsMonthly": "Estimated per month",
+  "subscriptionsAnnual": "{amount} per year",
+  "subscriptionsEmpty": "Add and track subscriptions here.",
+  "subscriptionsAdd": "Add subscription",
+  "subscriptionsTrialEnds": "Trial ends",
+  "subscriptionsTrialReminder": "Trial ending soon",
+  "subscriptionsService": "Service",
+  "subscriptionsRenewal": "Renewal date",
+  "subscriptionsManagement": "Management link",
+  "subscriptionsCopyLink": "Copy management link",
+  "subscriptionsPriceHistory": "Price history",
+  "subscriptionsAnnualSavings": "Estimated annual savings in Snap: {amount}",
+  "incomeThisMonth": "Income this month",
+  "@subscriptionsAnnual": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@subscriptionsAnnualSavings": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "financeCalendarTitle": "Financial calendar",
+  "financeCalendarDay": "Day",
+  "financeCalendarWeek": "Week",
+  "financeCalendarMonth": "Month",
+  "financeCalendarPrevious": "Previous period",
+  "financeCalendarNext": "Next period",
+  "financeCalendarEmpty": "No events in this period",
+  "financeCalendarChoose": "Choose another period to see events.",
+  "financeCalendarToday": "Today",
+  "financeCalendarActual": "Recorded"
 }

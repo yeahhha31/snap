@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'debt.dart';
+import 'subscription_details.dart';
 
 enum PaymentPeriod {
   once,
@@ -28,7 +29,7 @@ enum PaymentCategory {
   other,
 }
 
-enum PaymentAction { confirm, skip }
+enum PaymentAction { confirm, skip, postpone, cancel }
 
 DateTime calendarDay(DateTime date) =>
     DateTime.utc(date.year, date.month, date.day);
@@ -48,6 +49,13 @@ class PlannedPayment {
     this.requiredPayment = true,
     this.includeInBudget = true,
     this.archived = false,
+    this.automatic = false,
+    this.variableAmount = false,
+    this.notifyOnCompletion = false,
+    this.reminderDays,
+    this.waitingForFunds = false,
+    this.cancelled = false,
+    this.subscription,
     this.revision = 0,
   });
 
@@ -67,6 +75,17 @@ class PlannedPayment {
     requiredPayment: row['required'] as bool,
     includeInBudget: row['include_in_budget'] as bool,
     archived: row['archived'] as bool,
+    automatic: row['automatic'] == true,
+    variableAmount: row['variable_amount'] == true,
+    notifyOnCompletion: row['notify_on_completion'] == true,
+    reminderDays: row['reminder_days'] as int?,
+    waitingForFunds: row['waiting_for_funds'] == true,
+    cancelled: row['cancelled'] == true,
+    subscription: row['subscription'] == null
+        ? null
+        : SubscriptionDetails.fromJson(
+            row['subscription'] as Map<String, dynamic>,
+          ),
     revision: row['revision'] as int,
   );
 
@@ -83,6 +102,13 @@ class PlannedPayment {
   final bool requiredPayment;
   final bool includeInBudget;
   final bool archived;
+  final bool automatic;
+  final bool variableAmount;
+  final bool notifyOnCompletion;
+  final int? reminderDays;
+  final bool waitingForFunds;
+  final bool cancelled;
+  final SubscriptionDetails? subscription;
   final int revision;
 
   Map<String, dynamic> toJson() => {
@@ -100,25 +126,55 @@ class PlannedPayment {
     'include_in_budget': includeInBudget,
     'archived': archived,
     'revision': revision,
+    if (automatic) 'automatic': true,
+    if (variableAmount) 'variable_amount': true,
+    if (notifyOnCompletion) 'notify_on_completion': true,
+    if (reminderDays != null) 'reminder_days': reminderDays,
+    if (waitingForFunds) 'waiting_for_funds': true,
+    if (cancelled) 'cancelled': true,
+    if (subscription case final details?) 'subscription': details.toJson(),
   };
 
-  PlannedPayment copyWith({DateTime? due, bool? archived, int? revision}) =>
-      PlannedPayment(
-        id: id,
-        name: name,
-        accountId: accountId,
-        amountMinor: amountMinor,
-        due: due ?? this.due,
-        anchorDay: anchorDay,
-        period: period,
-        intervalDays: intervalDays,
-        category: category,
-        paused: paused,
-        requiredPayment: requiredPayment,
-        includeInBudget: includeInBudget,
-        archived: archived ?? this.archived,
-        revision: revision ?? this.revision,
-      );
+  PlannedPayment copyWith({
+    DateTime? due,
+    bool? archived,
+    int? revision,
+    bool? waitingForFunds,
+    bool? cancelled,
+    SubscriptionDetails? subscription,
+  }) => PlannedPayment(
+    id: id,
+    name: name,
+    accountId: accountId,
+    amountMinor: amountMinor,
+    due: due ?? this.due,
+    anchorDay: anchorDay,
+    period: period,
+    intervalDays: intervalDays,
+    category: category,
+    paused: paused,
+    requiredPayment: requiredPayment,
+    includeInBudget: includeInBudget,
+    archived: archived ?? this.archived,
+    automatic: automatic,
+    variableAmount: variableAmount,
+    notifyOnCompletion: notifyOnCompletion,
+    reminderDays: reminderDays,
+    waitingForFunds: waitingForFunds ?? this.waitingForFunds,
+    cancelled: cancelled ?? this.cancelled,
+    subscription: subscription ?? this.subscription,
+    revision: revision ?? this.revision,
+  );
+
+  BigInt estimatedAnnualCost() {
+    final amount = BigInt.from(amountMinor);
+    if (_days > 0) {
+      final interval = BigInt.from(_days);
+      return (amount * BigInt.from(365) * BigInt.two + interval) ~/
+          (interval * BigInt.two);
+    }
+    return _months == 0 ? amount : amount * BigInt.from(12 ~/ _months);
+  }
 
   int get _days => switch (period) {
     PaymentPeriod.daily => 1,
@@ -142,12 +198,66 @@ class PlannedPayment {
   }
 
   PlannedPayment advance() => switch (period) {
-    PaymentPeriod.once => copyWith(archived: true, revision: revision + 1),
+    PaymentPeriod.once => copyWith(
+      archived: true,
+      revision: revision + 1,
+      waitingForFunds: false,
+    ),
     _ => copyWith(
       due: _days == 0 ? _afterMonths(_months) : due.add(Duration(days: _days)),
       revision: revision + 1,
+      waitingForFunds: false,
     ),
   };
+
+  bool shouldRecordOn(DateTime day) =>
+      automatic &&
+      !variableAmount &&
+      !archived &&
+      !paused &&
+      (due == day || (waitingForFunds && !due.isAfter(day)));
+
+  bool shouldRemindOn(DateTime day) =>
+      !archived &&
+      !paused &&
+      reminderDays != null &&
+      !day.isBefore(due.subtract(Duration(days: reminderDays!)));
+
+  Iterable<DateTime> datesInRange(DateTime from, DateTime through) sync* {
+    if (archived ||
+        paused ||
+        due.isAfter(through) ||
+        (period == PaymentPeriod.custom && intervalDays < 1)) {
+      return;
+    }
+    if (period == PaymentPeriod.once) {
+      if (!due.isBefore(from)) yield due;
+      return;
+    }
+    final days = _days;
+    if (days > 0) {
+      final difference = from.difference(due).inDays;
+      final offset = difference <= 0 ? 0 : (difference + days - 1) ~/ days;
+      for (
+        var date = due.add(Duration(days: offset * days));
+        !date.isAfter(through);
+        date = date.add(Duration(days: days))
+      ) {
+        yield date;
+      }
+    } else {
+      final difference = (from.year - due.year) * 12 + from.month - due.month;
+      final months = _months;
+      var period = difference <= 0 ? 0 : difference ~/ months;
+      for (
+        var date = period == 0 ? due : _afterMonths(period * months);
+        !date.isAfter(through);
+        date = _afterMonths(++period * months)
+      ) {
+        if (!date.isBefore(from)) yield date;
+      }
+    }
+  }
 
   int occurrencesThrough(DateTime lastDay) {
     final end = calendarDay(lastDay);

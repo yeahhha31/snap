@@ -6,6 +6,7 @@ import 'finance_categories.dart';
 import 'offline_journal.dart';
 import 'income_source.dart';
 import 'planned_payment.dart';
+import 'subscription_details.dart';
 
 part 'ledger_merge.dart';
 part 'local_income.dart';
@@ -499,11 +500,17 @@ class LocalLedger extends ChangeNotifier {
     final index = snapshot.payments.indexWhere((row) => row.id == payment.id);
     final current = index < 0 ? null : snapshot.payments[index];
     if (current?.revision != expectedRevision ||
+        (current != null &&
+            (current.subscription != null) != (payment.subscription != null)) ||
         payment.name.trim().isEmpty ||
         payment.anchorDay < 1 ||
         payment.anchorDay > 31 ||
         payment.intervalDays < 1 ||
         payment.intervalDays > 3650 ||
+        (payment.reminderDays != null && payment.reminderDays! < 0) ||
+        (payment.automatic &&
+            (payment.variableAmount ||
+                (current?.automatic != true && !canUsePlus))) ||
         payment.due != calendarDay(payment.due)) {
       throw LedgerInvalid.payment;
     }
@@ -513,7 +520,33 @@ class LocalLedger extends ChangeNotifier {
     if (account['archived'] == true && !payment.archived) {
       throw LedgerInvalid.account;
     }
-    final saved = payment.copyWith(revision: (current?.revision ?? -1) + 1);
+    var subscription = payment.subscription;
+    if (subscription != null) {
+      final link = subscription.managementLink;
+      final trial = subscription.trialEnds;
+      if ((link != null && !SubscriptionDetails.validLink(link)) ||
+          (trial != null && trial != calendarDay(trial)) ||
+          (trial != null && !payment.archived && payment.due.isBefore(trial))) {
+        throw LedgerInvalid.payment;
+      }
+      final currency = account['currency'] as String;
+      final prices = [...?current?.subscription?.prices];
+      if (prices.lastOrNull?.amountMinor != payment.amountMinor ||
+          prices.lastOrNull?.currency != currency) {
+        prices.add(
+          SubscriptionPrice(
+            DateTime.now().toUtc(),
+            payment.amountMinor,
+            currency,
+          ),
+        );
+      }
+      subscription = subscription.withPrices(prices);
+    }
+    final saved = payment.copyWith(
+      revision: (current?.revision ?? -1) + 1,
+      subscription: subscription,
+    );
     final payments = [...snapshot.payments];
     if (index < 0) {
       payments.add(saved);
@@ -523,32 +556,90 @@ class LocalLedger extends ChangeNotifier {
     return snapshot.updated(payments: payments);
   });
 
+  Future<void> recordDuePayments(DateTime now) async {
+    if (!canUsePlus) return;
+    final snapshot = await read();
+    if (snapshot == null) return;
+    final day = calendarDay(now);
+    for (final payment in snapshot.payments.where(
+      (item) => item.shouldRecordOn(day),
+    )) {
+      await resolvePayment(
+        payment,
+        PaymentAction.confirm,
+        now: now,
+        scheduled: true,
+      );
+    }
+  }
+
   Future<void> resolvePayment(
     PlannedPayment expected,
     PaymentAction action, {
     int? amountMinor,
     DateTime? now,
+    DateTime? postponeTo,
+    bool scheduled = false,
   }) => _write((snapshot) {
     final index = snapshot.payments.indexWhere((row) => row.id == expected.id);
     if (index < 0) throw LedgerInvalid.payment;
     final payment = snapshot.payments[index];
     if (payment.revision != expected.revision ||
         payment.archived ||
-        payment.paused) {
+        (payment.paused && action != PaymentAction.cancel)) {
       return snapshot;
     }
-    final payments = [...snapshot.payments]..[index] = payment.advance();
-    final scheduled = snapshot.updated(payments: payments);
-    if (action == PaymentAction.skip) return scheduled;
-    return _record(scheduled, {
+    final date = now ?? DateTime.now();
+    final day = calendarDay(date);
+    final account =
+        snapshot.accounts[_accountIndex(snapshot.accounts, payment.accountId)];
+    if (scheduled &&
+        (!canUsePlus ||
+            !payment.shouldRecordOn(day) ||
+            action != PaymentAction.confirm ||
+            amountMinor != null ||
+            account['archived'] == true)) {
+      return snapshot;
+    }
+    final payments = [...snapshot.payments];
+    if (scheduled && (account['balance_minor'] as int) < payment.amountMinor) {
+      if (payment.waitingForFunds) return snapshot;
+      payments[index] = payment.copyWith(waitingForFunds: true);
+      return snapshot.updated(payments: payments);
+    }
+    if (action == PaymentAction.postpone &&
+        (postponeTo == null ||
+            postponeTo != calendarDay(postponeTo) ||
+            postponeTo.isBefore(day))) {
+      throw LedgerInvalid.payment;
+    }
+    payments[index] = switch (action) {
+      PaymentAction.confirm || PaymentAction.skip => payment.advance(),
+      PaymentAction.postpone => payment.copyWith(
+        due: postponeTo,
+        revision: payment.revision + 1,
+        waitingForFunds: false,
+      ),
+      PaymentAction.cancel => payment.copyWith(
+        archived: true,
+        revision: payment.revision + 1,
+        waitingForFunds: false,
+        cancelled: true,
+      ),
+    };
+    final updated = snapshot.updated(payments: payments);
+    if (action != PaymentAction.confirm) return updated;
+    return _record(updated, {
       'client_id': 'payment/${payment.id}/${payment.revision}',
       'kind': 'expense',
       'account_id': payment.accountId,
       'amount_minor': amountMinor ?? payment.amountMinor,
-      'occurred_at': (now ?? DateTime.now()).toUtc().toIso8601String(),
+      'occurred_at': date.toUtc().toIso8601String(),
       'note': payment.name,
       'planned_payment_id': payment.id,
       'payment_category': payment.category.name,
+      if (scheduled) 'automatic': true,
+      if (payment.notifyOnCompletion) 'show_completion': true,
     });
   });
 

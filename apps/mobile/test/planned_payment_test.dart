@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:snap_mobile/local_ledger.dart';
 import 'package:snap_mobile/offline_journal.dart';
 import 'package:snap_mobile/planned_payment.dart';
+import 'package:snap_mobile/subscription_details.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 PlannedPayment payment({
@@ -147,6 +148,125 @@ void main() {
       final skipped = (await restored.read())!;
       expect(skipped.payments.single.due, DateTime.utc(2027, 3, 31));
       expect(skipped.operations, hasLength(1));
+    },
+  );
+
+  test(
+    'automatic payment waits for funds and records only once after funding',
+    () async {
+      sqfliteFfiInit();
+      final directory = await Directory.systemTemp.createTemp(
+        'snap-payment-auto-',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final key = await AesGcm.with256bits().newSecretKey();
+      final journal = OfflineJournal.open(
+        '${directory.path}/snap.db',
+        key,
+        factory: databaseFactoryFfi,
+      );
+      final ledger = LocalLedger(() async => journal);
+      addTearDown(journal.close);
+      await ledger.createAccount(account('cash', 2000));
+      final initial = PlannedPayment.fromJson({
+        ...payment().toJson(),
+        'automatic': true,
+        'notify_on_completion': true,
+        'reminder_days': 3,
+      });
+      await expectLater(
+        ledger.savePayment(initial),
+        throwsA(LedgerInvalid.payment),
+      );
+      ledger.bindPlusAccess(() => true);
+      await ledger.savePayment(initial);
+      expect(initial.shouldRemindOn(DateTime.utc(2027, 1, 28)), isTrue);
+      await ledger.recordDuePayments(DateTime.utc(2027, 1, 31));
+      final pending = (await ledger.read())!;
+      expect(pending.payments.single.waitingForFunds, isTrue);
+      expect(pending.accounts.single['balance_minor'], 2000);
+      expect(pending.operations, isEmpty);
+      await ledger.record({
+        'client_id': 'funding',
+        'account_id': 'cash',
+        'kind': 'income',
+        'amount_minor': 9500,
+        'occurred_at': '2027-02-01T10:00:00Z',
+      });
+      await Future.wait([
+        ledger.recordDuePayments(DateTime.utc(2027, 2, 1)),
+        ledger.recordDuePayments(DateTime.utc(2027, 2, 1)),
+      ]);
+      final paid = (await ledger.read())!;
+      expect(paid.payments.single.waitingForFunds, isFalse);
+      expect(paid.payments.single.due, DateTime.utc(2027, 2, 28));
+      expect(paid.accounts.single['balance_minor'], 1500);
+      final posting = paid.operations.first;
+      expect(posting['show_completion'], isTrue);
+      expect(paid.operations, hasLength(2));
+
+      await ledger.resolvePayment(
+        paid.payments.single,
+        PaymentAction.postpone,
+        now: DateTime.utc(2027, 2, 1),
+        postponeTo: DateTime.utc(2027, 3, 10),
+      );
+      final postponed = (await ledger.read())!.payments.single;
+      expect(postponed.due, DateTime.utc(2027, 3, 10));
+      expect((await ledger.read())!.operations, hasLength(2));
+      await ledger.resolvePayment(postponed, PaymentAction.cancel);
+      expect((await ledger.read())!.payments.single.cancelled, isTrue);
+      expect((await ledger.read())!.operations, hasLength(2));
+    },
+  );
+
+  test(
+    'subscription currency and user-entered price changes are preserved',
+    () async {
+      sqfliteFfiInit();
+      final directory = await Directory.systemTemp.createTemp(
+        'snap-subscription-',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final key = await AesGcm.with256bits().newSecretKey();
+      final journal = OfflineJournal.open(
+        '${directory.path}/snap.db',
+        key,
+        factory: databaseFactoryFfi,
+      );
+      addTearDown(journal.close);
+      final ledger = LocalLedger(() async => journal);
+      await ledger.createAccount(account('cash', 2000));
+      final trial = DateTime.utc(2027, 1, 25);
+      final details = SubscriptionDetails(
+        service: 'spotify',
+        trialEnds: trial,
+        managementLink: 'https://example.test/plan',
+      );
+      final subscription = payment(
+        id: 'music',
+        amount: 1099,
+      ).copyWith(subscription: details);
+      await ledger.savePayment(subscription);
+      final saved = (await ledger.read())!.payments.single;
+      expect(saved.subscription!.managementLink, 'https://example.test/plan');
+      expect(saved.subscription!.trialEnds, trial);
+      expect(saved.estimatedAnnualCost(), BigInt.from(13188));
+      await ledger.savePayment(saved, expectedRevision: saved.revision);
+      final unchanged = (await ledger.read())!.payments.single;
+      expect(unchanged.subscription!.prices, hasLength(1));
+      await ledger.savePayment(
+        PlannedPayment.fromJson({...unchanged.toJson(), 'amount_minor': 1199}),
+        expectedRevision: unchanged.revision,
+      );
+      final snapshot = (await ledger.read())!;
+      expect(snapshot.operations, isEmpty);
+      expect(
+        snapshot.payments.single.subscription!.prices.map(
+          (price) => (price.amountMinor, price.currency),
+        ),
+        [(1099, 'EUR'), (1199, 'EUR')],
+      );
     },
   );
 }

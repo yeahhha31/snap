@@ -117,10 +117,36 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, 'Internet');
       await tester.enterText(find.byType(TextFormField).last, '7.00');
-      await tester.runAsync(() async {
-        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
-      });
-      await waitForText('Internet');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      final addPayment = find.widgetWithText(FilledButton, 'Add');
+      final paymentFormScroll = find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        addPayment,
+        250,
+        scrollable: paymentFormScroll,
+      );
+      final checks = find
+          .byType(CheckboxListTile)
+          .evaluate()
+          .map((element) => (element.widget as CheckboxListTile).title)
+          .whereType<Text>()
+          .map((label) => label.data)
+          .toList();
+      expect(checks.sublist(checks.length - 3), [
+        'Record payment automatically',
+        'Include in daily budget',
+        'Notify when recorded in Snap',
+      ]);
+      await tester.ensureVisible(addPayment);
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async => tester.tap(addPayment.hitTestable()));
+      await waitFor(find.widgetWithText(ListTile, 'Internet'));
       await tester.runAsync(() async {
         final snapshot = await ledger.read();
         expect(snapshot!.payments.single.amountMinor, 700);

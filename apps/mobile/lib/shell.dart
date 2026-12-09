@@ -10,6 +10,7 @@ import 'daily_budget.dart';
 import 'device_sync.dart';
 import 'device_sync_page.dart';
 import 'finance_page.dart';
+import 'finance_calendar_page.dart';
 import 'income_page.dart';
 import 'payments_page.dart';
 import 'l10n/app_localizations.dart';
@@ -445,12 +446,41 @@ class _Preferences extends StatelessWidget {
     ),
     Card(
       child: ListTile(
+        leading: const Icon(Icons.subscriptions_outlined),
+        title: Text(text.subscriptionsTitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => PaymentsPage(
+              ledger: local,
+              hideAmounts: hideAmounts,
+              subscriptions: true,
+            ),
+          ),
+        ),
+      ),
+    ),
+    Card(
+      child: ListTile(
         leading: const Icon(Icons.south_west),
         title: Text(text.incomeSources),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => Navigator.of(context).push<void>(
           MaterialPageRoute(
             builder: (_) => IncomePage(ledger: local, hideAmounts: hideAmounts),
+          ),
+        ),
+      ),
+    ),
+    Card(
+      child: ListTile(
+        leading: const Icon(Icons.calendar_month_outlined),
+        title: Text(text.financeCalendarTitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) =>
+                FinanceCalendarPage(ledger: local, hideAmounts: hideAmounts),
           ),
         ),
       ),

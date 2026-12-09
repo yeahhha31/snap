@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +9,15 @@ import 'local_finance_editor.dart';
 import 'local_ledger.dart';
 import 'offline_journal.dart';
 import 'planned_payment.dart';
+import 'subscription_details.dart';
+
+const _subscriptionServices = {
+  'netflix': 'Netflix',
+  'spotify': 'Spotify',
+  'appleMusic': 'Apple Music',
+  'youtubePremium': 'YouTube Premium',
+  'chatgpt': 'ChatGPT',
+};
 
 String _periodLabel(PaymentPeriod period, AppLocalizations text) =>
     switch (period) {
@@ -32,6 +42,8 @@ Future<bool?> openPaymentEditor(
   List<PlannedPayment> payments = const [],
   PlannedPayment? payment,
   PlannedPayment? draft,
+  bool subscription = false,
+  bool hideAmounts = false,
 }) {
   final usage = <PaymentCategory, int>{};
   for (final item in payments) {
@@ -50,6 +62,8 @@ Future<bool?> openPaymentEditor(
         categories: categories,
         payment: payment,
         draft: draft,
+        subscription: subscription,
+        hideAmounts: hideAmounts,
       ),
     ),
   );
@@ -60,10 +74,12 @@ class PaymentsPage extends StatefulWidget {
     super.key,
     required this.ledger,
     required this.hideAmounts,
+    this.subscriptions = false,
   });
 
   final LocalLedger ledger;
   final bool hideAmounts;
+  final bool subscriptions;
 
   @override
   State<PaymentsPage> createState() => _PaymentsPageState();
@@ -72,6 +88,18 @@ class PaymentsPage extends StatefulWidget {
 class _PaymentsPageState extends State<PaymentsPage> {
   late Future<LedgerSnapshot?> _snapshot = widget.ledger.read();
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.ledger.addListener(_reload);
+  }
+
+  @override
+  void dispose() {
+    widget.ledger.removeListener(_reload);
+    super.dispose();
+  }
 
   Future<void> _edit(
     List<JournalEntry> accounts,
@@ -84,6 +112,8 @@ class _PaymentsPageState extends State<PaymentsPage> {
       accounts,
       payments: payments,
       payment: payment,
+      subscription: widget.subscriptions,
+      hideAmounts: widget.hideAmounts,
     );
     if (changed == true && mounted) _reload();
   }
@@ -101,23 +131,49 @@ class _PaymentsPageState extends State<PaymentsPage> {
   ) async {
     if (_busy) return;
     final text = AppLocalizations.of(context)!;
-    final title = action == PaymentAction.confirm
-        ? text.paymentConfirm
-        : text.paymentSkip;
-    final result = await showDialog<int>(
-      context: context,
-      builder: (_) => _PaymentConfirmation(
-        title: title,
-        payment: payment,
-        currency: currency,
-        allowAmount: action == PaymentAction.confirm,
-        hideAmounts: widget.hideAmounts,
-      ),
-    );
-    if (result == null || !mounted || _busy) return;
+    int? amount;
+    DateTime? postponeTo;
+    if (action == PaymentAction.postpone) {
+      final current = payment.due;
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final due = DateTime(current.year, current.month, current.day);
+      final selected = await showDatePicker(
+        context: context,
+        initialDate: due.isBefore(today) ? today : due,
+        firstDate: today,
+        lastDate: DateTime(today.year + 20, 12, 31),
+      );
+      if (selected == null) return;
+      postponeTo = calendarDay(selected);
+    } else {
+      final title = switch (action) {
+        PaymentAction.confirm => text.paymentConfirm,
+        PaymentAction.skip => text.paymentSkip,
+        PaymentAction.cancel => text.paymentCancel,
+        PaymentAction.postpone => text.paymentPostpone,
+      };
+      amount = await showDialog<int>(
+        context: context,
+        builder: (_) => _PaymentConfirmation(
+          title: title,
+          payment: payment,
+          currency: currency,
+          allowAmount: action == PaymentAction.confirm,
+          hideAmounts: widget.hideAmounts,
+        ),
+      );
+      if (amount == null) return;
+    }
+    if (!mounted || _busy) return;
     setState(() => _busy = true);
     try {
-      await widget.ledger.resolvePayment(payment, action, amountMinor: result);
+      await widget.ledger.resolvePayment(
+        payment,
+        action,
+        amountMinor: action == PaymentAction.confirm ? amount : null,
+        postponeTo: postponeTo,
+      );
       if (mounted) _reload();
     } on Exception {
       if (mounted) {
@@ -135,7 +191,11 @@ class _PaymentsPageState extends State<PaymentsPage> {
     final locale = Localizations.localeOf(context).toLanguageTag();
     final today = calendarDay(DateTime.now());
     return Scaffold(
-      appBar: AppBar(title: Text(text.plannedPayments)),
+      appBar: AppBar(
+        title: Text(
+          widget.subscriptions ? text.subscriptionsTitle : text.plannedPayments,
+        ),
+      ),
       body: SafeArea(
         child: FutureBuilder<LedgerSnapshot?>(
           future: _snapshot,
@@ -157,26 +217,108 @@ class _PaymentsPageState extends State<PaymentsPage> {
             final active = accounts
                 .where((row) => row['archived'] != true)
                 .toList();
-            final payments = [...?snapshot.data?.payments]
-              ..sort((a, b) {
-                if (a.archived != b.archived) return a.archived ? 1 : -1;
-                return a.due.compareTo(b.due);
-              });
+            final payments =
+                [
+                  for (final item
+                      in snapshot.data?.payments ?? const <PlannedPayment>[])
+                    if ((item.subscription != null) == widget.subscriptions)
+                      item,
+                ]..sort((a, b) {
+                  if (a.archived != b.archived) return a.archived ? 1 : -1;
+                  return a.due.compareTo(b.due);
+                });
+            final end = DateTime.utc(today.year, today.month + 1, 0);
+            final planned = <String, BigInt>{};
+            for (final payment in payments) {
+              final currency = byId[payment.accountId]?['currency'] as String?;
+              final occurrences = payment.occurrencesThrough(end);
+              if (widget.subscriptions) {
+                if (currency != null && !payment.archived && !payment.paused) {
+                  planned[currency] =
+                      (planned[currency] ?? BigInt.zero) +
+                      payment.estimatedAnnualCost();
+                }
+                continue;
+              }
+              if (currency == null || occurrences == 0) continue;
+              planned[currency] =
+                  (planned[currency] ?? BigInt.zero) +
+                  BigInt.from(occurrences) * BigInt.from(payment.amountMinor);
+            }
+            final completed = <Object?, JournalEntry>{};
+            for (final operation
+                in snapshot.data?.operations ?? const <JournalEntry>[]) {
+              final id = operation['planned_payment_id'];
+              if (id == null) continue;
+              final previous = completed[id];
+              if (previous == null ||
+                  (operation['occurred_at'] as String).compareTo(
+                        previous['occurred_at'] as String,
+                      ) >
+                      0) {
+                completed[id] = operation;
+              }
+            }
             return ListView(
               padding: const EdgeInsets.all(20),
               children: [
                 if (_busy) const LinearProgressIndicator(),
+                for (final item in planned.entries)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.subscriptions
+                                ? text.subscriptionsMonthly
+                                : text.paymentThisMonth,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            widget.hideAmounts
+                                ? '•••• ${item.key}'
+                                : formatExactMoney(
+                                    item.value,
+                                    item.key,
+                                    locale,
+                                  ),
+                            style: Theme.of(context).textTheme.headlineMedium,
+                          ),
+                          if (widget.subscriptions)
+                            Text(
+                              text.subscriptionsAnnual(
+                                widget.hideAmounts
+                                    ? '•••• ${item.key}'
+                                    : formatExactMoney(
+                                        item.value,
+                                        item.key,
+                                        locale,
+                                      ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
                 if (!(active.isNotEmpty) || payments.isEmpty)
                   FinanceEmptyState(
                     icon: Icons.event_note_outlined,
                     title: (active.isNotEmpty)
-                        ? text.firstPaymentTitle
+                        ? (widget.subscriptions
+                              ? text.subscriptionsTitle
+                              : text.firstPaymentTitle)
                         : text.firstAccountTitle,
                     description: (active.isNotEmpty)
-                        ? text.paymentsEmpty
+                        ? (widget.subscriptions
+                              ? text.subscriptionsEmpty
+                              : text.paymentsEmpty)
                         : text.paymentNeedsAccount,
                     actionLabel: (active.isNotEmpty)
-                        ? text.paymentAdd
+                        ? (widget.subscriptions
+                              ? text.subscriptionsAdd
+                              : text.paymentAdd)
                         : text.financeAddAccount,
                     onAction: (active.isNotEmpty)
                         ? _busy
@@ -195,7 +337,11 @@ class _PaymentsPageState extends State<PaymentsPage> {
                   FilledButton.icon(
                     onPressed: _busy ? null : () => _edit(accounts, payments),
                     icon: const Icon(Icons.add),
-                    label: Text(text.paymentAdd),
+                    label: Text(
+                      widget.subscriptions
+                          ? text.subscriptionsAdd
+                          : text.paymentAdd,
+                    ),
                   ),
                 const SizedBox(height: 12),
                 for (final payment in payments)
@@ -213,14 +359,30 @@ class _PaymentsPageState extends State<PaymentsPage> {
                         [
                           DateFormat.yMMMd(locale).format(payment.due),
                           _periodLabel(payment.period, text),
-                          _categoryLabel(payment.category, text),
+                          if (!widget.subscriptions)
+                            _categoryLabel(payment.category, text),
+                          if (payment.subscription?.trialEnds case final trial?
+                              when !payment.archived && !trial.isBefore(today))
+                            '${payment.reminderDays != null && !today.isBefore(trial.subtract(Duration(days: payment.reminderDays!))) ? text.subscriptionsTrialReminder : text.subscriptionsTrialEnds} · ${DateFormat.yMMMd(locale).format(trial)}',
                           if (payment.requiredPayment) text.paymentRequired,
-                          if (payment.archived)
+                          if (payment.cancelled)
+                            text.paymentCancelled
+                          else if (payment.archived)
                             text.financeArchived
                           else if (payment.paused)
                             text.paymentPaused
+                          else if (payment.waitingForFunds)
+                            text.paymentPendingFunds
                           else if (payment.due.isBefore(today))
-                            text.paymentOverdue,
+                            text.paymentOverdue
+                          else if (payment.shouldRemindOn(today))
+                            text.paymentReminderReady,
+                          if (completed[payment.id]?['show_completion'] ==
+                                  true &&
+                              !payment.waitingForFunds)
+                            completed[payment.id]?['automatic'] == true
+                                ? text.paymentAutoRecorded
+                                : text.paymentRecorded,
                         ].join(' · '),
                       ),
                       onTap: _busy
@@ -239,7 +401,7 @@ class _PaymentsPageState extends State<PaymentsPage> {
                                     locale,
                                   ),
                           ),
-                          if (!payment.archived && !payment.paused)
+                          if (!payment.archived)
                             PopupMenuButton<PaymentAction>(
                               enabled: !_busy,
                               onSelected: (action) => _resolve(
@@ -248,15 +410,26 @@ class _PaymentsPageState extends State<PaymentsPage> {
                                 action,
                               ),
                               itemBuilder: (context) => [
-                                if (byId[payment.accountId]!['archived'] !=
-                                    true)
+                                if (!payment.paused &&
+                                    byId[payment.accountId]!['archived'] !=
+                                        true)
                                   PopupMenuItem(
                                     value: PaymentAction.confirm,
                                     child: Text(text.paymentConfirm),
                                   ),
+                                if (!payment.paused) ...[
+                                  PopupMenuItem(
+                                    value: PaymentAction.postpone,
+                                    child: Text(text.paymentPostpone),
+                                  ),
+                                  PopupMenuItem(
+                                    value: PaymentAction.skip,
+                                    child: Text(text.paymentSkip),
+                                  ),
+                                ],
                                 PopupMenuItem(
-                                  value: PaymentAction.skip,
-                                  child: Text(text.paymentSkip),
+                                  value: PaymentAction.cancel,
+                                  child: Text(text.paymentCancel),
                                 ),
                               ],
                             ),
@@ -316,6 +489,19 @@ class _PaymentConfirmationState extends State<_PaymentConfirmation> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(widget.payment.name),
+            if (widget.payment.subscription != null &&
+                widget.title == text.paymentCancel)
+              Text(
+                text.subscriptionsAnnualSavings(
+                  widget.hideAmounts
+                      ? '•••• ${widget.currency}'
+                      : formatExactMoney(
+                          widget.payment.estimatedAnnualCost(),
+                          widget.currency,
+                          Localizations.localeOf(context).toLanguageTag(),
+                        ),
+                ),
+              ),
             if (widget.allowAmount)
               TextFormField(
                 controller: _amount,
@@ -365,12 +551,16 @@ class _PaymentEditor extends StatefulWidget {
     required this.categories,
     this.payment,
     this.draft,
+    required this.subscription,
+    required this.hideAmounts,
   });
   final LocalLedger ledger;
   final List<JournalEntry> accounts;
   final List<PaymentCategory> categories;
   final PlannedPayment? payment;
   final PlannedPayment? draft;
+  final bool subscription;
+  final bool hideAmounts;
 
   @override
   State<_PaymentEditor> createState() => _PaymentEditorState();
@@ -380,6 +570,11 @@ class _PaymentEditorState extends State<_PaymentEditor> {
   final _form = GlobalKey<FormState>();
   PlannedPayment? get _initial => widget.payment ?? widget.draft;
   late final _name = TextEditingController(text: _initial?.name);
+  late final _management = TextEditingController(
+    text: _initial?.subscription?.managementLink,
+  );
+  late String _service = _initial?.subscription?.service ?? '';
+  late DateTime? _trialEnds = _initial?.subscription?.trialEnds;
   late final _amount = TextEditingController(
     text: _initial == null
         ? null
@@ -400,6 +595,10 @@ class _PaymentEditorState extends State<_PaymentEditor> {
   late PaymentCategory _category = _initial?.category ?? PaymentCategory.other;
   late bool _paused = _initial?.paused ?? false;
   late bool _archived = _initial?.archived ?? false;
+  late bool _automatic = _initial?.automatic ?? false;
+  late bool _variable = _initial?.variableAmount ?? false;
+  late bool _notify = _initial?.notifyOnCompletion ?? false;
+  late int _reminderDays = _initial?.reminderDays ?? -1;
   bool _saving = false;
   bool _failed = false;
   bool _limited = false;
@@ -411,6 +610,7 @@ class _PaymentEditorState extends State<_PaymentEditor> {
   @override
   void dispose() {
     _name.dispose();
+    _management.dispose();
     _amount.dispose();
     _interval.dispose();
     super.dispose();
@@ -425,6 +625,22 @@ class _PaymentEditorState extends State<_PaymentEditor> {
       lastDate: DateTime(_due.year > 2199 ? _due.year : 2199, 12, 31),
     );
     if (date != null && mounted) setState(() => _due = calendarDay(date));
+  }
+
+  Future<void> _pickTrialEnd() async {
+    final initial = _trialEnds ?? _due;
+    final result = await showDatePicker(
+      context: context,
+      initialDate: DateTime(initial.year, initial.month, initial.day),
+      firstDate: DateTime(1900),
+      lastDate: DateTime(initial.year > 2199 ? initial.year : 2199, 12, 31),
+    );
+    if (result != null && mounted) {
+      setState(() {
+        _trialEnds = calendarDay(result);
+        if (_trialEnds!.isAfter(_due)) _due = _trialEnds!;
+      });
+    }
   }
 
   Future<void> _save() async {
@@ -453,6 +669,20 @@ class _PaymentEditorState extends State<_PaymentEditor> {
           paused: _paused,
           includeInBudget: _include,
           archived: _archived,
+          automatic: _automatic && !_variable,
+          variableAmount: _variable,
+          notifyOnCompletion: _notify,
+          reminderDays: _reminderDays < 0 ? null : _reminderDays,
+          cancelled: _archived && previous?.cancelled == true,
+          subscription: widget.subscription
+              ? SubscriptionDetails(
+                  service: _service.isEmpty ? null : _service,
+                  trialEnds: _trialEnds,
+                  managementLink: _management.text.trim().isEmpty
+                      ? null
+                      : _management.text.trim(),
+                )
+              : null,
         ),
         expectedRevision: previous?.revision,
       );
@@ -478,7 +708,13 @@ class _PaymentEditorState extends State<_PaymentEditor> {
       appBar: AppBar(
         leading: const CloseButton(),
         title: Text(
-          widget.payment == null ? text.newPaymentTitle : text.paymentEdit,
+          widget.subscription
+              ? (widget.payment == null
+                    ? text.subscriptionsAdd
+                    : text.subscriptionsTitle)
+              : (widget.payment == null
+                    ? text.newPaymentTitle
+                    : text.paymentEdit),
         ),
       ),
       body: SafeArea(
@@ -511,6 +747,37 @@ class _PaymentEditorState extends State<_PaymentEditor> {
                   ),
                 ),
                 const SizedBox(height: 16),
+                if (widget.subscription)
+                  DropdownButtonFormField<String>(
+                    initialValue: _subscriptionServices.containsKey(_service)
+                        ? _service
+                        : '',
+                    decoration: InputDecoration(
+                      labelText: text.subscriptionsService,
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: '',
+                        child: Text(text.incomeCustom),
+                      ),
+                      for (final entry in _subscriptionServices.entries)
+                        DropdownMenuItem(
+                          value: entry.key,
+                          child: Text(entry.value),
+                        ),
+                    ],
+                    onChanged: _saving
+                        ? null
+                        : (value) => setState(() {
+                            final oldName = _subscriptionServices[_service];
+                            _service = value ?? '';
+                            if (_name.text.trim().isEmpty ||
+                                _name.text == oldName) {
+                              _name.text =
+                                  _subscriptionServices[_service] ?? '';
+                            }
+                          }),
+                  ),
                 TextFormField(
                   controller: _name,
                   maxLength: 100,
@@ -535,21 +802,24 @@ class _PaymentEditorState extends State<_PaymentEditor> {
                       : null,
                 ),
                 const SizedBox(height: 12),
-                DropdownButtonFormField<PaymentCategory>(
-                  isExpanded: true,
-                  initialValue: _category,
-                  decoration: InputDecoration(labelText: text.paymentCategory),
-                  items: [
-                    for (final category in widget.categories)
-                      DropdownMenuItem(
-                        value: category,
-                        child: Text(_categoryLabel(category, text)),
-                      ),
-                  ],
-                  onChanged: _saving
-                      ? null
-                      : (value) => setState(() => _category = value!),
-                ),
+                if (!widget.subscription)
+                  DropdownButtonFormField<PaymentCategory>(
+                    isExpanded: true,
+                    initialValue: _category,
+                    decoration: InputDecoration(
+                      labelText: text.paymentCategory,
+                    ),
+                    items: [
+                      for (final category in widget.categories)
+                        DropdownMenuItem(
+                          value: category,
+                          child: Text(_categoryLabel(category, text)),
+                        ),
+                    ],
+                    onChanged: _saving
+                        ? null
+                        : (value) => setState(() => _category = value!),
+                  ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<PaymentPeriod>(
                   isExpanded: true,
@@ -585,7 +855,11 @@ class _PaymentEditorState extends State<_PaymentEditor> {
                 const SizedBox(height: 12),
                 Card(
                   child: ListTile(
-                    title: Text(text.paymentDue),
+                    title: Text(
+                      widget.subscription
+                          ? text.subscriptionsRenewal
+                          : text.paymentDue,
+                    ),
                     subtitle: Text(DateFormat.yMMMd(locale).format(_due)),
                     trailing: const Icon(Icons.calendar_today_outlined),
                     onTap: _saving ? null : _pickDate,
@@ -614,17 +888,152 @@ class _PaymentEditorState extends State<_PaymentEditor> {
                         }),
                 ),
                 const SizedBox(height: 12),
+                if (widget.subscription) ...[
+                  Card(
+                    child: ListTile(
+                      title: Text(text.subscriptionsTrialEnds),
+                      subtitle: _trialEnds == null
+                          ? null
+                          : Text(DateFormat.yMMMd(locale).format(_trialEnds!)),
+                      onTap: _saving ? null : _pickTrialEnd,
+                      trailing: _trialEnds == null
+                          ? const Icon(Icons.event_outlined)
+                          : IconButton(
+                              tooltip: text.debtClearDue,
+                              onPressed: _saving
+                                  ? null
+                                  : () => setState(() => _trialEnds = null),
+                              icon: const Icon(Icons.clear),
+                            ),
+                    ),
+                  ),
+                  TextFormField(
+                    controller: _management,
+                    decoration: InputDecoration(
+                      labelText: text.subscriptionsManagement,
+                      suffixIcon: IconButton(
+                        tooltip: text.subscriptionsCopyLink,
+                        onPressed: () async {
+                          final link = _management.text.trim();
+                          if (SubscriptionDetails.validLink(link)) {
+                            await Clipboard.setData(ClipboardData(text: link));
+                          }
+                        },
+                        icon: const Icon(Icons.copy),
+                      ),
+                    ),
+                    keyboardType: TextInputType.url,
+                    validator: (value) {
+                      final link = value?.trim() ?? '';
+                      return link.isEmpty || SubscriptionDetails.validLink(link)
+                          ? null
+                          : text.authInvalid;
+                    },
+                  ),
+                  if (_initial?.subscription?.prices case final prices?
+                      when prices.isNotEmpty)
+                    ExpansionTile(
+                      title: Text(text.subscriptionsPriceHistory),
+                      children: [
+                        for (final price in prices.reversed)
+                          ListTile(
+                            title: Text(
+                              DateFormat.yMMMd(locale)
+                                  .format(price.from.toLocal()),
+                            ),
+                            trailing: Text(
+                              widget.hideAmounts
+                                  ? '•••• ${price.currency}'
+                                  : formatMoney(
+                                      price.amountMinor,
+                                      price.currency,
+                                      locale,
+                                    ),
+                            ),
+                          ),
+                      ],
+                    ),
+                ],
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: DropdownButtonFormField<int>(
+                      initialValue: _reminderDays,
+                      decoration: InputDecoration(
+                        labelText: text.paymentReminder,
+                      ),
+                      items: [
+                        for (final days in {-1, 0, 1, 3, 7, _reminderDays})
+                          DropdownMenuItem(
+                            value: days,
+                            child: Text(switch (days) {
+                              -1 => text.paymentReminderOff,
+                              0 => text.paymentReminderSameDay,
+                              _ => text.paymentReminderBefore(days),
+                            }),
+                          ),
+                      ],
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(() => _reminderDays = value!),
+                    ),
+                  ),
+                ),
+                CheckboxListTile(
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: Text(text.paymentVariable),
+                  value: _variable,
+                  onChanged: _saving
+                      ? null
+                      : (value) => setState(() {
+                          _variable = value ?? false;
+                          if (_variable) _automatic = false;
+                        }),
+                ),
+                CheckboxListTile(
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: Text(text.paymentRequired),
+                  value: _required,
+                  onChanged: _saving
+                      ? null
+                      : (value) => setState(() => _required = value ?? false),
+                ),
+                if (widget.payment != null) ...[
+                  CheckboxListTile(
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: Text(text.paymentPaused),
+                    value: _paused,
+                    onChanged: _saving
+                        ? null
+                        : (value) => setState(() => _paused = value ?? false),
+                  ),
+                  CheckboxListTile(
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: Text(text.financeArchived),
+                    value: _archived,
+                    onChanged: _saving
+                        ? null
+                        : (value) => setState(() => _archived = value ?? false),
+                  ),
+                ],
+                if (_failed)
+                  Text(_limited ? text.plusFreeLimit : text.financeSaveFailed),
+                const SizedBox(height: 12),
                 Card(
                   child: Column(
                     children: [
                       CheckboxListTile(
                         controlAffinity: ListTileControlAffinity.leading,
-                        title: Text(text.paymentRequired),
-                        value: _required,
-                        onChanged: _saving
+                        title: Text(text.paymentAutomatic),
+                        subtitle: !widget.ledger.canUsePlus
+                            ? const Text('Snap Plus')
+                            : null,
+                        value: widget.ledger.canUsePlus && _automatic,
+                        onChanged:
+                            _saving || _variable || !widget.ledger.canUsePlus
                             ? null
                             : (value) =>
-                                  setState(() => _required = value ?? false),
+                                  setState(() => _automatic = value ?? false),
                       ),
                       CheckboxListTile(
                         controlAffinity: ListTileControlAffinity.leading,
@@ -635,35 +1044,26 @@ class _PaymentEditorState extends State<_PaymentEditor> {
                             : (value) =>
                                   setState(() => _include = value ?? false),
                       ),
-                      if (widget.payment != null)
-                        CheckboxListTile(
-                          controlAffinity: ListTileControlAffinity.leading,
-                          title: Text(text.paymentPaused),
-                          value: _paused,
-                          onChanged: _saving
-                              ? null
-                              : (value) =>
-                                    setState(() => _paused = value ?? false),
-                        ),
-                      if (widget.payment != null)
-                        CheckboxListTile(
-                          controlAffinity: ListTileControlAffinity.leading,
-                          title: Text(text.financeArchived),
-                          value: _archived,
-                          onChanged: _saving
-                              ? null
-                              : (value) =>
-                                    setState(() => _archived = value ?? false),
-                        ),
+                      CheckboxListTile(
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: Text(text.paymentNotifyOnCompletion),
+                        value: _notify,
+                        onChanged: _saving
+                            ? null
+                            : (value) =>
+                                  setState(() => _notify = value ?? false),
+                      ),
                     ],
                   ),
                 ),
-                if (_failed)
-                  Text(_limited ? text.plusFreeLimit : text.financeSaveFailed),
                 const SizedBox(height: 12),
                 FilledButton(
                   onPressed: _saving ? null : _save,
-                  child: Text(text.financeSave),
+                  child: Text(
+                    widget.payment == null
+                        ? text.paymentAddButton
+                        : text.financeSave,
+                  ),
                 ),
               ],
             ),

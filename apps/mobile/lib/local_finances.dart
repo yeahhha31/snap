@@ -489,10 +489,7 @@ class _LocalFinancesState extends State<LocalFinances> {
                     const SizedBox(height: 12),
                     Text(
                       _exactMoney(
-                        budgetSettings.dailyAmount(
-                          item.value.daily,
-                          item.key,
-                        ),
+                        budgetSettings.dailyAmount(item.value.daily, item.key),
                         item.key,
                       ),
                       style: theme.textTheme.headlineMedium?.copyWith(
@@ -618,8 +615,12 @@ class _LocalFinancesState extends State<LocalFinances> {
                   }),
                   title: Text(payment.name),
                   subtitle: Text(
-                    payment.due.isBefore(calendarDay(now))
+                    payment.waitingForFunds
+                        ? text.paymentPendingFunds
+                        : payment.due.isBefore(calendarDay(now))
                         ? text.paymentOverdue
+                        : payment.shouldRemindOn(calendarDay(now))
+                        ? text.paymentReminderReady
                         : DateFormat.MMMd(locale).format(payment.due),
                   ),
                   trailing: Text(

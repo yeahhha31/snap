@@ -5,6 +5,7 @@ import 'finance_page.dart';
 import 'income_source.dart';
 import 'l10n/app_localizations.dart';
 import 'local_ledger.dart';
+import 'monthly_activity.dart';
 import 'offline_journal.dart';
 import 'planned_payment.dart';
 
@@ -184,9 +185,38 @@ class _IncomePageState extends State<IncomePage> {
                 if (account['archived'] != true) account['id']: account,
             };
             final sources = snapshot?.incomeSources ?? [];
+            final totals = MonthlyActivity(
+              snapshot?.accounts ?? const [],
+              snapshot?.operations ?? const [],
+              DateTime.now(),
+            ).totals;
             return ListView(
               padding: const EdgeInsets.all(20),
               children: [
+                for (final item in totals.entries)
+                  if (item.value.income > BigInt.zero)
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(text.incomeThisMonth),
+                            const SizedBox(height: 8),
+                            Text(
+                              widget.hideAmounts
+                                  ? '•••• ${item.key}'
+                                  : formatExactMoney(
+                                      item.value.income,
+                                      item.key,
+                                      locale,
+                                    ),
+                              style: Theme.of(context).textTheme.headlineMedium,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                 if (accounts.isEmpty) Text(text.incomeNeedsAccount),
                 if (accounts.isNotEmpty)
                   FilledButton(
@@ -540,22 +570,38 @@ class _IncomeEditorState extends State<_IncomeEditor> {
                 leading: const Icon(Icons.event_outlined),
                 onTap: _pickDate,
               ),
-              SwitchListTile(
-                title: Text(text.incomeBudget),
-                value: _budget,
-                onChanged: (value) => setState(() => _budget = value),
-              ),
-              SwitchListTile(
-                title: Text(text.incomeRemind),
-                value: _remind,
-                onChanged: (value) => setState(() => _remind = value),
-              ),
-              if (widget.ledger.canUsePlus || _automatic)
-                SwitchListTile(
-                  title: Text(text.incomeAuto),
-                  value: _automatic,
-                  onChanged: (value) => setState(() => _automatic = value),
+              Card(
+                child: Column(
+                  children: [
+                    CheckboxListTile(
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(text.incomeAuto),
+                      subtitle: !widget.ledger.canUsePlus
+                          ? const Text('Snap Plus')
+                          : null,
+                      value: widget.ledger.canUsePlus && _automatic,
+                      onChanged: !widget.ledger.canUsePlus
+                          ? null
+                          : (value) =>
+                                setState(() => _automatic = value ?? false),
+                    ),
+                    CheckboxListTile(
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(text.incomeBudget),
+                      value: _budget,
+                      onChanged: (value) =>
+                          setState(() => _budget = value ?? false),
+                    ),
+                    CheckboxListTile(
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(text.incomeRemind),
+                      value: _remind,
+                      onChanged: (value) =>
+                          setState(() => _remind = value ?? false),
+                    ),
+                  ],
                 ),
+              ),
               FilledButton(
                 onPressed: _saving ? null : _save,
                 child: Text(text.financeSave),

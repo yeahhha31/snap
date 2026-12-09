@@ -42,9 +42,9 @@ class _SnapAppState extends State<SnapApp> {
   late final SharedPreferences _preferences = widget.preferences;
   DeviceSync? _deviceSync;
   MembershipAccess? _membership;
-  AppLifecycleListener? _incomeLifecycle;
-  Timer? _incomeTimer;
-  bool _checkingIncome = false;
+  AppLifecycleListener? _automationLifecycle;
+  Timer? _automationTimer;
+  bool _checkingAutomation = false;
 
   @override
   void initState() {
@@ -55,36 +55,38 @@ class _SnapAppState extends State<SnapApp> {
     if (auth != null) _membership = MembershipAccess(auth);
     ledger?.bindPlusAccess(() => _membership?.plus == true);
     if (ledger != null && _membership != null) {
-      _incomeLifecycle = AppLifecycleListener(onResume: _checkIncome);
-      _membership!.addListener(_checkIncome);
-      _incomeTimer = Timer.periodic(
+      _automationLifecycle = AppLifecycleListener(onResume: _checkAutomation);
+      _membership!.addListener(_checkAutomation);
+      _automationTimer = Timer.periodic(
         const Duration(minutes: 1),
-        (_) => _checkIncome(),
+        (_) => _checkAutomation(),
       );
     }
   }
 
-  Future<void> _checkIncome() async {
-    if (_checkingIncome ||
+  Future<void> _checkAutomation() async {
+    if (_checkingAutomation ||
         _membership?.plus != true ||
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
       return;
     }
-    _checkingIncome = true;
+    _checkingAutomation = true;
     try {
-      await widget.ledger!.recordDueIncome(DateTime.now());
+      final now = DateTime.now();
+      await widget.ledger!.recordDueIncome(now);
+      await widget.ledger!.recordDuePayments(now);
     } on Exception {
       // The due entry stays available for manual confirmation or a retry.
     } finally {
-      _checkingIncome = false;
+      _checkingAutomation = false;
     }
   }
 
   @override
   void dispose() {
-    _incomeLifecycle?.dispose();
-    _incomeTimer?.cancel();
-    _membership?.removeListener(_checkIncome);
+    _automationLifecycle?.dispose();
+    _automationTimer?.cancel();
+    _membership?.removeListener(_checkAutomation);
     _deviceSync?.dispose();
     _membership?.dispose();
     super.dispose();
