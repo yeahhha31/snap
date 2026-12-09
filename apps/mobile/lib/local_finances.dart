@@ -147,22 +147,10 @@ Future<void> openLocalQuickAdd(
                   ('income', Icons.south_west),
                   ('expense', Icons.north_east),
                 ])
-                  TextButton(
+                  _QuickEntryButton(
+                    icon: arrow,
+                    label: kinds[kind]!,
                     onPressed: () => Navigator.pop(context, kind),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        CircleAvatar(
-                          radius: 34,
-                          backgroundColor: Theme.of(context)
-                              .colorScheme
-                              .secondaryContainer,
-                          child: Icon(arrow, size: 28),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(kinds[kind]!),
-                      ],
-                    ),
                   ),
               ],
             ),
@@ -190,6 +178,62 @@ Future<void> openLocalQuickAdd(
     kind: choice == 'account' ? 'expense' : choice,
     accounts: accounts,
   );
+}
+
+class _QuickEntryButton extends StatelessWidget {
+  const _QuickEntryButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return SizedBox(
+      width: 92,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Material(
+            color: colors.secondaryContainer,
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: SizedBox.square(
+              dimension: 68,
+              child: IconButton(
+                tooltip: label,
+                icon: Icon(icon),
+                iconSize: 28,
+                color: colors.onSecondaryContainer,
+                onPressed: onPressed,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          ExcludeSemantics(
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onPressed,
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelLarge,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 List<JournalEntry> _active(List<JournalEntry> accounts) =>

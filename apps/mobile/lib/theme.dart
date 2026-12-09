@@ -33,6 +33,9 @@ ThemeData snapTheme(Brightness brightness) {
         error: dark ? const Color(0xFFF18585) : const Color(0xFFB63F45),
       );
 
+  const dialogShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(24)),
+  );
   final theme = ThemeData(
     colorScheme: colors,
     scaffoldBackgroundColor: background,
@@ -60,9 +63,39 @@ ThemeData snapTheme(Brightness brightness) {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
+    dialogTheme: DialogThemeData(
+      backgroundColor: card,
+      surfaceTintColor: Colors.transparent,
+      shape: dialogShape,
+    ),
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: card,
+      surfaceTintColor: Colors.transparent,
+      shape: dialogShape,
+      rangePickerBackgroundColor: card,
+      rangePickerSurfaceTintColor: Colors.transparent,
+      rangeSelectionBackgroundColor: secondary,
+      todayBorder: BorderSide(color: muted),
+    ),
+    timePickerTheme: TimePickerThemeData(
+      backgroundColor: card,
+      shape: dialogShape,
+      dialBackgroundColor: secondary,
+      hourMinuteColor: secondary,
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: card,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
       showDragHandle: true,
-      shape: RoundedRectangleBorder(
+      backgroundColor: card,
+      modalBackgroundColor: card,
+      surfaceTintColor: Colors.transparent,
+      dragHandleColor: muted,
+      clipBehavior: Clip.antiAlias,
+      shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
       ),
     ),
