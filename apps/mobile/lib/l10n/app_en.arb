@@ -400,5 +400,10 @@
   "operationTagsInput": "Tags (comma-separated)",
   "historyChangeFailed": "Couldn’t change the transaction. It may have changed on another device.",
   "historyRepeated": "Transaction repeated",
-  "historySchedulePayment": "Schedule as a recurring payment"
+  "historySchedulePayment": "Schedule as a recurring payment",
+  "historyRefund": "Refund",
+  "historyAddRefund": "Record refund",
+  "historyRefundPurchase": "Original purchase",
+  "historyRefundAmount": "Enter an amount up to the remaining refundable balance.",
+  "historyBulkCategories": "Change categories for multiple transactions"
 }

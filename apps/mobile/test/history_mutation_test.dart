@@ -109,4 +109,79 @@ void main() {
       await expectBalances(500, 100, 550);
     },
   );
+  test('partial refunds are linked and cannot exceed the purchase', () async {
+    sqfliteFfiInit();
+    final directory = await Directory.systemTemp.createTemp('snap-refunds-');
+    final key = await AesGcm.with256bits().newSecretKey();
+    final journal = OfflineJournal.open(
+      '${directory.path}/history.db',
+      key,
+      factory: databaseFactoryFfi,
+    );
+    final ledger = LocalLedger(() async => journal);
+    addTearDown(() async {
+      ledger.dispose();
+      await journal.close();
+      await directory.delete(recursive: true);
+    });
+    await ledger.createAccount({
+      'id': 'card',
+      'currency': 'EUR',
+      'opening_minor': 1000,
+    });
+    final purchase = <String, dynamic>{
+      'client_id': 'purchase',
+      'kind': 'expense',
+      'account_id': 'card',
+      'amount_minor': 500,
+      'occurred_at': '2026-12-01T10:00:00Z',
+    };
+    await ledger.record(purchase);
+    await expectLater(
+      ledger.categorizeMany({'purchase', 'unknown'}, 'groceries'),
+      throwsA(LedgerInvalid.freeTier),
+    );
+    ledger.bindPlusAccess(() => true);
+    await expectLater(
+      ledger.categorizeMany({'purchase', 'unknown'}, 'groceries'),
+      throwsA(LedgerInvalid.operation),
+    );
+    expect((await ledger.read())!.operations.single['category'], isNull);
+    Future<void> refund(String id, int amount) => ledger.recordRefund(
+      id: id,
+      purchaseId: 'purchase',
+      amount: amount,
+      date: DateTime.utc(2026, 12, 2),
+    );
+
+    await refund('refund-a', 200);
+    await refund('refund-a', 200);
+    final partial = (await ledger.read())!;
+    expect(partial.accounts.single['balance_minor'], 700);
+    final entry = partial.operations.first;
+    expect(entry['refund_of'], 'purchase');
+    expect(refundableAmount(purchase, partial.operations), 300);
+    await expectLater(
+      refund('too-large', 301),
+      throwsA(LedgerInvalid.operation),
+    );
+    await expectLater(
+      ledger.editOperation(purchase, {...purchase, 'amount_minor': 199}),
+      throwsA(LedgerInvalid.operation),
+    );
+    await expectLater(
+      ledger.deleteOperation(purchase),
+      throwsA(LedgerInvalid.operation),
+    );
+
+    await ledger.deleteOperation(entry);
+    expect((await ledger.read())!.accounts.single['balance_minor'], 500);
+    await ledger.restoreOperation(entry);
+    await ledger.restoreOperation(entry);
+    await refund('refund-b', 300);
+    final full = (await ledger.read())!;
+    expect(full.accounts.single['balance_minor'], 1000);
+    expect(full.operations, hasLength(3));
+    expect(refundableAmount(purchase, full.operations), 0);
+  });
 }

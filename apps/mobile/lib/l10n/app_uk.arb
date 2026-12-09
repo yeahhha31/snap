@@ -323,5 +323,10 @@
   "operationTagsInput": "Теги через кому",
   "historyChangeFailed": "Не вдалося змінити операцію. Можливо, її оновили на іншому пристрої.",
   "historyRepeated": "Операцію повторено",
-  "historySchedulePayment": "Створити регулярний платіж"
+  "historySchedulePayment": "Створити регулярний платіж",
+  "historyRefund": "Повернення",
+  "historyAddRefund": "Записати повернення",
+  "historyRefundPurchase": "Початкова покупка",
+  "historyRefundAmount": "Введіть суму не більшу за залишок до повернення.",
+  "historyBulkCategories": "Змінити категорії кількох операцій"
 }

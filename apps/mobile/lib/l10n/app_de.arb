@@ -323,5 +323,10 @@
   "operationTagsInput": "Tags (kommagetrennt)",
   "historyChangeFailed": "Die Buchung konnte nicht geändert werden. Sie wurde möglicherweise auf einem anderen Gerät aktualisiert.",
   "historyRepeated": "Buchung wiederholt",
-  "historySchedulePayment": "Als regelmäßige Zahlung planen"
+  "historySchedulePayment": "Als regelmäßige Zahlung planen",
+  "historyRefund": "Erstattung",
+  "historyAddRefund": "Erstattung erfassen",
+  "historyRefundPurchase": "Ursprünglicher Kauf",
+  "historyRefundAmount": "Gib höchstens den verbleibenden erstattungsfähigen Betrag ein.",
+  "historyBulkCategories": "Kategorien mehrerer Buchungen ändern"
 }

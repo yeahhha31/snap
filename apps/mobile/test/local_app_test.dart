@@ -248,8 +248,26 @@ void main() {
       }
 
       await waitForCopies(1);
+      final bulkAction = find.byTooltip(
+        'Change categories for multiple transactions',
+      );
+      expect(bulkAction, findsNothing);
+      ledger.bindPlusAccess(() => true);
       await tester.runAsync(() async => tester.tap(find.text('Undo')));
       await waitForCopies(2);
+      await tester.ensureVisible(bulkAction);
+      await tester.tap(bulkAction);
+      await tester.pumpAndSettle();
+      final choices = find.widgetWithText(CheckboxListTile, 'Coffee');
+      await tester.tap(choices.first);
+      await tester.pump();
+      await tester.tap(choices.last);
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Change category'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async => tester.tap(find.text('Groceries')));
+      await waitFor(find.textContaining('Expense · Groceries'));
+      expect(find.textContaining('Expense · Groceries'), findsNWidgets(2));
       await tester.ensureVisible(coffee.first);
       await tester.tap(coffee.first);
       await tester.pumpAndSettle();
@@ -270,6 +288,33 @@ void main() {
       await tester.runAsync(() async {
         expect((await ledger.read())!.payments.single.name, 'Internet');
       });
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(coffee.first);
+      await tester.tap(coffee.first);
+      await tester.pumpAndSettle();
+      final refundAction = find.text('Record refund');
+      await tester.ensureVisible(refundAction);
+      await tester.runAsync(() async => tester.tap(refundAction));
+      await waitFor(find.widgetWithText(FilledButton, 'Record refund'));
+      final refundField = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextFormField),
+      );
+      await tester.enterText(refundField, '1.50');
+      await tester.runAsync(
+        () async =>
+            tester.tap(find.widgetWithText(FilledButton, 'Record refund')),
+      );
+      final refund = find.widgetWithText(ListTile, 'Refund');
+      await waitFor(refund);
+      await tester.ensureVisible(refund);
+      await tester.tap(refund);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Original purchase'));
+      await tester.pumpAndSettle();
+      expect(find.text('3.50 EUR'), findsWidgets);
+      expect(find.text('Coffee'), findsWidgets);
       expect(tester.takeException(), isNull);
     },
   );

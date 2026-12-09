@@ -14,6 +14,7 @@ import 'offline_journal.dart';
 String historyKindName(String kind, AppLocalizations text) => switch (kind) {
   'income' => text.financeIncome,
   'expense' => text.financeExpense,
+  'refund' => text.historyRefund,
   'transfer' => text.financeTransfer,
   'exchange' => text.financeExchange,
   'debt_in' => text.debtPrincipalIn,
@@ -23,7 +24,7 @@ String historyKindName(String kind, AppLocalizations text) => switch (kind) {
   _ => text.historyDetails,
 };
 
-enum HistoryAction { edit, repeat, delete, category, schedule }
+enum HistoryAction { edit, repeat, delete, category, schedule, refund }
 
 class HistoryView extends StatelessWidget {
   const HistoryView({
@@ -36,6 +37,7 @@ class HistoryView extends StatelessWidget {
     required this.hideAmounts,
     required this.onToggleAmounts,
     required this.onAction,
+    this.onCategorizeMany,
   });
 
   final List<JournalEntry> accounts;
@@ -46,6 +48,83 @@ class HistoryView extends StatelessWidget {
   final bool hideAmounts;
   final VoidCallback onToggleAmounts;
   final Future<void> Function(HistoryAction, JournalEntry) onAction;
+  final Future<void> Function(List<JournalEntry>)? onCategorizeMany;
+
+  Future<void> _selectForCategories(
+    BuildContext context,
+    List<JournalEntry> entries,
+    Map<Object?, JournalEntry> accounts,
+    String locale,
+    AppLocalizations text,
+  ) async {
+    final checked = <JournalEntry>{};
+    final selection = await showModalBottomSheet<List<JournalEntry>>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => SafeArea(
+          top: false,
+          child: FractionallySizedBox(
+            heightFactor: 0.8,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    text.historyBulkCategories,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                ),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: entries.length,
+                    itemBuilder: (_, index) {
+                      final row = entries[index];
+                      final kind = row['kind'] as String;
+                      final label = historyKindName(kind, text);
+                      return CheckboxListTile(
+                        title: Text(
+                          (row['name'] ?? row['note'] ?? row['memo'] ?? label)
+                              as String,
+                        ),
+                        subtitle: Text(
+                          '$label · ${_entryMoney(row, 'amount_minor', accounts[row['account_id']], locale)}',
+                        ),
+                        value: checked.contains(row),
+                        onChanged:
+                            checked.isNotEmpty && checked.first['kind'] != kind
+                            ? null
+                            : (enabled) => setState(() {
+                                if (enabled == true) {
+                                  checked.add(row);
+                                } else {
+                                  checked.remove(row);
+                                }
+                              }),
+                      );
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: FilledButton(
+                    onPressed: checked.length < 2
+                        ? null
+                        : () => Navigator.pop(context, checked.toList()),
+                    child: Text(text.historyEditCategory),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (context.mounted && selection != null) {
+      await onCategorizeMany?.call(selection);
+    }
+  }
 
   Future<void> _showFilters(BuildContext context) async {
     FocusScope.of(context).unfocus();
@@ -77,7 +156,12 @@ class HistoryView extends StatelessWidget {
         .whereType<String>()
         .join(' · ');
     final note = (entry['note'] ?? entry['memo']) as String?;
-    final action = await showModalBottomSheet<HistoryAction>(
+    final linked = operations.where(
+      (row) =>
+          (row['kind'] == 'refund' && row['refund_of'] == entry['client_id']) ||
+          (entry['kind'] == 'refund' && row['client_id'] == entry['refund_of']),
+    );
+    final action = await showModalBottomSheet<Object>(
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
@@ -145,6 +229,26 @@ class HistoryView extends StatelessWidget {
                 title: Text(text.debtFee),
                 trailing: Text(_entryMoney(entry, 'fee_minor', source, locale)),
               ),
+            for (final related in linked)
+              ListTile(
+                leading: const Icon(Icons.link),
+                title: Text(
+                  kind == 'refund'
+                      ? text.historyRefundPurchase
+                      : text.historyRefund,
+                ),
+                subtitle: Text(
+                  (related['name'] ??
+                          related['note'] ??
+                          related['memo'] ??
+                          historyKindName(related['kind'] as String, text))
+                      as String,
+                ),
+                trailing: Text(
+                  _entryMoney(related, 'amount_minor', source, locale),
+                ),
+                onTap: () => Navigator.pop(context, related),
+              ),
             if (categoriesFor(kind).isNotEmpty)
               OutlinedButton(
                 onPressed: () => Navigator.pop(context, HistoryAction.category),
@@ -156,13 +260,22 @@ class HistoryView extends StatelessWidget {
                 if (_canRepeat(source, destination)) HistoryAction.repeat,
                 if (kind == 'expense' && _canRepeat(source, destination))
                   HistoryAction.schedule,
-                HistoryAction.delete,
+                if (linked.isEmpty) HistoryAction.delete,
               ]),
+            if (kind == 'refund')
+              ..._operationActions(text, [HistoryAction.delete]),
+            if (source != null && refundableAmount(entry, operations) > 0)
+              ..._operationActions(text, [HistoryAction.refund]),
           ],
         ),
       ),
     );
-    if (context.mounted && action != null) await onAction(action, entry);
+    if (!context.mounted) return;
+    if (action is HistoryAction) {
+      await onAction(action, entry);
+    } else if (action is JournalEntry) {
+      await _showDetails(context, action, source, null);
+    }
   }
 
   bool _canRepeat(JournalEntry? source, JournalEntry? destination) =>
@@ -184,6 +297,10 @@ class HistoryView extends StatelessWidget {
             HistoryAction.schedule => (
               Icons.event_repeat_outlined,
               text.historySchedulePayment,
+            ),
+            HistoryAction.refund => (
+              Icons.assignment_return_outlined,
+              text.historyAddRefund,
             ),
             HistoryAction.category => (
               Icons.label_outline,
@@ -217,7 +334,10 @@ class HistoryView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: _operationActions(text, [
             HistoryAction.edit,
-            HistoryAction.delete,
+            if (!operations.any(
+              (row) => row['refund_of'] == entry['client_id'],
+            ))
+              HistoryAction.delete,
           ]),
         ),
       ),
@@ -259,6 +379,17 @@ class HistoryView extends StatelessWidget {
       searchAmounts: !hideAmounts,
       locale: locale,
     );
+    final categorizable = [
+      for (final section in sections)
+        for (final row in section.entries)
+          if (categoriesFor(row['kind'] as String).isNotEmpty) row,
+    ];
+    final hasBulkSelection =
+        onCategorizeMany != null &&
+        const ['income', 'expense'].any(
+          (kind) =>
+              categorizable.where((row) => row['kind'] == kind).length > 1,
+        );
     final rows = <({HistoryDay? day, JournalEntry? entry})>[
       for (final section in sections) ...[
         (day: section, entry: null),
@@ -280,6 +411,18 @@ class HistoryView extends StatelessWidget {
                       style: theme.textTheme.headlineMedium,
                     ),
                   ),
+                  if (hasBulkSelection)
+                    IconButton(
+                      tooltip: text.historyBulkCategories,
+                      icon: const Icon(Icons.checklist),
+                      onPressed: () => _selectForCategories(
+                        context,
+                        categorizable,
+                        accountsById,
+                        locale,
+                        text,
+                      ),
+                    ),
                   IconButton(
                     tooltip: hideAmounts ? text.showAmounts : text.hideAmounts,
                     onPressed: onToggleAmounts,
@@ -410,6 +553,7 @@ class HistoryView extends StatelessWidget {
                 child: ListTile(
                   leading: Icon(switch (kind) {
                     'income' ||
+                    'refund' ||
                     'debt_in' ||
                     'debt_cost_in' => Icons.arrow_downward,
                     'expense' ||

@@ -323,5 +323,10 @@
   "operationTagsInput": "Теги через запятую",
   "historyChangeFailed": "Не удалось изменить операцию. Возможно, она обновилась на другом устройстве.",
   "historyRepeated": "Операция повторена",
-  "historySchedulePayment": "Создать регулярный платёж"
+  "historySchedulePayment": "Создать регулярный платёж",
+  "historyRefund": "Возврат",
+  "historyAddRefund": "Записать возврат",
+  "historyRefundPurchase": "Исходная покупка",
+  "historyRefundAmount": "Введите сумму не больше остатка к возврату.",
+  "historyBulkCategories": "Изменить категории нескольких операций"
 }

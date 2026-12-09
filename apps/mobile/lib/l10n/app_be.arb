@@ -323,5 +323,10 @@
   "operationTagsInput": "Тэгі праз коску",
   "historyChangeFailed": "Не ўдалося змяніць аперацыю. Магчыма, яна абнавілася на іншай прыладзе.",
   "historyRepeated": "Аперацыя паўторана",
-  "historySchedulePayment": "Стварыць рэгулярны плацёж"
+  "historySchedulePayment": "Стварыць рэгулярны плацёж",
+  "historyRefund": "Вяртанне",
+  "historyAddRefund": "Запісаць вяртанне",
+  "historyRefundPurchase": "Першапачатковая купля",
+  "historyRefundAmount": "Увядзіце суму не большую за астатак да вяртання.",
+  "historyBulkCategories": "Змяніць катэгорыі некалькіх аперацый"
 }

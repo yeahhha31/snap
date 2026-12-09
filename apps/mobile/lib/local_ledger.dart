@@ -16,6 +16,15 @@ bool isManualOperation(JournalEntry entry) =>
     entry['planned_payment_id'] == null &&
     entry['debt_id'] == null;
 
+int refundableAmount(JournalEntry expense, Iterable<JournalEntry> operations) {
+  if (expense['kind'] != 'expense') return 0;
+  return operations.fold(expense['amount_minor'] as int, (remaining, row) {
+    return row['kind'] == 'refund' && row['refund_of'] == expense['client_id']
+        ? remaining - (row['amount_minor'] as int)
+        : remaining;
+  });
+}
+
 enum LedgerInvalid implements Exception {
   account,
   operation,
@@ -73,7 +82,7 @@ class LocalLedger extends ChangeNotifier {
             syncedAt: DateTime.now(),
           );
       final next = update(before);
-      if (enforceFreeTier && _canUsePlus?.call() != true) {
+      if (enforceFreeTier && !canUsePlus) {
         final previousCounts = _freeCounts(before);
         for (final (index, count) in _freeCounts(next).indexed) {
           if (count > 1 && count > previousCounts[index]) {
@@ -136,27 +145,86 @@ class LocalLedger extends ChangeNotifier {
         return snapshot.updated(accounts: updated);
       });
 
-  Future<void> record(JournalEntry entry) =>
-      _write((snapshot) => _record(snapshot, entry));
+  Future<void> record(JournalEntry entry) => _write((snapshot) {
+    if (entry['kind'] == 'refund' || entry.containsKey('refund_of')) {
+      throw LedgerInvalid.operation;
+    }
+    return _record(snapshot, entry);
+  });
 
-  Future<void> categorize(String clientId, String? category) => _write((
-    snapshot,
-  ) {
-    final operations = [...snapshot.operations];
-    final index = operations.indexWhere((row) => row['client_id'] == clientId);
+  Future<void> recordRefund({
+    required String id,
+    required String purchaseId,
+    required int amount,
+    required DateTime date,
+  }) => _write((snapshot) {
+    final index = _operationIndex(snapshot, purchaseId);
     if (index < 0) throw LedgerInvalid.operation;
-    final row = operations[index];
+    final purchase = snapshot.operations[index];
+    final entry = <String, dynamic>{
+      'client_id': id,
+      'kind': 'refund',
+      'refund_of': purchaseId,
+      'account_id': purchase['account_id'],
+      'amount_minor': _positive(amount),
+      'occurred_at': date.toUtc().toIso8601String(),
+    };
+    if (_operationIndex(snapshot, id) < 0) _validateRefund(snapshot, entry);
+    return _record(snapshot, entry, restore: true);
+  });
+
+  static void _validateRefund(LedgerSnapshot snapshot, JournalEntry entry) {
+    final index = _operationIndex(snapshot, entry['refund_of']);
+    if (index < 0) throw LedgerInvalid.operation;
+    final purchase = snapshot.operations[index];
+    if (entry['account_id'] != purchase['account_id'] ||
+        _positive(entry['amount_minor']) >
+            refundableAmount(purchase, snapshot.operations) ||
+        DateTime.parse(entry['occurred_at'] as String)
+            .isBefore(DateTime.parse(purchase['occurred_at'] as String))) {
+      throw LedgerInvalid.operation;
+    }
+  }
+
+  bool get canUsePlus => _canUsePlus?.call() == true;
+
+  Future<void> categorize(String clientId, String? category) =>
+      _write((snapshot) => _categorize(snapshot, {clientId}, category));
+
+  Future<void> categorizeMany(Set<String> ids, String? category) =>
+      _write((snapshot) {
+        if (!canUsePlus) throw LedgerInvalid.freeTier;
+        if (ids.length < 2) throw LedgerInvalid.operation;
+        return _categorize(snapshot, ids, category);
+      });
+
+  LedgerSnapshot _categorize(
+    LedgerSnapshot snapshot,
+    Set<String> ids,
+    String? category,
+  ) {
+    final remaining = {...ids};
+    final operations = [
+      for (final row in snapshot.operations)
+        if (remaining.remove(row['client_id']))
+          _withCategory(row, category)
+        else
+          row,
+    ];
+    if (remaining.isNotEmpty) throw LedgerInvalid.operation;
+    return snapshot.updated(operations: operations);
+  }
+
+  static JournalEntry _withCategory(JournalEntry row, String? category) {
     final kinds = categoriesFor(row['kind'] as String);
     if (kinds.isEmpty || (category != null && !kinds.contains(category))) {
       throw LedgerInvalid.operation;
     }
-
     final updated = {...row}..remove('category');
     updated.putIfAbsent('initial_category', () => row['category']);
     if (category != null) updated['category'] = category;
-    operations[index] = updated;
-    return snapshot.updated(operations: operations);
-  });
+    return updated;
+  }
 
   Future<void> editOperation(JournalEntry expected, JournalEntry entry) =>
       _write((snapshot) {
@@ -164,7 +232,8 @@ class LocalLedger extends ChangeNotifier {
         if (index < 0 ||
             !isManualOperation(expected) ||
             !isManualOperation(entry) ||
-            entry['client_id'] != expected['client_id']) {
+            entry['client_id'] != expected['client_id'] ||
+            entry.containsKey('refund_of')) {
           throw LedgerInvalid.operation;
         }
         final current = snapshot.operations[index];
@@ -189,6 +258,13 @@ class LocalLedger extends ChangeNotifier {
         if (!_sameEntry(current, expected)) {
           throw LedgerInvalid.operation;
         }
+        if (_hasRefunds(snapshot, current) &&
+            (edited['account_id'] != current['account_id'] ||
+                edited['occurred_at'] != current['occurred_at'] ||
+                edited['kind'] != 'expense' ||
+                refundableAmount(edited, snapshot.operations) < 0)) {
+          throw LedgerInvalid.operation;
+        }
         final operations = [...snapshot.operations]..[index] = edited;
         return snapshot.updated(
           accounts: _changeOperationBalances(
@@ -202,8 +278,9 @@ class LocalLedger extends ChangeNotifier {
 
   Future<void> deleteOperation(JournalEntry expected) => _write((snapshot) {
     final index = _operationIndex(snapshot, expected['client_id']);
-    if (!isManualOperation(expected) ||
+    if ((!isManualOperation(expected) && expected['kind'] != 'refund') ||
         index < 0 ||
+        _hasRefunds(snapshot, expected) ||
         !_sameEntry(snapshot.operations[index], expected)) {
       throw LedgerInvalid.operation;
     }
@@ -214,7 +291,9 @@ class LocalLedger extends ChangeNotifier {
   });
 
   Future<void> restoreOperation(JournalEntry entry) => _write((snapshot) {
-    if (!isManualOperation(entry)) throw LedgerInvalid.operation;
+    if (!isManualOperation(entry) && entry['kind'] != 'refund') {
+      throw LedgerInvalid.operation;
+    }
     final index = _operationIndex(snapshot, entry['client_id']);
     if (index >= 0) {
       if (!_sameEntry(snapshot.operations[index], entry)) {
@@ -222,6 +301,7 @@ class LocalLedger extends ChangeNotifier {
       }
       return snapshot;
     }
+    if (entry['kind'] == 'refund') _validateRefund(snapshot, entry);
     return snapshot.updated(
       accounts: _changeOperationBalances(
         snapshot.accounts,
@@ -250,6 +330,9 @@ class LocalLedger extends ChangeNotifier {
     return first == second;
   }
 
+  static bool _hasRefunds(LedgerSnapshot snapshot, JournalEntry entry) =>
+      snapshot.operations.any((row) => row['refund_of'] == entry['client_id']);
+
   static int _operationIndex(LedgerSnapshot snapshot, Object? id) =>
       snapshot.operations.indexWhere((row) => row['client_id'] == id);
 
@@ -266,7 +349,11 @@ class LocalLedger extends ChangeNotifier {
     return original;
   }
 
-  LedgerSnapshot _record(LedgerSnapshot snapshot, JournalEntry entry) {
+  LedgerSnapshot _record(
+    LedgerSnapshot snapshot,
+    JournalEntry entry, {
+    bool restore = false,
+  }) {
     final operations = snapshot.operations;
     final index = _operationIndex(snapshot, entry['client_id']);
     if (index >= 0) {
@@ -276,7 +363,11 @@ class LocalLedger extends ChangeNotifier {
       return snapshot;
     }
     return snapshot.updated(
-      accounts: _changeOperationBalances(snapshot.accounts, next: entry),
+      accounts: _changeOperationBalances(
+        snapshot.accounts,
+        next: entry,
+        restore: restore,
+      ),
       operations: [entry, ...operations],
     );
   }
@@ -342,6 +433,7 @@ class LocalLedger extends ChangeNotifier {
       throw LedgerInvalid.operation;
     }
     switch (kind) {
+      case 'refund':
       case 'income':
       case 'debt_in':
       case 'debt_cost_in':

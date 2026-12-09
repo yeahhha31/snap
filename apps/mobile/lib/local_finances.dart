@@ -14,6 +14,7 @@ import 'history_view.dart';
 import 'l10n/app_localizations.dart';
 import 'local_finance_editor.dart';
 import 'local_ledger.dart';
+import 'membership.dart';
 import 'monthly_activity.dart';
 import 'offline_journal.dart';
 import 'overview_balance.dart';
@@ -33,9 +34,11 @@ class LocalFinances extends StatefulWidget {
     required this.onGoals,
     required this.hideAmounts,
     required this.onToggleAmounts,
+    this.membership,
   });
 
   final LocalLedger ledger;
+  final MembershipAccess? membership;
   final LocalSection section;
   final VoidCallback onHistory;
   final VoidCallback onPreferences;
@@ -224,16 +227,22 @@ class _LocalFinancesState extends State<LocalFinances> {
         if (section == LocalSection.history &&
             operations.isNotEmpty &&
             !snapshot.hasError) {
-          return HistoryView(
-            accounts: accounts,
-            operations: operations,
-            query: _historyQuery,
-            search: _historySearch,
-            onQuery: (query) => setState(() => _historyQuery = query),
-            hideAmounts: _hidden,
-            onToggleAmounts: widget.onToggleAmounts,
-            onAction: (action, entry) =>
-                _historyAction(action, entry, accounts, text),
+          return ListenableBuilder(
+            listenable: Listenable.merge([widget.membership]),
+            builder: (context, _) => HistoryView(
+              accounts: accounts,
+              operations: operations,
+              query: _historyQuery,
+              search: _historySearch,
+              onQuery: (query) => setState(() => _historyQuery = query),
+              hideAmounts: _hidden,
+              onToggleAmounts: widget.onToggleAmounts,
+              onAction: (action, entry) =>
+                  _historyAction(action, entry, accounts, text),
+              onCategorizeMany: widget.ledger.canUsePlus
+                  ? (entries) => _editCategories(entries, text)
+                  : null,
+            ),
           );
         }
 
@@ -722,6 +731,7 @@ class _LocalFinancesState extends State<LocalFinances> {
     final byId = {for (final row in accounts) row['id']: row};
     final kinds = {
       ...operationKinds(text),
+      'refund': text.historyRefund,
       'debt_in': text.debtPrincipalIn,
       'debt_out': text.debtPrincipalOut,
       'debt_cost_in': text.debtCostIn,
@@ -752,6 +762,7 @@ class _LocalFinancesState extends State<LocalFinances> {
                 final kind = entry['kind'] as String;
                 final incoming = const {
                   'income',
+                  'refund',
                   'debt_in',
                   'debt_cost_in',
                 }.contains(kind);
@@ -827,7 +838,7 @@ class _LocalFinancesState extends State<LocalFinances> {
   ) async {
     switch (action) {
       case HistoryAction.category:
-        await _editCategory(entry, text);
+        await _editCategories([entry], text);
       case HistoryAction.edit:
       case HistoryAction.repeat:
         final edit = action == HistoryAction.edit;
@@ -851,6 +862,8 @@ class _LocalFinancesState extends State<LocalFinances> {
           ScaffoldMessenger.of(context)
               .showSnackBar(SnackBar(content: Text(text.historyRepeated)));
         }
+      case HistoryAction.refund:
+        await _addRefund(entry, accounts, text);
       case HistoryAction.schedule:
         final today = calendarDay(DateTime.now());
         final draft = PlannedPayment(
@@ -909,6 +922,87 @@ class _LocalFinancesState extends State<LocalFinances> {
     }
   }
 
+  Future<void> _addRefund(
+    JournalEntry expense,
+    List<JournalEntry> accounts,
+    AppLocalizations text,
+  ) async {
+    final currency =
+        accounts.firstWhere(
+              (account) => account['id'] == expense['account_id'],
+            )['currency']
+            as String;
+    final snapshot = await widget.ledger.read();
+    if (!mounted || snapshot == null) return;
+    final current = snapshot.operations
+        .where((row) => row['client_id'] == expense['client_id'])
+        .firstOrNull;
+    final available = current == null
+        ? 0
+        : refundableAmount(current, snapshot.operations);
+    if (available <= 0) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(text.historyChangeFailed)));
+      return;
+    }
+
+    final form = GlobalKey<FormState>();
+    var amount = available;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(text.historyAddRefund),
+        content: Form(
+          key: form,
+          child: TextFormField(
+            initialValue: moneyInput(available, currency),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              labelText: text.financeAmount,
+              suffixText: currency,
+            ),
+            validator: (value) {
+              final parsed = minorUnits(value ?? '', currency);
+              if (parsed == null || parsed <= 0 || parsed > available) {
+                return text.historyRefundAmount;
+              }
+              return null;
+            },
+            onSaved: (value) => amount = minorUnits(value!, currency)!,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(text.close),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (!form.currentState!.validate()) return;
+              form.currentState!.save();
+              Navigator.pop(context, true);
+            },
+            child: Text(text.historyAddRefund),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    try {
+      await widget.ledger.recordRefund(
+        id: newLedgerId(),
+        purchaseId: expense['client_id'] as String,
+        amount: amount,
+        date: DateTime.now(),
+      );
+    } on Exception {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(text.historyChangeFailed)));
+      }
+    }
+  }
+
   Future<void> _undoDelete(JournalEntry entry, AppLocalizations text) async {
     try {
       await widget.ledger.restoreOperation(entry);
@@ -920,7 +1014,12 @@ class _LocalFinancesState extends State<LocalFinances> {
     }
   }
 
-  Future<void> _editCategory(JournalEntry entry, AppLocalizations text) async {
+  Future<void> _editCategories(
+    List<JournalEntry> entries,
+    AppLocalizations text,
+  ) async {
+    final bulk = entries.length > 1;
+    final entry = entries.first;
     final choices = categoriesFor(entry['kind'] as String);
     final category = await showModalBottomSheet<String>(
       context: context,
@@ -933,7 +1032,7 @@ class _LocalFinancesState extends State<LocalFinances> {
             for (final choice in ['none', ...choices])
               ListTile(
                 title: Text(text.ledgerCategoryLabel(choice)),
-                selected: entry['category'] == choice,
+                selected: !bulk && entry['category'] == choice,
                 onTap: () => Navigator.pop(context, choice),
               ),
           ],
@@ -942,10 +1041,14 @@ class _LocalFinancesState extends State<LocalFinances> {
     );
     if (!mounted || category == null) return;
     try {
-      await widget.ledger.categorize(
-        entry['client_id'] as String,
-        category == 'none' ? null : category,
-      );
+      final value = category == 'none' ? null : category;
+      if (bulk) {
+        await widget.ledger.categorizeMany({
+          for (final row in entries) row['client_id'] as String,
+        }, value);
+      } else {
+        await widget.ledger.categorize(entry['client_id'] as String, value);
+      }
     } on Exception {
       if (mounted) {
         ScaffoldMessenger.of(context)

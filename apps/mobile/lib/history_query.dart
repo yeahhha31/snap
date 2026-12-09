@@ -74,7 +74,7 @@ List<HistoryDay> queryHistory(
     final includesKind = switch (query.kind) {
       HistoryKind.all => true,
       HistoryKind.income => kind == 'income',
-      HistoryKind.expense => kind == 'expense',
+      HistoryKind.expense => kind == 'expense' || kind == 'refund',
       HistoryKind.transfer => kind == 'transfer' || kind == 'exchange',
     };
     if (!includesKind) continue;

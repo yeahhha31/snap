@@ -30,6 +30,7 @@ List<BigInt> overviewBalanceSeries({
     if (ids.contains(operation['account_id'])) {
       final incoming = const {
         'income',
+        'refund',
         'debt_in',
         'debt_cost_in',
       }.contains(kind);

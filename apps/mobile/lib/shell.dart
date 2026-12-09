@@ -132,6 +132,7 @@ class _SnapShellState extends State<SnapShell> {
                 4 => preferences(),
                 _ => LocalFinances(
                   ledger: ledger,
+                  membership: widget.membership,
                   section: switch (_destination) {
                     1 => LocalSection.history,
                     3 => LocalSection.goals,

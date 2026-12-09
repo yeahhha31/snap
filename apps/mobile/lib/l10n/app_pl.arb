@@ -323,5 +323,10 @@
   "operationTagsInput": "Tagi oddzielone przecinkami",
   "historyChangeFailed": "Nie udało się zmienić operacji. Mogła zostać zaktualizowana na innym urządzeniu.",
   "historyRepeated": "Operacja powtórzona",
-  "historySchedulePayment": "Utwórz płatność cykliczną"
+  "historySchedulePayment": "Utwórz płatność cykliczną",
+  "historyRefund": "Zwrot",
+  "historyAddRefund": "Zapisz zwrot",
+  "historyRefundPurchase": "Pierwotny zakup",
+  "historyRefundAmount": "Wpisz kwotę nieprzekraczającą pozostałej kwoty do zwrotu.",
+  "historyBulkCategories": "Zmień kategorie wielu transakcji"
 }
