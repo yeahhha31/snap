@@ -431,5 +431,17 @@
   "goalKeepSaving": "Працягнуць назапашваць",
   "goalRecordPurchase": "Запісаць пакупку",
   "goalArchive": "Архіваваць мэту",
-  "goalMilestone": "Ты назапасіў {percent}% ад сумы мэты."
+  "goalMilestone": "Ты назапасіў {percent}% ад сумы мэты.",
+  "plusAutomation": "Аўтаматызацыя фінансаў",
+  "plusWidgetsAndWatches": "Віджэты і разумныя гадзіннікі",
+  "plusInApp": "У праграме",
+  "plusOnWeb": "На сайце",
+  "plusMonths": "{months, plural, one {{months} месяц} few {{months} месяцы} many {{months} месяцаў} other {{months} месяца}}",
+  "plusSavings": "Эканомія {percent}%",
+  "plusSevenDays": "Паспрабаваць 7 дзён бясплатна",
+  "plusThenPrice": "Потым {price} за {period}",
+  "plusAutoRenew": "Аўтаматычнае падаўжэнне. Скасаванне ў любы час.",
+  "plusPricingPreview": "Перадпрагляд. Кошт і даступнасць пробнага перыяду вызначае крама.",
+  "plusContinueFree": "Працягнуць бясплатна",
+  "plusRestore": "Аднавіць пакупкі"
 }

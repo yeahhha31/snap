@@ -431,5 +431,17 @@
   "goalKeepSaving": "Продовжити заощаджувати",
   "goalRecordPurchase": "Записати покупку",
   "goalArchive": "Архівувати ціль",
-  "goalMilestone": "Ти заощадив {percent}% від суми цілі."
+  "goalMilestone": "Ти заощадив {percent}% від суми цілі.",
+  "plusAutomation": "Автоматизація фінансів",
+  "plusWidgetsAndWatches": "Віджети й розумні годинники",
+  "plusInApp": "У застосунку",
+  "plusOnWeb": "На сайті",
+  "plusMonths": "{months, plural, one {{months} місяць} few {{months} місяці} many {{months} місяців} other {{months} місяця}}",
+  "plusSavings": "Економія {percent}%",
+  "plusSevenDays": "Спробувати 7 днів безкоштовно",
+  "plusThenPrice": "Потім {price} за {period}",
+  "plusAutoRenew": "Автоматичне поновлення. Скасування будь-коли.",
+  "plusPricingPreview": "Попередній перегляд. Ціну й доступність пробного періоду визначає магазин.",
+  "plusContinueFree": "Продовжити безкоштовно",
+  "plusRestore": "Відновити покупки"
 }

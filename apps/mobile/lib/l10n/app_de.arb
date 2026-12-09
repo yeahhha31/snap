@@ -431,5 +431,17 @@
   "goalKeepSaving": "Weitersparen",
   "goalRecordPurchase": "Kauf erfassen",
   "goalArchive": "Sparziel archivieren",
-  "goalMilestone": "Du hast {percent}% deines Sparziels erreicht."
+  "goalMilestone": "Du hast {percent}% deines Sparziels erreicht.",
+  "plusAutomation": "Finanzautomatisierung",
+  "plusWidgetsAndWatches": "Widgets und Smartwatches",
+  "plusInApp": "In der App",
+  "plusOnWeb": "Website",
+  "plusMonths": "{months, plural, one {1 Monat} other {{months} Monate}}",
+  "plusSavings": "{percent}% sparen",
+  "plusSevenDays": "7 Tage kostenlos testen",
+  "plusThenPrice": "Danach {price} für {period}",
+  "plusAutoRenew": "Verlängert sich automatisch. Jederzeit kündbar.",
+  "plusPricingPreview": "Designvorschau. Preis und Testzeitraum werden vom Store festgelegt.",
+  "plusContinueFree": "Kostenlos fortfahren",
+  "plusRestore": "Käufe wiederherstellen"
 }

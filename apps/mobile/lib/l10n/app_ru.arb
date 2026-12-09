@@ -431,5 +431,17 @@
   "goalKeepSaving": "Продолжить накопление",
   "goalRecordPurchase": "Записать покупку",
   "goalArchive": "Архивировать цель",
-  "goalMilestone": "Ты накопил {percent}% от суммы цели."
+  "goalMilestone": "Ты накопил {percent}% от суммы цели.",
+  "plusAutomation": "Автоматизация финансов",
+  "plusWidgetsAndWatches": "Виджеты и умные часы",
+  "plusInApp": "В приложении",
+  "plusOnWeb": "На сайте",
+  "plusMonths": "{months, plural, one {{months} месяц} few {{months} месяца} many {{months} месяцев} other {{months} месяца}}",
+  "plusSavings": "Экономия {percent}%",
+  "plusSevenDays": "Попробовать 7 дней бесплатно",
+  "plusThenPrice": "Затем {price} за {period}",
+  "plusAutoRenew": "Автоматическое продление. Отмена в любое время.",
+  "plusPricingPreview": "Предпросмотр. Стоимость и доступность пробного периода определяет магазин.",
+  "plusContinueFree": "Продолжить бесплатно",
+  "plusRestore": "Восстановить покупки"
 }

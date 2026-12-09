@@ -431,5 +431,17 @@
   "goalKeepSaving": "Oszczędzaj dalej",
   "goalRecordPurchase": "Zapisz zakup",
   "goalArchive": "Archiwizuj cel",
-  "goalMilestone": "Masz już {percent}% kwoty celu."
+  "goalMilestone": "Masz już {percent}% kwoty celu.",
+  "plusAutomation": "Automatyzacja finansów",
+  "plusWidgetsAndWatches": "Widżety i smartwatche",
+  "plusInApp": "W aplikacji",
+  "plusOnWeb": "Na stronie",
+  "plusMonths": "{months, plural, one {{months} miesiąc} few {{months} miesiące} many {{months} miesięcy} other {{months} miesiąca}}",
+  "plusSavings": "Oszczędzasz {percent}%",
+  "plusSevenDays": "Wypróbuj 7 dni za darmo",
+  "plusThenPrice": "Następnie {price} za {period}",
+  "plusAutoRenew": "Automatyczne odnowienie. Anuluj w dowolnym momencie.",
+  "plusPricingPreview": "Podgląd projektu. Cenę i dostępność okresu próbnego określa sklep.",
+  "plusContinueFree": "Kontynuuj za darmo",
+  "plusRestore": "Przywróć zakupy"
 }

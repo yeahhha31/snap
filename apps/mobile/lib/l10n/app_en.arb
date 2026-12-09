@@ -553,5 +553,41 @@
         "type": "int"
       }
     }
+  },
+  "plusAutomation": "Finance automation",
+  "plusWidgetsAndWatches": "Widgets and smartwatches",
+  "plusInApp": "In app",
+  "plusOnWeb": "Website",
+  "plusMonths": "{months, plural, one {1 month} other {{months} months}}",
+  "plusSavings": "Save {percent}%",
+  "plusSevenDays": "Try 7 days free",
+  "plusThenPrice": "Then {price} for {period}",
+  "plusAutoRenew": "Auto-renews. Cancel any time.",
+  "plusPricingPreview": "Design preview. Prices and trial availability are set by the store.",
+  "plusContinueFree": "Continue for free",
+  "plusRestore": "Restore purchases",
+  "@plusMonths": {
+    "placeholders": {
+      "months": {
+        "type": "int"
+      }
+    }
+  },
+  "@plusSavings": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "@plusThenPrice": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "period": {
+        "type": "String"
+      }
+    }
   }
 }
