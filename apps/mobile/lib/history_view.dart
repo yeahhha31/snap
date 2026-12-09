@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'device_sync.dart';
 import 'finance_categories.dart';
 import 'finance_category_chart.dart';
 import 'finance_empty_state.dart';
@@ -38,6 +39,7 @@ class HistoryView extends StatelessWidget {
     required this.onToggleAmounts,
     required this.onAction,
     this.onCategorizeMany,
+    this.deviceSync,
   });
 
   final List<JournalEntry> accounts;
@@ -49,6 +51,7 @@ class HistoryView extends StatelessWidget {
   final VoidCallback onToggleAmounts;
   final Future<void> Function(HistoryAction, JournalEntry) onAction;
   final Future<void> Function(List<JournalEntry>)? onCategorizeMany;
+  final DeviceSync? deviceSync;
 
   Future<void> _selectForCategories(
     BuildContext context,
@@ -206,6 +209,29 @@ class HistoryView extends StatelessWidget {
               title: Text(text.operationDate),
               subtitle: Text(DateFormat.yMMMd(locale).add_jm().format(date)),
             ),
+            if (deviceSync case final sync?)
+              ListenableBuilder(
+                listenable: sync,
+                builder: (context, _) => FutureBuilder<OperationSyncStatus>(
+                  future: sync.operationStatus(entry),
+                  builder: (context, snapshot) => ListTile(
+                    title: Text(text.deviceSyncTitle),
+                    subtitle: Text(switch (snapshot.data) {
+                      OperationSyncStatus.synced => text.deviceSyncStatus(
+                        'synced',
+                      ),
+                      OperationSyncStatus.pending => text.syncPending,
+                      OperationSyncStatus.local => text.historyLocalOperation,
+                      null => '—',
+                    }),
+                  ),
+                ),
+              )
+            else
+              ListTile(
+                title: Text(text.deviceSyncTitle),
+                subtitle: Text(text.historyLocalOperation),
+              ),
             if (category != 'none')
               ListTile(
                 title: Text(text.paymentCategory),

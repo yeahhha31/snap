@@ -133,6 +133,7 @@ class _SnapShellState extends State<SnapShell> {
                 _ => LocalFinances(
                   ledger: ledger,
                   membership: widget.membership,
+                  deviceSync: widget.deviceSync,
                   section: switch (_destination) {
                     1 => LocalSection.history,
                     3 => LocalSection.goals,

@@ -328,5 +328,6 @@
   "historyAddRefund": "Erstattung erfassen",
   "historyRefundPurchase": "Ursprünglicher Kauf",
   "historyRefundAmount": "Gib höchstens den verbleibenden erstattungsfähigen Betrag ein.",
-  "historyBulkCategories": "Kategorien mehrerer Buchungen ändern"
+  "historyBulkCategories": "Kategorien mehrerer Buchungen ändern",
+  "historyLocalOperation": "Auf diesem Gerät gespeichert"
 }

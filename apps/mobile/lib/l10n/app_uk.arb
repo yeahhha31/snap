@@ -328,5 +328,6 @@
   "historyAddRefund": "Записати повернення",
   "historyRefundPurchase": "Початкова покупка",
   "historyRefundAmount": "Введіть суму не більшу за залишок до повернення.",
-  "historyBulkCategories": "Змінити категорії кількох операцій"
+  "historyBulkCategories": "Змінити категорії кількох операцій",
+  "historyLocalOperation": "Збережено на цьому пристрої"
 }

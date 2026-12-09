@@ -311,6 +311,7 @@ void main() {
       await tester.ensureVisible(refund);
       await tester.tap(refund);
       await tester.pumpAndSettle();
+      expect(find.text('Saved on this device'), findsOneWidget);
       await tester.tap(find.text('Original purchase'));
       await tester.pumpAndSettle();
       expect(find.text('3.50 EUR'), findsWidgets);

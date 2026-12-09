@@ -405,5 +405,6 @@
   "historyAddRefund": "Record refund",
   "historyRefundPurchase": "Original purchase",
   "historyRefundAmount": "Enter an amount up to the remaining refundable balance.",
-  "historyBulkCategories": "Change categories for multiple transactions"
+  "historyBulkCategories": "Change categories for multiple transactions",
+  "historyLocalOperation": "Saved on this device"
 }

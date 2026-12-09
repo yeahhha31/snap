@@ -328,5 +328,6 @@
   "historyAddRefund": "Zapisz zwrot",
   "historyRefundPurchase": "Pierwotny zakup",
   "historyRefundAmount": "Wpisz kwotę nieprzekraczającą pozostałej kwoty do zwrotu.",
-  "historyBulkCategories": "Zmień kategorie wielu transakcji"
+  "historyBulkCategories": "Zmień kategorie wielu transakcji",
+  "historyLocalOperation": "Zapisano na tym urządzeniu"
 }

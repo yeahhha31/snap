@@ -328,5 +328,6 @@
   "historyAddRefund": "Запісаць вяртанне",
   "historyRefundPurchase": "Першапачатковая купля",
   "historyRefundAmount": "Увядзіце суму не большую за астатак да вяртання.",
-  "historyBulkCategories": "Змяніць катэгорыі некалькіх аперацый"
+  "historyBulkCategories": "Змяніць катэгорыі некалькіх аперацый",
+  "historyLocalOperation": "Захаваная на гэтай прыладзе"
 }

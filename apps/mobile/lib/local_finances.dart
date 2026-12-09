@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'advanced_activity.dart';
 import 'debt.dart';
 import 'debts_page.dart';
+import 'device_sync.dart';
 import 'finance_categories.dart';
 import 'finance_category_chart.dart';
 import 'finance_empty_state.dart';
@@ -35,10 +36,12 @@ class LocalFinances extends StatefulWidget {
     required this.hideAmounts,
     required this.onToggleAmounts,
     this.membership,
+    this.deviceSync,
   });
 
   final LocalLedger ledger;
   final MembershipAccess? membership;
+  final DeviceSync? deviceSync;
   final LocalSection section;
   final VoidCallback onHistory;
   final VoidCallback onPreferences;
@@ -232,6 +235,7 @@ class _LocalFinancesState extends State<LocalFinances> {
             builder: (context, _) => HistoryView(
               accounts: accounts,
               operations: operations,
+              deviceSync: widget.deviceSync,
               query: _historyQuery,
               search: _historySearch,
               onQuery: (query) => setState(() => _historyQuery = query),

@@ -328,5 +328,6 @@
   "historyAddRefund": "Записать возврат",
   "historyRefundPurchase": "Исходная покупка",
   "historyRefundAmount": "Введите сумму не больше остатка к возврату.",
-  "historyBulkCategories": "Изменить категории нескольких операций"
+  "historyBulkCategories": "Изменить категории нескольких операций",
+  "historyLocalOperation": "Сохранена на этом устройстве"
 }

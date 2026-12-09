@@ -83,6 +83,7 @@ void main() {
       };
       cloud.offline = true;
       await firstLedger.record(expense);
+      expect(await first.operationStatus(expense), OperationSyncStatus.pending);
       await first.sync();
       expect(first.status, CloudSyncStatus.failed);
       expect(first.pending, 1);
@@ -94,6 +95,9 @@ void main() {
       cloud.offline = false;
       await first.sync();
       expect(cloud.revision, 2);
+      expect(await first.operationStatus(expense), OperationSyncStatus.synced);
+      final edited = {...expense, 'amount_minor': 300};
+      expect(await first.operationStatus(edited), OperationSyncStatus.pending);
       await second.sync();
       expect(second.status, CloudSyncStatus.conflict);
       expect(
@@ -103,6 +107,7 @@ void main() {
 
       await second.sync(resolution: SyncResolution.cloud);
       expect(second.status, CloudSyncStatus.synced);
+      expect(await second.operationStatus(expense), OperationSyncStatus.synced);
       expect(
         (await secondLedger.read())!.accounts.single['balance_minor'],
         4800,
@@ -122,6 +127,15 @@ void main() {
       await second.sync();
       expect(second.status, CloudSyncStatus.signIn);
       expect(cloud.revision, 2);
+
+      cloud.owner = 'https://snap.example.test/user-a';
+      await firstLedger.editOperation(expense, edited);
+      final changed = (await firstLedger.read())!.operations.single;
+      expect(await first.operationStatus(changed), OperationSyncStatus.pending);
+      await first.sync();
+      expect(await first.operationStatus(changed), OperationSyncStatus.synced);
+      await first.sync(pause: true);
+      expect(await first.operationStatus(changed), OperationSyncStatus.local);
     },
   );
 }

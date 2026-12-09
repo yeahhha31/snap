@@ -20,6 +20,8 @@ enum CloudSyncStatus {
 
 enum SyncResolution { local, cloud }
 
+enum OperationSyncStatus { local, synced, pending }
+
 typedef SyncConflict = ({
   int cloudRevision,
   String? localFingerprint,
@@ -49,6 +51,10 @@ Future<String?> snapshotFingerprint(LedgerSnapshot? snapshot) async {
   return (await Sha256().hash(utf8.encode(content))).toString();
 }
 
+Future<String> _operationFingerprint(JournalEntry entry) async =>
+    (await Sha256().hash(utf8.encode(jsonEncode(_orderedJson(entry)))))
+        .toString();
+
 class DeviceSync extends ChangeNotifier {
   DeviceSync(this.ledger, this.auth) {
     ledger.addListener(_schedule);
@@ -69,6 +75,17 @@ class DeviceSync extends ChangeNotifier {
   DateTime? lastSuccess;
   CloudSyncStatus status = CloudSyncStatus.disabled;
   SyncConflict? conflict;
+
+  Future<OperationSyncStatus> operationStatus(JournalEntry entry) async {
+    final state = await ledger.readDeviceSyncState();
+    if (state?['enabled'] != true) return OperationSyncStatus.local;
+    final hashes = state?['operation_fingerprints'] as Map<String, dynamic>?;
+    final saved = hashes?[entry['client_id']];
+    if (saved != null && saved == await _operationFingerprint(entry)) {
+      return OperationSyncStatus.synced;
+    }
+    return OperationSyncStatus.pending;
+  }
 
   void _schedule() {
     _queued?.cancel();
@@ -160,13 +177,30 @@ class DeviceSync extends ChangeNotifier {
         return;
       }
 
-      JournalEntry accepted(int rev, String? fingerprint) => {
-        'owner': owner,
-        'enabled': true,
-        'revision': rev,
-        'fingerprint': fingerprint,
-        'last_success': DateTime.now().toUtc().toIso8601String(),
-      };
+      Future<JournalEntry> accepted(
+        int rev,
+        String? fingerprint,
+        LedgerSnapshot? confirmed,
+      ) async {
+        final saved = state['operation_fingerprints'];
+        final hashes =
+            fingerprint == baseFingerprint && saved is Map<String, dynamic>
+            ? saved
+            : {
+                for (final entry
+                    in confirmed?.operations ?? const <JournalEntry>[])
+                  if (entry['client_id'] case final String id)
+                    id: await _operationFingerprint(entry),
+              };
+        return {
+          'owner': owner,
+          'enabled': true,
+          'revision': rev,
+          'fingerprint': fingerprint,
+          'operation_fingerprints': hashes,
+          'last_success': DateTime.now().toUtc().toIso8601String(),
+        };
+      }
 
       if (!same &&
           (resolution == SyncResolution.cloud || !localChanged) &&
@@ -174,10 +208,11 @@ class DeviceSync extends ChangeNotifier {
         // Compare again under the journal transaction, so an input saved
         // during the download cannot be overwritten by the fetched snapshot.
         final expected = _snapshotContents(local);
+        final metadata = await accepted(revision, remoteFingerprint, remote);
         if (owner != await auth.rememberedOwner() || _disposed) return;
         final applied = await ledger.restoreCloudSnapshot(
           remote,
-          accepted(revision, remoteFingerprint),
+          metadata,
           (current) => _snapshotContents(current) == expected,
         );
         if (!applied) {
@@ -193,10 +228,12 @@ class DeviceSync extends ChangeNotifier {
           snapshot: local.toJson(),
         );
         await ledger.saveDeviceSyncState(
-          accepted(result['revision'] as int, localFingerprint),
+          await accepted(result['revision'] as int, localFingerprint, local),
         );
       } else {
-        await ledger.saveDeviceSyncState(accepted(revision, localFingerprint));
+        await ledger.saveDeviceSyncState(
+          await accepted(revision, localFingerprint, local),
+        );
       }
 
       enabled = true;
