@@ -360,5 +360,9 @@
   "dailyHorizon": "Разліковы перыяд",
   "dailyNextIncome": "Да наступнага даходу",
   "dailyCustomEnd": "Абяры дату заканчэння",
-  "dailyThrough": "Да {date} уключна"
+  "dailyThrough": "Да {date} уключна",
+  "debtPayoffDate": "Прагноз пагашэння",
+  "debtRateStartsAt": "З плацяжу №",
+  "debtAddRateChange": "Дадаць змяненне стаўкі",
+  "debtDeferSchedule": "Перанесці графік"
 }

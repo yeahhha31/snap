@@ -360,5 +360,9 @@
   "dailyHorizon": "Розрахунковий період",
   "dailyNextIncome": "До наступного доходу",
   "dailyCustomEnd": "Вибрати дату завершення",
-  "dailyThrough": "До {date} включно"
+  "dailyThrough": "До {date} включно",
+  "debtPayoffDate": "Прогноз погашення",
+  "debtRateStartsAt": "З платежу №",
+  "debtAddRateChange": "Додати зміну ставки",
+  "debtDeferSchedule": "Перенести графік"
 }

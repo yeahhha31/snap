@@ -360,5 +360,9 @@
   "dailyHorizon": "Budgetzeitraum",
   "dailyNextIncome": "Bis zur nächsten Einnahme",
   "dailyCustomEnd": "Enddatum auswählen",
-  "dailyThrough": "Bis einschließlich {date}"
+  "dailyThrough": "Bis einschließlich {date}",
+  "debtPayoffDate": "Voraussichtliche Tilgung",
+  "debtRateStartsAt": "Ab Rate Nr.",
+  "debtAddRateChange": "Zinsänderung hinzufügen",
+  "debtDeferSchedule": "Zahlungsplan verschieben"
 }

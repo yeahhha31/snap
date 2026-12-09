@@ -44,4 +44,59 @@ void main() {
     expect(rows.map((row) => row.principal), [33, 33, 34]);
     expect(rows.map((row) => row.costs), [0, 0, 0]);
   });
+
+  test(
+    'variable rates apply from the chosen payment and preserve principal',
+    () {
+      final schedule = calculateDebtSchedule(
+        principal: 120000,
+        annualBasisPoints: 0,
+        months: 3,
+        firstDue: DateTime.utc(2028, 1, 31),
+        method: LoanMethod.differentiated,
+        rateChanges: {2: 1200, 3: 2400},
+      );
+      expect(schedule.map((row) => row.principal), [40000, 40000, 40000]);
+      expect(schedule.map((row) => row.costs), [0, 800, 800]);
+      expect(schedule[1].date, DateTime.utc(2028, 2, 29));
+      expect(scheduledPayoff(schedule, 120000), DateTime.utc(2028, 3, 31));
+      expect(scheduledPayoff(schedule.take(2), 120000), isNull);
+
+      final annuity = calculateDebtSchedule(
+        principal: 120000,
+        annualBasisPoints: 0,
+        months: 3,
+        firstDue: DateTime.utc(2028, 1, 31),
+        method: LoanMethod.annuity,
+        rateChanges: {2: 1200},
+      );
+      expect(annuity.map((row) => row.costs), [0, 800, 402]);
+      expect(annuity.fold(0, (total, row) => total + row.principal), 120000);
+      expect(
+        (annuity[1].principal +
+                annuity[1].costs -
+                annuity[2].principal -
+                annuity[2].costs)
+            .abs(),
+        lessThanOrEqualTo(1),
+      );
+    },
+  );
+
+  test('payment holiday shifts the schedule and keeps the entered amounts', () {
+    final original = [
+      DebtInstallment(DateTime.utc(2028, 2, 29), 610, 90),
+      DebtInstallment(DateTime.utc(2028, 3, 31), 390, 40),
+    ];
+    final deferred = deferDebtSchedule(original, DateTime.utc(2028, 3, 2));
+    expect(deferred.map((item) => item.date), [
+      DateTime.utc(2028, 3, 2),
+      DateTime.utc(2028, 4, 2),
+    ]);
+    expect(deferred.map((item) => (item.principal, item.costs)), [
+      (610, 90),
+      (390, 40),
+    ]);
+    expect(scheduledPayoff(deferred, 1000), DateTime.utc(2028, 4, 2));
+  });
 }

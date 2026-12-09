@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'debt.dart';
 import 'debt_schedule_page.dart';
+import 'debt_schedule.dart';
 import 'finance_empty_state.dart';
 import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
@@ -195,6 +196,12 @@ class _DebtsPageState extends State<DebtsPage> {
                           text.debtTypeLabel(debt.type.name),
                           if (debt.counterparty.isNotEmpty) debt.counterparty,
                           if (debt.isSettled) text.debtSettled,
+                          if (scheduledPayoff(
+                                debt.schedule,
+                                debt.outstandingMinor,
+                              )
+                              case final DateTime payoff when !debt.isSettled)
+                            '${text.debtPayoffDate} · ${dates.format(payoff)}',
                           if (debt.due case final due?) ...[
                             if (due.isBefore(today) && !debt.archived)
                               text.paymentOverdue,

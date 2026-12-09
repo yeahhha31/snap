@@ -360,5 +360,9 @@
   "dailyHorizon": "Расчётный период",
   "dailyNextIncome": "До следующего дохода",
   "dailyCustomEnd": "Выбрать дату окончания",
-  "dailyThrough": "До {date} включительно"
+  "dailyThrough": "До {date} включительно",
+  "debtPayoffDate": "Прогноз погашения",
+  "debtRateStartsAt": "С платежа №",
+  "debtAddRateChange": "Добавить изменение ставки",
+  "debtDeferSchedule": "Перенести график"
 }

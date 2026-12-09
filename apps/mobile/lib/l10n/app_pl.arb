@@ -360,5 +360,9 @@
   "dailyHorizon": "Okres budżetu",
   "dailyNextIncome": "Do kolejnego wpływu",
   "dailyCustomEnd": "Wybierz datę końcową",
-  "dailyThrough": "Do {date} włącznie"
+  "dailyThrough": "Do {date} włącznie",
+  "debtPayoffDate": "Prognozowana spłata",
+  "debtRateStartsAt": "Od raty nr",
+  "debtAddRateChange": "Dodaj zmianę stopy",
+  "debtDeferSchedule": "Przełóż harmonogram"
 }

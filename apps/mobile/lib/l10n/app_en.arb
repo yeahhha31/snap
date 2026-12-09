@@ -444,5 +444,9 @@
         "type": "String"
       }
     }
-  }
+  },
+  "debtPayoffDate": "Estimated payoff",
+  "debtRateStartsAt": "From payment number",
+  "debtAddRateChange": "Add rate change",
+  "debtDeferSchedule": "Defer schedule"
 }

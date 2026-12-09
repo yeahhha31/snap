@@ -57,6 +57,23 @@ class _DebtSchedulePageState extends State<DebtSchedulePage> {
     });
   }
 
+  Future<void> _defer() async {
+    final first = _rows.first.date;
+    final earliest = DateTime(first.year, first.month, first.day + 1);
+    final selected = await showDatePicker(
+      context: context,
+      firstDate: earliest,
+      initialDate: earliest,
+      lastDate: DateTime(earliest.year + 10, 12, 31),
+    );
+    if (!mounted || selected == null) return;
+    setState(() {
+      _rows = deferDebtSchedule(_rows, calendarDay(selected));
+      _changed = true;
+      _failed = false;
+    });
+  }
+
   Future<void> _save() async {
     setState(() {
       _busy = true;
@@ -91,7 +108,9 @@ class _DebtSchedulePageState extends State<DebtSchedulePage> {
         padding: const EdgeInsets.all(20),
         children: [
           Text(debt.name, style: Theme.of(context).textTheme.titleLarge),
-          if (_rows.isNotEmpty)
+          if (scheduledPayoff(_rows, debt.outstandingMinor) case final payoff?)
+            Text('${text.debtPayoffDate} · ${dates.format(payoff)}')
+          else if (_rows.isNotEmpty)
             Text('${text.scheduleLastDate} · ${dates.format(_rows.last.date)}'),
           if (!debt.archived) ...[
             Wrap(
@@ -113,6 +132,11 @@ class _DebtSchedulePageState extends State<DebtSchedulePage> {
                   onPressed: editable ? () => _terms() : null,
                   child: Text(text.scheduleAddPayment),
                 ),
+                if (_rows.isNotEmpty)
+                  TextButton(
+                    onPressed: editable ? _defer : null,
+                    child: Text(text.debtDeferSchedule),
+                  ),
               ],
             ),
             Text(text.scheduleEstimate),
@@ -175,12 +199,18 @@ class _TermsFormState extends State<_TermsForm> {
         ? ''
         : moneyInput(widget.edit!.costs, widget.debt.currency),
   );
+  final _rateChanges =
+      <({TextEditingController month, TextEditingController annualRate})>[];
   bool _invalid = false;
 
   @override
   void dispose() {
     _first.dispose();
     _second.dispose();
+    for (final change in _rateChanges) {
+      change.month.dispose();
+      change.annualRate.dispose();
+    }
     super.dispose();
   }
 
@@ -199,12 +229,22 @@ class _TermsFormState extends State<_TermsForm> {
       final method = widget.method;
       final List<DebtInstallment> installments;
       if (method != null) {
+        final changes = <int, int>{};
+        for (final change in _rateChanges) {
+          final month = int.tryParse(change.month.text.trim());
+          final rate = minorUnits(change.annualRate.text.trim(), 'USD');
+          if (month == null || rate == null || changes.containsKey(month)) {
+            throw ArgumentError('Invalid rate change');
+          }
+          changes[month] = rate;
+        }
         installments = calculateDebtSchedule(
           principal: widget.debt.outstandingMinor,
           annualBasisPoints: minorUnits(_second.text.trim(), 'USD') ?? -1,
           months: int.tryParse(_first.text.trim()) ?? 0,
           firstDue: _date,
           method: method,
+          rateChanges: changes,
         );
       } else {
         final currency = widget.debt.currency;
@@ -265,6 +305,55 @@ class _TermsFormState extends State<_TermsForm> {
               labelText: manual ? text.debtCosts : text.loanAnnualRate,
             ),
           ),
+          if (!manual) ...[
+            for (final change in _rateChanges)
+              Row(
+                key: ObjectKey(change.month),
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: change.month,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: text.debtRateStartsAt,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: change.annualRate,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: text.loanAnnualRate,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: text.debtClearDue,
+                    onPressed: () {
+                      setState(() => _rateChanges.remove(change));
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        change.month.dispose();
+                        change.annualRate.dispose();
+                      });
+                    },
+                    icon: const Icon(Icons.remove_circle_outline),
+                  ),
+                ],
+              ),
+            TextButton(
+              onPressed: () => setState(() {
+                _rateChanges.add((
+                  month: TextEditingController(),
+                  annualRate: TextEditingController(),
+                ));
+              }),
+              child: Text(text.debtAddRateChange),
+            ),
+          ],
           if (_invalid) Text(text.authInvalid),
           const SizedBox(height: 16),
           FilledButton(onPressed: _apply, child: Text(text.scheduleApply)),
