@@ -461,5 +461,22 @@
   "businessVoid": "Buchung stornieren",
   "businessVoidDetails": "Der Eintrag wird aus den Summen entfernt und im Prüfprotokoll aufbewahrt.",
   "businessEmpty": "Für diesen Zeitraum gibt es keine Projektbuchungen.",
-  "businessCurrency": "Währungscode"
+  "businessCurrency": "Währungscode",
+  "payoutsTitle": "Auszahlungen",
+  "payoutAdd": "Auszahlung hinzufügen",
+  "payoutEmpty": "Es gibt noch keine Auszahlungen.",
+  "payoutSource": "Quelle",
+  "payoutDestination": "Bezeichnung des Zielkontos",
+  "payoutGross": "Bruttobetrag",
+  "payoutFee": "Gebühren",
+  "payoutWithholding": "Einbehalte",
+  "payoutDue": "Voraussichtliches Datum",
+  "payoutReceiptDate": "Eingangsdatum",
+  "payoutReceived": "Eingegangen",
+  "payoutReceivedInPeriod": "Im Zeitraum eingegangen",
+  "payoutRecordReceipt": "Eingang erfassen",
+  "payoutMarkProcessing": "Als in Bearbeitung markieren",
+  "payoutCancel": "Auszahlung stornieren",
+  "payoutCancelDetails": "Der offene Betrag wird aus den erwarteten Auszahlungen entfernt. Erfasste Eingänge bleiben erhalten.",
+  "payoutStatusLabel": "{status, select, pending {Ausstehend} processing {In Bearbeitung} received {Eingegangen} partial {Teilweise eingegangen} delayed {Verspätet} cancelled {Storniert} other {—}}"
 }

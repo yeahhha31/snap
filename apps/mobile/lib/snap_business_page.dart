@@ -5,13 +5,8 @@ import 'advanced_activity.dart';
 import 'auth_client.dart';
 import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
+import 'snap_business_payouts.dart';
 import 'theme.dart';
-
-typedef BusinessRequest = Future<Map<String, dynamic>> Function(
-  String path, {
-  String? method,
-  Map<String, dynamic>? payload,
-});
 
 enum _BusinessKind {
   revenue,
@@ -48,6 +43,7 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
   bool _busy = false;
   bool _failed = false;
   int _offset = 0;
+  bool _showPayouts = false;
 
   ActivityWindow get _window {
     final range = _custom;
@@ -90,8 +86,8 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
     final result = await widget.request(
       'business/overview',
       payload: {
-        'since': _dateInput(window.from),
-        'through': _dateInput(window.through),
+        'since': businessDate(window.from),
+        'through': businessDate(window.through),
         'offset': offset,
       },
     );
@@ -159,6 +155,25 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_showPayouts) {
+      void closePayouts() {
+        setState(() => _showPayouts = false);
+        _load();
+      }
+
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) closePayouts();
+        },
+        child: SnapBusinessPayouts(
+          window: _window,
+          request: widget.request,
+          onBack: closePayouts,
+          onAccessExpired: widget.onAccessExpired,
+        ),
+      );
+    }
     final text = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
@@ -221,13 +236,7 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
             Card(child: ListTile(title: Text(text.businessEmpty))),
           if (totals != null)
             for (final total in totals) _summary(total, text, locale),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.payments_outlined),
-              title: Text(text.businessExpectedPayouts),
-              subtitle: Text(text.adminNotConnected),
-            ),
-          ),
+          _payoutSummary(text, locale),
           const SizedBox(height: snapCardGap),
           FilledButton.icon(
             onPressed: _busy ? null : _record,
@@ -288,6 +297,36 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
     );
   }
 
+  Widget _payoutSummary(AppLocalizations text, String locale) {
+    final totals = (_overview?['payouts'] as List?)
+        ?.cast<Map<String, dynamic>>();
+    String summary(String field) {
+      if (totals == null) return '—';
+      final amounts = [
+        for (final total in totals)
+          formatExactMoney(
+            BigInt.parse(total[field] as String),
+            total['currency'] as String,
+            locale,
+          ),
+      ];
+      return amounts.isEmpty ? '—' : amounts.join(' · ');
+    }
+
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.payments_outlined),
+        title: Text(text.payoutsTitle),
+        subtitle: Text(
+          '${text.businessExpectedPayouts} · ${summary('outstanding_minor')}\n'
+          '${text.payoutReceivedInPeriod} · ${summary('received_minor')}',
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: _busy ? null : () => setState(() => _showPayouts = true),
+      ),
+    );
+  }
+
   Widget _summary(
     Map<String, dynamic> total,
     AppLocalizations text,
@@ -330,8 +369,6 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
     );
   }
 }
-
-String _dateInput(DateTime day) => DateFormat('yyyy-MM-dd', 'en').format(day);
 
 class _BusinessEntryDialog extends StatefulWidget {
   const _BusinessEntryDialog({
@@ -383,7 +420,7 @@ class _BusinessEntryDialogState extends State<_BusinessEntryDialog> {
           'kind': _kind.name,
           'currency': _currencyCode,
           'amount_minor': minorUnits(_amount.text, _currencyCode),
-          'booked_on': _dateInput(_date),
+          'booked_on': businessDate(_date),
           'description': _description.text.trim(),
         },
       );

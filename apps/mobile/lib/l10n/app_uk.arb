@@ -461,5 +461,22 @@
   "businessVoid": "Анулювати запис",
   "businessVoidDetails": "Запис буде виключено з підсумків і збережено в історії аудиту.",
   "businessEmpty": "За цей період записів проєкту ще немає.",
-  "businessCurrency": "Код валюти"
+  "businessCurrency": "Код валюти",
+  "payoutsTitle": "Виплати",
+  "payoutAdd": "Додати виплату",
+  "payoutEmpty": "Виплат поки немає.",
+  "payoutSource": "Джерело",
+  "payoutDestination": "Назва рахунку для зарахування",
+  "payoutGross": "Нарахована сума",
+  "payoutFee": "Комісія",
+  "payoutWithholding": "Утримання",
+  "payoutDue": "Очікувана дата",
+  "payoutReceiptDate": "Дата отримання",
+  "payoutReceived": "Отримано",
+  "payoutReceivedInPeriod": "Отримано за період",
+  "payoutRecordReceipt": "Записати надходження",
+  "payoutMarkProcessing": "Позначити в обробці",
+  "payoutCancel": "Скасувати виплату",
+  "payoutCancelDetails": "Відкритий залишок буде виключено з очікуваних виплат. Записані надходження збережуться.",
+  "payoutStatusLabel": "{status, select, pending {Очікується} processing {В обробці} received {Отримано} partial {Частково отримано} delayed {Затримано} cancelled {Скасовано} other {—}}"
 }

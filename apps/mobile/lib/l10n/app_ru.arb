@@ -461,5 +461,22 @@
   "businessVoid": "Аннулировать запись",
   "businessVoidDetails": "Запись будет исключена из итогов и сохранится в истории аудита.",
   "businessEmpty": "За этот период записей проекта пока нет.",
-  "businessCurrency": "Код валюты"
+  "businessCurrency": "Код валюты",
+  "payoutsTitle": "Выплаты",
+  "payoutAdd": "Добавить выплату",
+  "payoutEmpty": "Выплат пока нет.",
+  "payoutSource": "Источник",
+  "payoutDestination": "Название счёта для зачисления",
+  "payoutGross": "Начисленная сумма",
+  "payoutFee": "Комиссия",
+  "payoutWithholding": "Удержания",
+  "payoutDue": "Ожидаемая дата",
+  "payoutReceiptDate": "Дата получения",
+  "payoutReceived": "Получено",
+  "payoutReceivedInPeriod": "Получено за период",
+  "payoutRecordReceipt": "Записать поступление",
+  "payoutMarkProcessing": "Отметить как обрабатываемую",
+  "payoutCancel": "Отменить выплату",
+  "payoutCancelDetails": "Непогашенный остаток будет исключён из ожидаемых выплат. Записанные поступления сохранятся.",
+  "payoutStatusLabel": "{status, select, pending {Ожидается} processing {Обрабатывается} received {Получено} partial {Частично получено} delayed {Задержано} cancelled {Отменено} other {—}}"
 }

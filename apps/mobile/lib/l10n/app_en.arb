@@ -607,5 +607,29 @@
   "businessVoid": "Void entry",
   "businessVoidDetails": "The entry will be excluded from totals and retained in the audit history.",
   "businessEmpty": "No project entries for this period.",
-  "businessCurrency": "Currency code"
+  "businessCurrency": "Currency code",
+  "payoutsTitle": "Payouts",
+  "payoutAdd": "Add payout",
+  "payoutEmpty": "There are no payouts yet.",
+  "payoutSource": "Source",
+  "payoutDestination": "Destination account label",
+  "payoutGross": "Gross amount",
+  "payoutFee": "Fees",
+  "payoutWithholding": "Withholdings",
+  "payoutDue": "Expected date",
+  "payoutReceiptDate": "Receipt date",
+  "payoutReceived": "Received",
+  "payoutReceivedInPeriod": "Received in period",
+  "payoutRecordReceipt": "Record receipt",
+  "payoutMarkProcessing": "Mark as processing",
+  "payoutCancel": "Cancel payout",
+  "payoutCancelDetails": "The open amount will be removed from expected payouts. Receipts already recorded will be kept.",
+  "payoutStatusLabel": "{status, select, pending {Pending} processing {Processing} received {Received} partial {Partially received} delayed {Delayed} cancelled {Cancelled} other {—}}",
+  "@payoutStatusLabel": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  }
 }

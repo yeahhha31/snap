@@ -20,6 +20,7 @@ if (project, api) not in {
     ("snap-plus-check", "http://127.0.0.1:18081"),
     ("snap-plus-check-targeting", "http://127.0.0.1:18082"),
     ("snap-plus-check-owners", "http://127.0.0.1:18083"),
+    ("snap-plus-check-payouts", "http://127.0.0.1:18084"),
 }:
     raise SystemExit(
         "Use an isolated Snap Plus test project on its assigned loopback port."
@@ -210,6 +211,61 @@ after_business = call(
     business_api + "/overview", who, admin=admin, body=business_window
 )
 assert after_business["totals"] == before_business["totals"]
+
+
+payout_api = business_api + "/payouts"
+payout_window = {**business_window, "as_of": today}
+call(payout_api + "/list", target, admin=admin, body=payout_window, status=403)
+payout = {
+    "id": str(uuid4()),
+    "source": "Synthetic marketplace",
+    "currency": "USD",
+    "period_start": (now - timedelta(days=30)).date().isoformat(),
+    "period_end": (now - timedelta(days=2)).date().isoformat(),
+    "gross_minor": 12501,
+    "fee_minor": 501,
+    "withholding_minor": 1000,
+    "expected_on": (now - timedelta(days=1)).date().isoformat(),
+    "destination": "Synthetic business account",
+}
+call(payout_api, who, admin=admin, body={**payout, "fee_minor": 12501}, status=422)
+assert call(payout_api, who, admin=admin, body=payout, status=201) == payout
+assert call(payout_api, who, admin=admin, body=payout, status=201) == payout
+call(payout_api, who, admin=admin, body={**payout, "gross_minor": 13000}, status=409)
+
+
+def saved_payout():
+    page = call(payout_api + "/list", who, admin=admin, body=payout_window)
+    return next(row for row in page["items"] if row["id"] == payout["id"])
+
+
+assert saved_payout()["status"] == "delayed"
+assert saved_payout()["expected_minor"] == 11000
+receipts = f"{payout_api}/{payout['id']}/receipts"
+payment = {"id": str(uuid4()), "amount_minor": 3001, "received_on": today}
+assert call(receipts, who, admin=admin, body=payment, status=201) == payment
+assert call(receipts, who, admin=admin, body=payment, status=201) == payment
+assert saved_payout()["status"] == "partial" and saved_payout()["overdue"]
+assert saved_payout()["received_minor"] == 3001
+call(
+    receipts,
+    who,
+    admin=admin,
+    body={**payment, "id": str(uuid4()), "amount_minor": 8000},
+    status=409,
+)
+final_payment = {**payment, "id": str(uuid4()), "amount_minor": 7999}
+call(receipts, who, admin=admin, body=final_payment, status=201)
+assert saved_payout()["status"] == "received"
+assert not saved_payout()["overdue"]
+assert saved_payout()["last_received_on"] == today
+final_business = call(
+    business_api + "/overview", who, admin=admin, body=business_window
+)
+assert final_business["totals"] == after_business["totals"]
+assert final_business["payouts"] == [
+    {"currency": "USD", "outstanding_minor": "0", "received_minor": "11000"}
+]
 
 
 paid_id = str(uuid4())

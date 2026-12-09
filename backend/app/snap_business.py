@@ -49,10 +49,42 @@ class CurrencyTotals(BaseModel):
     profit: str
 
 
+class PayoutTotals(BaseModel):
+    currency: str
+    outstanding_minor: str
+    received_minor: str
+
+
+def read_payout_totals(db, since: date, through: date) -> list[PayoutTotals]:
+    rows = db.execute(
+        """
+        SELECT p.currency,
+               COALESCE(sum(p.gross_minor - p.fee_minor - p.withholding_minor
+                   - COALESCE(r.amount, 0)) FILTER (WHERE p.state <> 'cancelled'), 0),
+               COALESCE(sum(r.in_period), 0)
+        FROM snap_business_payout p
+        LEFT JOIN LATERAL (
+            SELECT sum(amount_minor) AS amount,
+                   sum(amount_minor) FILTER (WHERE received_on BETWEEN %s AND %s) AS in_period
+            FROM snap_business_payout_receipt WHERE payout_id = p.id
+        ) r ON true
+        GROUP BY p.currency ORDER BY p.currency
+        """,
+        (since, through),
+    ).fetchall()
+    return [
+        PayoutTotals(
+            currency=currency, outstanding_minor=str(due), received_minor=str(received)
+        )
+        for currency, due, received in rows
+    ]
+
+
 class BusinessOverview(BaseModel):
     items: list[BusinessEntry]
     totals: list[CurrencyTotals]
     has_more: bool
+    payouts: list[PayoutTotals]
 
 
 def entry_row(row) -> BusinessEntry:
@@ -87,6 +119,7 @@ def business_overview(
             """,
             (window.since, window.through, _PAGE_SIZE + 1, window.offset),
         ).fetchall()
+        payouts = read_payout_totals(db, window.since, window.through)
 
     return BusinessOverview(
         items=[entry_row(row) for row in entries[:_PAGE_SIZE]],
@@ -101,6 +134,7 @@ def business_overview(
             for currency, revenue, expenses, taxes in totals
         ],
         has_more=len(entries) > _PAGE_SIZE,
+        payouts=payouts,
     )
 
 

@@ -461,5 +461,22 @@
   "businessVoid": "Ануляваць запіс",
   "businessVoidDetails": "Запіс будзе выключаны з вынікаў і захаваецца ў гісторыі аўдыту.",
   "businessEmpty": "За гэты перыяд запісаў праекта пакуль няма.",
-  "businessCurrency": "Код валюты"
+  "businessCurrency": "Код валюты",
+  "payoutsTitle": "Выплаты",
+  "payoutAdd": "Дадаць выплату",
+  "payoutEmpty": "Выплат пакуль няма.",
+  "payoutSource": "Крыніца",
+  "payoutDestination": "Назва рахунку для залічэння",
+  "payoutGross": "Налічаная сума",
+  "payoutFee": "Камісія",
+  "payoutWithholding": "Утрыманні",
+  "payoutDue": "Чаканая дата",
+  "payoutReceiptDate": "Дата атрымання",
+  "payoutReceived": "Атрымана",
+  "payoutReceivedInPeriod": "Атрымана за перыяд",
+  "payoutRecordReceipt": "Запісаць паступленне",
+  "payoutMarkProcessing": "Пазначыць у апрацоўцы",
+  "payoutCancel": "Скасаваць выплату",
+  "payoutCancelDetails": "Адкрыты астатак будзе выключаны з чаканых выплат. Запісаныя паступленні захаваюцца.",
+  "payoutStatusLabel": "{status, select, pending {Чакаецца} processing {Апрацоўваецца} received {Атрымана} partial {Часткова атрымана} delayed {Затрымана} cancelled {Скасавана} other {—}}"
 }

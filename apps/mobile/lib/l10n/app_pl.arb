@@ -461,5 +461,22 @@
   "businessVoid": "Anuluj zapis",
   "businessVoidDetails": "Zapis zostanie wyłączony z podsumowań i pozostanie w dzienniku audytu.",
   "businessEmpty": "Brak zapisów projektu w tym okresie.",
-  "businessCurrency": "Kod waluty"
+  "businessCurrency": "Kod waluty",
+  "payoutsTitle": "Wypłaty",
+  "payoutAdd": "Dodaj wypłatę",
+  "payoutEmpty": "Brak wypłat.",
+  "payoutSource": "Źródło",
+  "payoutDestination": "Nazwa rachunku docelowego",
+  "payoutGross": "Kwota brutto",
+  "payoutFee": "Prowizja",
+  "payoutWithholding": "Potrącenia",
+  "payoutDue": "Przewidywana data",
+  "payoutReceiptDate": "Data otrzymania",
+  "payoutReceived": "Otrzymano",
+  "payoutReceivedInPeriod": "Otrzymano w okresie",
+  "payoutRecordReceipt": "Zapisz wpływ",
+  "payoutMarkProcessing": "Oznacz jako w trakcie",
+  "payoutCancel": "Anuluj wypłatę",
+  "payoutCancelDetails": "Pozostała kwota zostanie usunięta z oczekiwanych wypłat. Zapisane wpływy pozostaną.",
+  "payoutStatusLabel": "{status, select, pending {Oczekuje} processing {W trakcie} received {Otrzymano} partial {Otrzymano częściowo} delayed {Opóźniona} cancelled {Anulowana} other {—}}"
 }
