@@ -211,6 +211,23 @@ LedgerSnapshot? _mergeLedger(
       ),
       operations,
     );
+    final mergedAccounts = _indexRows(accounts, 'id');
+    final mergedOperations = _indexRows(operations, 'client_id');
+    final baseOperations = _indexRows(base.operations, 'client_id');
+    for (final operation in operations) {
+      final trigger = operation['goal_trigger'];
+      if (trigger is! String ||
+          baseOperations.containsKey(operation['client_id'])) {
+        continue;
+      }
+      final synthetic =
+          trigger.startsWith('daily/') || trigger.startsWith('before-salary/');
+      final source = mergedAccounts[operation['account_id']];
+      if ((!synthetic && !mergedOperations.containsKey(trigger)) ||
+          (source?['balance_minor'] as int? ?? -1) < 0) {
+        return null;
+      }
+    }
     final paymentsMerged = _mergeRows(
       payments(base),
       payments(local),

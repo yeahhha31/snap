@@ -107,7 +107,7 @@ extension LocalIncome on LocalLedger {
     sources[index] = source.revised(due, source.revision + 1);
     final updated = snapshot.updated(incomeSources: sources);
     if (receivedMinor == null) return updated;
-    return _record(updated, {
+    return _recordWithGoalAutomation(updated, {
       'client_id': 'income/${source.id}/${source.revision}',
       'kind': 'income',
       'income_source_id': source.id,

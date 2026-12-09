@@ -5,11 +5,14 @@ import 'debt_schedule.dart';
 import 'finance_categories.dart';
 import 'offline_journal.dart';
 import 'income_source.dart';
+import 'goal_automation.dart';
+import 'goal_plan.dart';
 import 'planned_payment.dart';
 import 'subscription_details.dart';
 
 part 'ledger_merge.dart';
 part 'local_income.dart';
+part 'local_goal_automation.dart';
 
 bool isManualOperation(JournalEntry entry) =>
     const {
@@ -20,7 +23,8 @@ bool isManualOperation(JournalEntry entry) =>
     }.contains(entry['kind']) &&
     entry['planned_payment_id'] == null &&
     entry['debt_id'] == null &&
-    entry['income_source_id'] == null;
+    entry['income_source_id'] == null &&
+    entry['goal_trigger'] == null;
 
 int refundableAmount(JournalEntry expense, Iterable<JournalEntry> operations) {
   if (expense['kind'] != 'expense') return 0;
@@ -177,10 +181,11 @@ class LocalLedger extends ChangeNotifier {
   Future<void> record(JournalEntry entry) => _write((snapshot) {
     if (entry['kind'] == 'refund' ||
         entry.containsKey('refund_of') ||
-        entry.containsKey('income_source_id')) {
+        entry.containsKey('income_source_id') ||
+        entry.containsKey('goal_trigger')) {
       throw LedgerInvalid.operation;
     }
-    return _record(snapshot, entry);
+    return _recordWithGoalAutomation(snapshot, entry);
   });
 
   Future<void> recordRefund({
@@ -264,7 +269,9 @@ class LocalLedger extends ChangeNotifier {
             !isManualOperation(expected) ||
             !isManualOperation(entry) ||
             entry['client_id'] != expected['client_id'] ||
-            entry.containsKey('refund_of')) {
+            entry.containsKey('refund_of') ||
+            entry.containsKey('goal_trigger') ||
+            _hasGoalTransfers(snapshot, expected)) {
           throw LedgerInvalid.operation;
         }
         final current = snapshot.operations[index];
@@ -312,6 +319,7 @@ class LocalLedger extends ChangeNotifier {
     if ((!isManualOperation(expected) && expected['kind'] != 'refund') ||
         index < 0 ||
         _hasRefunds(snapshot, expected) ||
+        _hasGoalTransfers(snapshot, expected) ||
         !_sameEntry(snapshot.operations[index], expected)) {
       throw LedgerInvalid.operation;
     }
@@ -360,6 +368,11 @@ class LocalLedger extends ChangeNotifier {
     }
     return first == second;
   }
+
+  static bool _hasGoalTransfers(LedgerSnapshot snapshot, JournalEntry entry) =>
+      snapshot.operations.any(
+        (row) => row['goal_trigger'] == entry['client_id'],
+      );
 
   static bool _hasRefunds(LedgerSnapshot snapshot, JournalEntry entry) =>
       snapshot.operations.any((row) => row['refund_of'] == entry['client_id']);
@@ -632,7 +645,7 @@ class LocalLedger extends ChangeNotifier {
     };
     final updated = snapshot.updated(payments: payments);
     if (action != PaymentAction.confirm) return updated;
-    return _record(updated, {
+    return _recordWithGoalAutomation(updated, {
       'client_id': 'payment/${payment.id}/${payment.revision}',
       'kind': 'expense',
       'account_id': payment.accountId,
