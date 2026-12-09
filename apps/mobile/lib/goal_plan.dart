@@ -28,3 +28,15 @@ DateTime? goalDeadline(Object? value) =>
       (remaining + divisor - BigInt.one) ~/ divisor;
   return (daily: roundedUp(days), monthly: roundedUp(months));
 }
+
+const goalMilestones = [25, 50, 75, 90, 100];
+
+int reachedGoalMilestone(int saved, int target) {
+  if (target <= 0) return 0;
+  final funded = BigInt.from(saved) * BigInt.from(100);
+  final planned = BigInt.from(target);
+  return goalMilestones.reversed.firstWhere(
+    (percent) => funded >= planned * BigInt.from(percent),
+    orElse: () => 0,
+  );
+}

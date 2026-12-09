@@ -46,6 +46,14 @@ class MainActivity : FlutterActivity() {
                         requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 81)
                     }
                 }
+                "postGoalMilestone" -> {
+                    val id = call.argument<String>("id")
+                    val title = call.argument<String>("title")
+                    val body = call.argument<String>("body")
+                    result.success(id != null && title != null && body != null &&
+                        SnapReminderReceiver.post(this, id, title, body,
+                            call.argument<Boolean>("quiet") == true))
+                }
                 "replaceReminders" -> {
                     SnapReminderReceiver.replace(this, call.arguments<List<Map<String, Any?>>>() ?: emptyList())
                     result.success(null)

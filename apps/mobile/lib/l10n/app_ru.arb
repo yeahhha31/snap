@@ -424,5 +424,12 @@
   "systemReminderTime": "Время напоминания",
   "systemReminderQuiet": "Уведомления без звука",
   "systemReminderPermission": "Разреши уведомления в настройках устройства.",
-  "companionShowAmounts": "Показывать суммы в виджетах и на часах"
+  "companionShowAmounts": "Показывать суммы в виджетах и на часах",
+  "goalReachedTitle": "Цель накопления достигнута",
+  "goalCompletionActions": "Цель выполнена",
+  "goalMarkReached": "Отметить как достигнутую",
+  "goalKeepSaving": "Продолжить накопление",
+  "goalRecordPurchase": "Записать покупку",
+  "goalArchive": "Архивировать цель",
+  "goalMilestone": "Ты накопил {percent}% от суммы цели."
 }

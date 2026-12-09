@@ -424,5 +424,12 @@
   "systemReminderTime": "Час нагадування",
   "systemReminderQuiet": "Сповіщення без звуку",
   "systemReminderPermission": "Дозволь сповіщення в налаштуваннях пристрою.",
-  "companionShowAmounts": "Показувати суми у віджетах і на годиннику"
+  "companionShowAmounts": "Показувати суми у віджетах і на годиннику",
+  "goalReachedTitle": "Ціль заощаджень досягнуто",
+  "goalCompletionActions": "Ціль виконано",
+  "goalMarkReached": "Позначити як досягнуту",
+  "goalKeepSaving": "Продовжити заощаджувати",
+  "goalRecordPurchase": "Записати покупку",
+  "goalArchive": "Архівувати ціль",
+  "goalMilestone": "Ти заощадив {percent}% від суми цілі."
 }

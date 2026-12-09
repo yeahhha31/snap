@@ -539,5 +539,19 @@
   "systemReminderTime": "Reminder time",
   "systemReminderQuiet": "Silent notifications",
   "systemReminderPermission": "Allow notifications in system settings.",
-  "companionShowAmounts": "Show amounts on widgets and watches"
+  "companionShowAmounts": "Show amounts on widgets and watches",
+  "goalReachedTitle": "Savings goal reached",
+  "goalCompletionActions": "Goal completed",
+  "goalMarkReached": "Mark as reached",
+  "goalKeepSaving": "Keep saving",
+  "goalRecordPurchase": "Record a purchase",
+  "goalArchive": "Archive goal",
+  "goalMilestone": "You reached {percent}% of a savings goal.",
+  "@goalMilestone": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  }
 }

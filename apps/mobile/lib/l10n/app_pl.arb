@@ -424,5 +424,12 @@
   "systemReminderTime": "Godzina przypomnienia",
   "systemReminderQuiet": "Ciche powiadomienia",
   "systemReminderPermission": "Zezwól na powiadomienia w ustawieniach urządzenia.",
-  "companionShowAmounts": "Pokazuj kwoty w widżetach i na zegarku"
+  "companionShowAmounts": "Pokazuj kwoty w widżetach i na zegarku",
+  "goalReachedTitle": "Cel oszczędnościowy osiągnięty",
+  "goalCompletionActions": "Cel zrealizowany",
+  "goalMarkReached": "Oznacz jako osiągnięty",
+  "goalKeepSaving": "Oszczędzaj dalej",
+  "goalRecordPurchase": "Zapisz zakup",
+  "goalArchive": "Archiwizuj cel",
+  "goalMilestone": "Masz już {percent}% kwoty celu."
 }

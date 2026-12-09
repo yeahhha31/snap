@@ -55,6 +55,20 @@ import WidgetKit
           center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
             DispatchQueue.main.async { result(granted) }
           }
+        case "postGoalMilestone":
+          guard let row = call.arguments as? [String: Any],
+                let id = row["id"] as? String, let title = row["title"] as? String,
+                let body = row["body"] as? String else {
+            result(false)
+            return
+          }
+          let content = UNMutableNotificationContent()
+          content.title = title
+          content.body = body
+          if row["quiet"] as? Bool != true { content.sound = .default }
+          center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil)) { error in
+            DispatchQueue.main.async { result(error == nil) }
+          }
         case "replaceReminders":
           let rows = call.arguments as? [[String: Any]] ?? []
           center.getPendingNotificationRequests { existing in
@@ -85,6 +99,19 @@ import WidgetKit
         }
       }
   }
+  override func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    let request = notification.request
+    if request.identifier.hasPrefix("goal.milestone.") || request.identifier.hasPrefix("snap.") {
+      completionHandler(request.content.sound == nil ? [.banner, .list] : [.banner, .list, .sound])
+      return
+    }
+    super.userNotificationCenter(center, willPresent: notification, withCompletionHandler: completionHandler)
+  }
+
   private func publishWidgetSummary(_ payload: [String: Any]) {
     guard let group = UserDefaults(suiteName: "group.com.yeahhha31.snapMobile.widgets") else { return }
     let fields = ["labels", "balance", "budget", "goals", "widgetAccessUntil"]

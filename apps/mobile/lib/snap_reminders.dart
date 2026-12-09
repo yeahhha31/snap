@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'finance_calendar.dart';
+import 'goal_plan.dart';
 import 'l10n/app_localizations.dart';
 import 'local_ledger.dart';
 import 'offline_journal.dart';
@@ -187,7 +188,7 @@ class SnapReminders extends ChangeNotifier {
     _busy = true;
     try {
       final rows = <Map<String, Object>>[];
-      if ((enabled ? await ledger.read() : null) case final snapshot?) {
+      if (await ledger.read() case final snapshot?) {
         final primary = _locale ?? PlatformDispatcher.instance.locale;
         final language =
             AppLocalizations.supportedLocales
@@ -195,21 +196,24 @@ class SnapReminders extends ChangeNotifier {
                 .firstOrNull ??
             const Locale('en');
         final text = await AppLocalizations.delegate.load(language);
-        for (final item in planReminders(
-          snapshot,
-          DateTime.now(),
-          enabled: kinds,
-          hour: hour,
-          minute: minute,
-        )) {
-          rows.add({
-            'id': item.id,
-            'when': item.when.millisecondsSinceEpoch,
-            'title': r'$nap',
-            'body': reminderLabel(text, item.kind),
-            'quiet': quiet,
-          });
+        if (enabled) {
+          for (final item in planReminders(
+            snapshot,
+            DateTime.now(),
+            enabled: kinds,
+            hour: hour,
+            minute: minute,
+          )) {
+            rows.add({
+              'id': item.id,
+              'when': item.when.millisecondsSinceEpoch,
+              'title': r'$nap',
+              'body': reminderLabel(text, item.kind),
+              'quiet': quiet,
+            });
+          }
         }
+        await _checkGoalMilestones(snapshot, text);
       }
       if (_last.toString() != rows.toString() && !_disposed) {
         await channel.invokeMethod<void>('replaceReminders', rows);
@@ -225,6 +229,42 @@ class SnapReminders extends ChangeNotifier {
         _again = false;
         queueRefresh();
       }
+    }
+  }
+
+  Future<void> _checkGoalMilestones(
+    LedgerSnapshot snapshot,
+    AppLocalizations text,
+  ) async {
+    for (final goal in snapshot.accounts) {
+      final target = goal['goal_target_minor'];
+      final id = goal['id'];
+      if (target is! int ||
+          id is! String ||
+          goal['archived'] == true ||
+          goal['goal_paused'] == true) {
+        continue;
+      }
+      final key = 'snap_goal_milestone.$id';
+      final reached = reachedGoalMilestone(
+        goal['balance_minor'] as int,
+        target,
+      );
+      final previous = preferences.getInt(key);
+      if (previous != null && previous >= reached) continue;
+      if (_disposed) return;
+      if (previous != null && enabled && kinds.contains(ReminderKind.goals)) {
+        final posted = await channel.invokeMethod<bool>('postGoalMilestone', {
+          'id': 'goal.milestone.$id.$reached',
+          'title': r'$nap',
+          'body': reached == 100
+              ? text.goalReachedTitle
+              : text.goalMilestone(reached),
+          'quiet': quiet,
+        });
+        if (posted != true) continue;
+      }
+      await preferences.setInt(key, reached);
     }
   }
 

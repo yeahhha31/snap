@@ -108,6 +108,22 @@ void main() {
       );
       expect(extra['amount_minor'], 260);
       expect(result.accounts.first['balance_minor'], cash - 1000);
+
+      await expectLater(
+        ledger.markGoalReached('priority'),
+        throwsA(LedgerInvalid.account),
+      );
+      await ledger.updateAccount('priority', {'goal_target_minor': 2000});
+      await ledger.markGoalReached('priority');
+      await ledger.markGoalReached('priority');
+      final completed = (await ledger.read())!;
+      expect(completed.operations, result.operations);
+      expect(
+        completed.accounts.singleWhere(
+          (row) => row['id'] == 'priority',
+        )['goal_reached_target_minor'],
+        2000,
+      );
     },
   );
 }

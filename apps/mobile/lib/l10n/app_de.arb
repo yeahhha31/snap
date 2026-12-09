@@ -424,5 +424,12 @@
   "systemReminderTime": "Erinnerungszeit",
   "systemReminderQuiet": "Stumme Mitteilungen",
   "systemReminderPermission": "Erlaube Mitteilungen in den Systemeinstellungen.",
-  "companionShowAmounts": "Beträge auf Widgets und Uhren anzeigen"
+  "companionShowAmounts": "Beträge auf Widgets und Uhren anzeigen",
+  "goalReachedTitle": "Sparziel erreicht",
+  "goalCompletionActions": "Sparziel erfüllt",
+  "goalMarkReached": "Als erreicht markieren",
+  "goalKeepSaving": "Weitersparen",
+  "goalRecordPurchase": "Kauf erfassen",
+  "goalArchive": "Sparziel archivieren",
+  "goalMilestone": "Du hast {percent}% deines Sparziels erreicht."
 }

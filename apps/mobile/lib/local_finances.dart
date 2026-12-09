@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,6 +31,8 @@ import 'planned_payment.dart';
 import 'theme.dart';
 
 enum LocalSection { home, history, goals }
+
+enum _GoalCompletionAction { mark, purchase, archive }
 
 class LocalFinances extends StatefulWidget {
   const LocalFinances({
@@ -1194,6 +1197,21 @@ class _LocalFinancesState extends State<LocalFinances> {
                   const SizedBox(height: 4),
                 ],
                 _goalProgress(goal, text),
+                if (goal['goal_reached_target_minor'] ==
+                    goal['goal_target_minor'])
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Text(text.goalReachedTitle),
+                  ),
+                if (!_hidden &&
+                    goal['archived'] != true &&
+                    (goal['balance_minor'] as int) >=
+                        (goal['goal_target_minor'] as int))
+                  FilledButton.tonalIcon(
+                    onPressed: () => _goalCompletion(goal, text),
+                    icon: const Icon(Icons.celebration_outlined),
+                    label: Text(text.goalCompletionActions),
+                  ),
                 if (goalDeadline(goal['goal_deadline']) case final deadline?)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
@@ -1259,6 +1277,90 @@ class _LocalFinancesState extends State<LocalFinances> {
         label: Text(text.addGoal),
       ),
     ];
+  }
+
+  Future<void> _goalCompletion(JournalEntry goal, AppLocalizations text) async {
+    await HapticFeedback.mediumImpact();
+    if (!mounted) return;
+    final action = await showModalBottomSheet<_GoalCompletionAction>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        top: false,
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.all(20),
+          children: [
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0.94, end: 1),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 450),
+              curve: Curves.easeOutBack,
+              builder: (context, scale, child) =>
+                  Transform.scale(scale: scale, child: child),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (GoalModel.fromId(goal['goal_model']) case final model?)
+                    GoalArtwork(model: model, progress: 1),
+                  const SizedBox(height: 12),
+                  Text(
+                    text.goalReachedTitle,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(goal['name'] as String),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (goal['goal_reached_target_minor'] != goal['goal_target_minor'])
+              FilledButton(
+                onPressed: () =>
+                    Navigator.pop(context, _GoalCompletionAction.mark),
+                child: Text(text.goalMarkReached),
+              ),
+            OutlinedButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(text.goalKeepSaving),
+            ),
+            OutlinedButton(
+              onPressed: () =>
+                  Navigator.pop(context, _GoalCompletionAction.purchase),
+              child: Text(text.goalRecordPurchase),
+            ),
+            TextButton(
+              onPressed: () =>
+                  Navigator.pop(context, _GoalCompletionAction.archive),
+              child: Text(text.goalArchive),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    final id = goal['id'] as String;
+    try {
+      switch (action) {
+        case _GoalCompletionAction.mark:
+          await widget.ledger.markGoalReached(id);
+        case _GoalCompletionAction.purchase:
+          await openLocalFinanceEditor(
+            context,
+            widget.ledger,
+            accounts: [goal],
+            kind: 'expense',
+          );
+        case _GoalCompletionAction.archive:
+          await widget.ledger.updateAccount(id, {'archived': true});
+      }
+    } on Exception {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(text.financeSaveFailed)));
+    }
   }
 
   double _goalFraction(JournalEntry goal) => _hidden

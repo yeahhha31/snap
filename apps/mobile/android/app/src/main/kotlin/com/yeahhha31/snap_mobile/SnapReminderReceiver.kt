@@ -23,43 +23,48 @@ class SnapReminderReceiver : BroadcastReceiver() {
             for (index in 0 until rows.length()) schedule(context, rows.getJSONObject(index))
             return
         }
-        if (Build.VERSION.SDK_INT >= 33 &&
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-                PackageManager.PERMISSION_GRANTED
-        ) return
         val id = intent.getStringExtra("id") ?: return
         val title = intent.getStringExtra("title") ?: return
         val body = intent.getStringExtra("body") ?: return
-        val quiet = intent.getBooleanExtra("quiet", false)
-        val channelId = if (quiet) "snap-reminders-quiet" else "snap-reminders"
-        val manager = context.getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26) {
-            val channel = NotificationChannel(
-                channelId, context.applicationInfo.loadLabel(context.packageManager),
-                if (quiet) NotificationManager.IMPORTANCE_LOW else NotificationManager.IMPORTANCE_DEFAULT,
-            )
-            manager.createNotificationChannel(channel)
-        }
-        val open = PendingIntent.getActivity(
-            context, 0,
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val notification = if (Build.VERSION.SDK_INT >= 26) {
-            Notification.Builder(context, channelId)
-        } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(context).setDefaults(if (quiet) 0 else Notification.DEFAULT_SOUND)
-        }
-        manager.notify(id, 0, notification
-            .setSmallIcon(R.drawable.ic_snap_notification)
-            .setContentTitle(title).setContentText(body)
-            .setContentIntent(open).setAutoCancel(true)
-            .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .build())
+        post(context, id, title, body, intent.getBooleanExtra("quiet", false))
     }
 
     companion object {
+        fun post(context: Context, id: String, title: String, body: String, quiet: Boolean): Boolean {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                    PackageManager.PERMISSION_GRANTED
+            ) return false
+            val manager = context.getSystemService(NotificationManager::class.java)
+            if (!manager.areNotificationsEnabled()) return false
+            val channelId = if (quiet) "snap-reminders-quiet" else "snap-reminders"
+            if (Build.VERSION.SDK_INT >= 26) {
+                val channel = NotificationChannel(
+                    channelId, context.applicationInfo.loadLabel(context.packageManager),
+                    if (quiet) NotificationManager.IMPORTANCE_LOW else NotificationManager.IMPORTANCE_DEFAULT,
+                )
+                manager.createNotificationChannel(channel)
+            }
+            val open = PendingIntent.getActivity(
+                context, 0,
+                Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            val notification = if (Build.VERSION.SDK_INT >= 26) {
+                Notification.Builder(context, channelId)
+            } else {
+                @Suppress("DEPRECATION")
+                Notification.Builder(context).setDefaults(if (quiet) 0 else Notification.DEFAULT_SOUND)
+            }
+            manager.notify(id, 0, notification
+                .setSmallIcon(R.drawable.ic_snap_notification)
+                .setContentTitle(title).setContentText(body)
+                .setContentIntent(open).setAutoCancel(true)
+                .setVisibility(Notification.VISIBILITY_PRIVATE)
+                .build())
+            return true
+        }
+
         private fun prefs(context: Context) =
             context.getSharedPreferences("snap_reminders", Context.MODE_PRIVATE)
 

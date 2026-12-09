@@ -178,6 +178,21 @@ class LocalLedger extends ChangeNotifier {
         return snapshot.updated(accounts: updated);
       });
 
+  Future<void> markGoalReached(String id) => _write((snapshot) {
+    final index = _accountIndex(snapshot.accounts, id);
+    final goal = snapshot.accounts[index];
+    final target = goal['goal_target_minor'];
+    if (goal['archived'] == true ||
+        target is! int ||
+        (goal['balance_minor'] as int) < target) {
+      throw LedgerInvalid.account;
+    }
+    if (goal['goal_reached_target_minor'] == target) return snapshot;
+    final accounts = [...snapshot.accounts]
+      ..[index] = {...goal, 'goal_reached_target_minor': target};
+    return snapshot.updated(accounts: accounts);
+  });
+
   Future<void> record(JournalEntry entry) => _write((snapshot) {
     if (entry['kind'] == 'refund' ||
         entry.containsKey('refund_of') ||

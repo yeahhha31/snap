@@ -424,5 +424,12 @@
   "systemReminderTime": "Час напаміну",
   "systemReminderQuiet": "Апавяшчэнні без гуку",
   "systemReminderPermission": "Дазволь апавяшчэнні ў наладах прылады.",
-  "companionShowAmounts": "Паказваць сумы ў віджэтах і на гадзінніку"
+  "companionShowAmounts": "Паказваць сумы ў віджэтах і на гадзінніку",
+  "goalReachedTitle": "Мэта назапашвання дасягнутая",
+  "goalCompletionActions": "Мэта выканана",
+  "goalMarkReached": "Пазначыць як дасягнутую",
+  "goalKeepSaving": "Працягнуць назапашваць",
+  "goalRecordPurchase": "Запісаць пакупку",
+  "goalArchive": "Архіваваць мэту",
+  "goalMilestone": "Ты назапасіў {percent}% ад сумы мэты."
 }
