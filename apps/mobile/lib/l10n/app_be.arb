@@ -513,5 +513,15 @@
   "businessAttachmentLimits": "Да 10 файлаў PDF, JPEG або PNG, кожны да 5 МБ.",
   "businessAttachmentTooLarge": "Памер файла перавышае 5 МБ.",
   "businessAttachmentInvalid": "Выберыце сапраўдны PDF, JPEG або PNG з дапушчальнай назвай файла.",
-  "businessAttachmentRetry": "Паўтарыць"
+  "businessAttachmentRetry": "Паўтарыць",
+  "businessAccounts": "Рахункі бізнесу",
+  "businessAccountsEmpty": "Рахункаў бізнесу пакуль няма",
+  "businessAccountName": "Назва рахунку",
+  "businessAccountOpening": "Пачатковы астатак",
+  "businessAccountBank": "Банкаўскі рахунак",
+  "businessAccountCard": "Банкаўская карта",
+  "businessAccountCash": "Наяўныя",
+  "businessAccountForeign": "Валютны рахунак",
+  "businessAccountAdvertising": "Рэкламны баланс",
+  "businessAccountReserve": "Рэзервовы фонд"
 }

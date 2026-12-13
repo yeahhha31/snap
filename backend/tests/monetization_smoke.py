@@ -26,6 +26,7 @@ if (project, api) not in {
     ("snap-plus-check-schedule", "http://127.0.0.1:18086"),
     ("snap-plus-check-reminders", "http://127.0.0.1:18087"),
     ("snap-plus-check-attachments", "http://127.0.0.1:18088"),
+    ("snap-plus-check-accounts", "http://127.0.0.1:18089"),
 }:
     raise SystemExit(
         "Use an isolated Snap Plus test project on its assigned loopback port."
@@ -121,6 +122,52 @@ before_overview = call(admin_api + "/overview", who, admin=admin, body=window)
 assert before_overview["users"] >= 2 and before_overview["registrations"] >= 2
 assert before_overview["plus"] + before_overview["free"] == before_overview["users"]
 assert before_overview["plus"] >= 1  # includes the Owner
+
+if project == "snap-plus-check-accounts":
+    accounts_path = admin_api + "/business/accounts"
+    call(accounts_path, who, status=403)
+    call(accounts_path, target, admin=admin, status=403)
+    assert call(accounts_path, who, admin=admin) == {"items": []}
+    ledger_window = {"since": "2026-01-01", "through": "2026-12-31"}
+    ledger_path = admin_api + "/business/overview"
+    overview_before = call(ledger_path, who, admin=admin, body=ledger_window)
+    account = {
+        "id": str(uuid4()),
+        "name": "Business cash",
+        "kind": "cash",
+        "currency": "JPY",
+        "opening_minor": -123,
+    }
+
+    def send_account(_):
+        return call(accounts_path, who, admin=admin, body=account, status=(200, 201))
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert list(pool.map(send_account, range(2))) == [account, account]
+    call(accounts_path, target, admin=admin, body=account, status=403)
+    call(
+        accounts_path,
+        who,
+        admin=admin,
+        body={**account, "opening_minor": 0},
+        status=409,
+    )
+    for field, value in [("opening_minor", 1.5), ("name", "  "), ("kind", "other")]:
+        call(
+            accounts_path, who, admin=admin, body={**account, field: value}, status=422
+        )
+    reserve = {
+        **account,
+        "id": str(uuid4()),
+        "name": "Tax reserve",
+        "kind": "reserve",
+        "currency": "EUR",
+        "opening_minor": 5001,
+    }
+    assert call(accounts_path, who, admin=admin, body=reserve, status=201) == reserve
+    assert call(accounts_path, who, admin=admin) == {"items": [account, reserve]}
+    assert call(ledger_path, who, admin=admin, body=ledger_window) == overview_before
+
 gift = {
     "id": str(uuid4()),
     "user_id": target_id,

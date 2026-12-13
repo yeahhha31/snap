@@ -25,3 +25,5 @@ SNAP_API_PORT=18088 SNAP_MAIL_PORT=18098 \
 python3 backend/tests/monetization_smoke.py \
   http://127.0.0.1:18088 http://127.0.0.1:18098 snap-plus-check-attachments
 ```
+
+Сценарий `snap-plus-check-accounts` в `backend/tests/monetization_smoke.py` проверяет подтверждение владельца, параллельное создание по одному UUID, точные остатки в разных валютах и сохранение прежней сводки доходов и расходов. Для запуска используется базовый Compose с тестовыми портами API `18089` и Mailpit `18099`. Flutter-тест проверяет вход из Snap Business и повторное сохранение счёта с отрицательным остатком.

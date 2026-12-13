@@ -513,5 +513,15 @@
   "businessAttachmentLimits": "Do 10 plików PDF, JPEG lub PNG, każdy do 5 MB.",
   "businessAttachmentTooLarge": "Plik przekracza 5 MB.",
   "businessAttachmentInvalid": "Wybierz prawidłowy plik PDF, JPEG lub PNG z dozwoloną nazwą.",
-  "businessAttachmentRetry": "Spróbuj ponownie"
+  "businessAttachmentRetry": "Spróbuj ponownie",
+  "businessAccounts": "Rachunki firmowe",
+  "businessAccountsEmpty": "Brak rachunków firmowych",
+  "businessAccountName": "Nazwa rachunku",
+  "businessAccountOpening": "Saldo początkowe",
+  "businessAccountBank": "Rachunek bankowy",
+  "businessAccountCard": "Karta bankowa",
+  "businessAccountCash": "Gotówka",
+  "businessAccountForeign": "Rachunek walutowy",
+  "businessAccountAdvertising": "Saldo reklamowe",
+  "businessAccountReserve": "Fundusz rezerwowy"
 }

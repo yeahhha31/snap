@@ -513,5 +513,15 @@
   "businessAttachmentLimits": "До 10 файлов PDF, JPEG или PNG, каждый до 5 МБ.",
   "businessAttachmentTooLarge": "Размер файла превышает 5 МБ.",
   "businessAttachmentInvalid": "Выберите корректный PDF, JPEG или PNG с допустимым именем файла.",
-  "businessAttachmentRetry": "Повторить"
+  "businessAttachmentRetry": "Повторить",
+  "businessAccounts": "Счета бизнеса",
+  "businessAccountsEmpty": "Счетов бизнеса пока нет",
+  "businessAccountName": "Название счёта",
+  "businessAccountOpening": "Начальный остаток",
+  "businessAccountBank": "Банковский счёт",
+  "businessAccountCard": "Банковская карта",
+  "businessAccountCash": "Наличные",
+  "businessAccountForeign": "Валютный счёт",
+  "businessAccountAdvertising": "Рекламный баланс",
+  "businessAccountReserve": "Резервный фонд"
 }

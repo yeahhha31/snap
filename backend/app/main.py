@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from .auth import router as auth_router
+from .business_accounts import router as business_accounts_router
 from .business_attachments import router as business_attachments_router
 from .business_payouts import router as business_payouts_router
 from .business_schedule import router as business_schedule_router
@@ -23,6 +24,7 @@ app.include_router(device_sync_router)
 app.include_router(monetization_router)
 app.include_router(snap_admin_router)
 app.include_router(snap_business_router)
+app.include_router(business_accounts_router)
 app.include_router(business_attachments_router)
 app.include_router(business_payouts_router)
 app.include_router(business_schedule_router)

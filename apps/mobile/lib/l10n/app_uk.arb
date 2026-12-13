@@ -513,5 +513,15 @@
   "businessAttachmentLimits": "До 10 файлів PDF, JPEG або PNG, кожен до 5 МБ.",
   "businessAttachmentTooLarge": "Розмір файлу перевищує 5 МБ.",
   "businessAttachmentInvalid": "Виберіть дійсний PDF, JPEG або PNG із припустимою назвою файлу.",
-  "businessAttachmentRetry": "Повторити"
+  "businessAttachmentRetry": "Повторити",
+  "businessAccounts": "Рахунки бізнесу",
+  "businessAccountsEmpty": "Рахунків бізнесу поки немає",
+  "businessAccountName": "Назва рахунку",
+  "businessAccountOpening": "Початковий залишок",
+  "businessAccountBank": "Банківський рахунок",
+  "businessAccountCard": "Банківська картка",
+  "businessAccountCash": "Готівка",
+  "businessAccountForeign": "Валютний рахунок",
+  "businessAccountAdvertising": "Рекламний баланс",
+  "businessAccountReserve": "Резервний фонд"
 }

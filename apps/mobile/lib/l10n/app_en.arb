@@ -687,5 +687,15 @@
   "businessAttachmentLimits": "Up to 10 files. PDF, JPEG or PNG, up to 5 MB each.",
   "businessAttachmentTooLarge": "The file exceeds 5 MB.",
   "businessAttachmentInvalid": "Choose a valid PDF, JPEG or PNG with a supported file name.",
-  "businessAttachmentRetry": "Retry"
+  "businessAttachmentRetry": "Retry",
+  "businessAccounts": "Business accounts",
+  "businessAccountsEmpty": "No business accounts yet",
+  "businessAccountName": "Account name",
+  "businessAccountOpening": "Opening balance",
+  "businessAccountBank": "Bank account",
+  "businessAccountCard": "Bank card",
+  "businessAccountCash": "Cash",
+  "businessAccountForeign": "Foreign currency account",
+  "businessAccountAdvertising": "Advertising balance",
+  "businessAccountReserve": "Reserve fund"
 }

@@ -6,6 +6,7 @@ import 'auth_client.dart';
 import 'business_expense_category.dart';
 import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
+import 'snap_business_accounts.dart';
 import 'snap_business_attachments.dart';
 import 'snap_business_payouts.dart';
 import 'snap_business_schedule.dart';
@@ -258,6 +259,20 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
         title: const Text('Snap Business'),
         leading: BackButton(onPressed: widget.onBack),
         actions: [
+          IconButton(
+            tooltip: text.businessAccounts,
+            icon: const Icon(Icons.account_balance_outlined),
+            onPressed: _busy
+                ? null
+                : () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (context) => SnapBusinessAccounts(
+                        request: widget.request,
+                        onAccessExpired: widget.onAccessExpired,
+                      ),
+                    ),
+                  ),
+          ),
           IconButton(
             tooltip: text.financeRefresh,
             onPressed: _busy ? null : () => _load(),
