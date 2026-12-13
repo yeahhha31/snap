@@ -432,63 +432,70 @@ class _FinanceNavigation extends StatelessWidget {
                 border: Border.all(color: theme.colorScheme.outlineVariant),
                 borderRadius: BorderRadius.circular(34),
               ),
-              child: Row(
-                children: [
-                  for (final (index, item) in items.indexed)
-                    Expanded(
-                      child: index == 2
-                          ? Center(
-                              heightFactor: 1,
-                              child: IconButton.filled(
-                                key: const ValueKey('quick-entry'),
-                                tooltip: item.$2,
-                                onPressed: () => onSelect(index),
-                                style: IconButton.styleFrom(
-                                  fixedSize: const Size.square(54),
-                                  backgroundColor: theme.colorScheme.primary,
-                                  foregroundColor: theme.colorScheme.onPrimary,
-                                ),
-                                icon: Icon(item.$1, size: 28),
-                              ),
-                            )
-                          : Semantics(
-                              selected: selected == index,
-                              button: true,
-                              child: InkWell(
-                                onTap: () => onSelect(index),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 11,
+              child: Material(
+                type: MaterialType.transparency,
+                child: Row(
+                  children: [
+                    for (final (index, item) in items.indexed)
+                      Expanded(
+                        child: index == 2
+                            ? Center(
+                                heightFactor: 1,
+                                child: IconButton.filled(
+                                  key: const ValueKey('quick-entry'),
+                                  tooltip: item.$2,
+                                  onPressed: () => onSelect(index),
+                                  style: IconButton.styleFrom(
+                                    fixedSize: const Size.square(54),
+                                    backgroundColor: theme.colorScheme.primary,
+                                    foregroundColor:
+                                        theme.colorScheme.onPrimary,
                                   ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        item.$1,
-                                        color: selected == index
-                                            ? theme.colorScheme.onSurface
-                                            : null,
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        item.$2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.labelMedium
-                                            ?.copyWith(
-                                              color: selected == index
-                                                  ? theme.colorScheme.onSurface
-                                                  : theme
-                                                        .colorScheme
-                                                        .onSurfaceVariant,
-                                            ),
-                                      ),
-                                    ],
+                                  icon: Icon(item.$1, size: 28),
+                                ),
+                              )
+                            : Semantics(
+                                selected: selected == index,
+                                button: true,
+                                child: InkWell(
+                                  onTap: () => onSelect(index),
+                                  borderRadius: BorderRadius.circular(20),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 11,
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          item.$1,
+                                          color: selected == index
+                                              ? theme.colorScheme.onSurface
+                                              : null,
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          item.$2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.labelMedium
+                                              ?.copyWith(
+                                                color: selected == index
+                                                    ? theme
+                                                          .colorScheme
+                                                          .onSurface
+                                                    : theme
+                                                          .colorScheme
+                                                          .onSurfaceVariant,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                    ),
-                ],
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

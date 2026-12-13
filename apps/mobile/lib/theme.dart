@@ -52,6 +52,7 @@ ThemeData snapTheme(Brightness brightness) {
       surfaceTintColor: Colors.transparent,
     ),
     cardTheme: CardThemeData(
+      clipBehavior: Clip.antiAlias,
       color: card,
       elevation: 0,
       margin: const EdgeInsets.symmetric(vertical: snapCardGap / 2),

@@ -342,30 +342,32 @@ class _AdvancedAnalyticsPageState extends State<AdvancedAnalyticsPage> {
                     )!;
                     return Tooltip(
                       message: '${dates.format(day)} · ${money(value)}',
-                      child: InkWell(
-                        onTap:
-                            !day.isBefore(window.from) &&
-                                !day.isAfter(window.through)
-                            ? () => setState(() => _day = day)
-                            : null,
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          width: 44,
-                          height: 44,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: color,
-                            borderRadius: BorderRadius.circular(8),
-                            border: _day == day
-                                ? Border.all(color: theme.colorScheme.primary)
-                                : null,
-                          ),
-                          child: Text(
-                            '$n',
-                            style: TextStyle(
-                              color: ratio > 0.62
-                                  ? theme.colorScheme.onPrimary
-                                  : theme.colorScheme.onSurface,
+                      child: Material(
+                        color: color,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                          side: _day == day
+                              ? BorderSide(color: theme.colorScheme.primary)
+                              : BorderSide.none,
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap:
+                              !day.isBefore(window.from) &&
+                                  !day.isAfter(window.through)
+                              ? () => setState(() => _day = day)
+                              : null,
+                          child: SizedBox.square(
+                            dimension: 44,
+                            child: Center(
+                              child: Text(
+                                '$n',
+                                style: TextStyle(
+                                  color: ratio > 0.62
+                                      ? theme.colorScheme.onPrimary
+                                      : theme.colorScheme.onSurface,
+                                ),
+                              ),
                             ),
                           ),
                         ),

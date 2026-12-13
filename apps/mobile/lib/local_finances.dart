@@ -200,27 +200,30 @@ class _QuickEntryButton extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Material(
-            color: colors.secondaryContainer,
-            shape: const CircleBorder(),
-            clipBehavior: Clip.antiAlias,
-            child: SizedBox.square(
-              dimension: 68,
-              child: IconButton(
-                tooltip: label,
-                icon: Icon(icon),
-                iconSize: 28,
-                color: colors.onSecondaryContainer,
-                onPressed: onPressed,
+          Semantics(
+            label: label,
+            child: Material(
+              color: colors.secondaryContainer,
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: SizedBox.square(
+                dimension: 68,
+                child: IconButton(
+                  icon: Icon(icon),
+                  iconSize: 28,
+                  color: colors.onSecondaryContainer,
+                  onPressed: onPressed,
+                ),
               ),
             ),
           ),
           const SizedBox(height: 8),
           ExcludeSemantics(
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                canRequestFocus: false,
+                borderRadius: BorderRadius.circular(8),
                 onTap: onPressed,
                 child: Text(
                   label,
@@ -524,7 +527,6 @@ class _LocalFinancesState extends State<LocalFinances> {
         for (final item in budgets.entries)
           Card(
             color: const Color(0xFF151515),
-            clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: widget.ledger.canUsePlus
                   ? () => _editDailyBudget(budgets.keys.toList())
@@ -700,7 +702,6 @@ class _LocalFinancesState extends State<LocalFinances> {
       ],
       if (goal != null) ...[
         Card(
-          clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: widget.onGoals,
             child: Column(

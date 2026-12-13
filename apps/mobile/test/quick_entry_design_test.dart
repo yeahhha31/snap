@@ -51,6 +51,10 @@ void main() {
           widget.clipBehavior == Clip.antiAlias,
     );
     expect(circles, findsNWidgets(2));
+    expect(find.text('Income'), findsOneWidget);
+    expect(find.text('Expense'), findsOneWidget);
+    expect(find.byTooltip('Income'), findsNothing);
+    expect(find.byTooltip('Expense'), findsNothing);
     final arrow = find.widgetWithIcon(IconButton, Icons.north_east);
     expect(tester.widget<IconButton>(arrow).color, theme.colorScheme.onSurface);
     expect(tester.getSize(arrow), const Size.square(68));
