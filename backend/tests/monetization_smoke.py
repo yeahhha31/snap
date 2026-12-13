@@ -30,6 +30,7 @@ if (project, api) not in {
     ("snap-plus-check-payout-accounts", "http://127.0.0.1:18090"),
     ("snap-plus-check-transfer-fees", "http://127.0.0.1:18091"),
     ("snap-plus-check-fx", "http://127.0.0.1:18092"),
+    ("snap-plus-check-reserves", "http://127.0.0.1:18093"),
 }:
     raise SystemExit(
         "Use an isolated Snap Plus test project on its assigned loopback port."
@@ -170,8 +171,18 @@ if project == "snap-plus-check-accounts":
     assert call(accounts_path, who, admin=admin, body=reserve, status=201) == reserve
     assert call(accounts_path, who, admin=admin) == {
         "items": [
-            {**account, "balance_minor": "-123"},
-            {**reserve, "balance_minor": "5001"},
+            {
+                **account,
+                "balance_minor": "-123",
+                "reserved_minor": "0",
+                "available_minor": "-123",
+            },
+            {
+                **reserve,
+                "balance_minor": "5001",
+                "reserved_minor": "0",
+                "available_minor": "5001",
+            },
         ]
     }
     transfers = accounts_path + "/transfers"
@@ -1094,6 +1105,131 @@ if project == "snap-plus-check-fx":
         dollar["id"]: "120",
         same["id"]: "0",
     }
+
+
+if project == "snap-plus-check-reserves":
+    accounts_url = business_api + "/accounts"
+    transfer_url = accounts_url + "/transfers"
+    source = {
+        "id": str(uuid4()),
+        "name": "Reserve source",
+        "kind": "bank",
+        "currency": "USD",
+        "opening_minor": 1000,
+    }
+    destination = {
+        **source,
+        "id": str(uuid4()),
+        "name": "Transfer destination",
+        "opening_minor": 0,
+    }
+    for account in (source, destination):
+        assert call(accounts_url, who, admin=admin, body=account, status=201) == account
+    reserves_url = f"{accounts_url}/{source['id']}/reserves"
+    reserve = {"id": str(uuid4()), "amount_minor": 400, "name": "Tax"}
+    reserve_url = f"{reserves_url}/{reserve['id']}"
+    transfer = {
+        "id": str(uuid4()),
+        "source_id": source["id"],
+        "destination_id": destination["id"],
+        "amount_minor": 600,
+        "received_minor": 600,
+    }
+    report_url = business_api + "/overview"
+    before_reserve = call(report_url, who, admin=admin, body=business_window)
+    call(reserves_url, target, admin=admin, status=403)
+    call(reserve_url, target, admin=admin, method="PUT", body=reserve, status=403)
+    call(
+        reserve_url,
+        who,
+        admin=admin,
+        method="PUT",
+        body={**reserve, "amount_minor": 0},
+        status=422,
+    )
+    assert (
+        call(reserve_url, who, admin=admin, method="PUT", body=reserve, status=201)
+        == reserve
+    )
+    assert call(reserve_url, who, admin=admin, method="PUT", body=reserve) == reserve
+    call(
+        reserve_url,
+        who,
+        admin=admin,
+        method="PUT",
+        body={**reserve, "amount_minor": 401},
+        status=409,
+    )
+    other_url = f"{accounts_url}/{destination['id']}/reserves/{reserve['id']}"
+    call(other_url, who, admin=admin, method="DELETE", status=204)
+    assert call(reserves_url, who, admin=admin) == {"items": [reserve]}
+
+    def source_values():
+        rows = call(accounts_url, who, admin=admin)["items"]
+        row = next(item for item in rows if item["id"] == source["id"])
+        return tuple(
+            row[key] for key in ("balance_minor", "reserved_minor", "available_minor")
+        )
+
+    assert source_values() == ("1000", "400", "600")
+    call(transfer_url, who, admin=admin, body={**transfer, "fee_minor": 1}, status=409)
+    assert call(transfer_url, who, admin=admin, body=transfer, status=201) == transfer
+    assert source_values() == ("400", "400", "0")
+    actual_expense = {
+        "id": str(uuid4()),
+        "kind": "expense",
+        "currency": "USD",
+        "amount_minor": 50,
+        "booked_on": today,
+        "description": "Already paid",
+        "account_id": source["id"],
+    }
+    call(business_api + "/entries", who, admin=admin, body=actual_expense, status=201)
+    assert source_values() == ("350", "400", "-50")
+    call(
+        f"{business_api}/entries/{actual_expense['id']}",
+        who,
+        admin=admin,
+        method="DELETE",
+        status=204,
+    )
+
+    call(reserve_url, who, admin=admin, method="DELETE", status=204)
+    call(reserve_url, who, admin=admin, method="DELETE", status=204)
+    call(reserve_url, who, admin=admin, method="PUT", body=reserve, status=409)
+    assert source_values() == ("400", "0", "400")
+    assert call(reserves_url, who, admin=admin) == {"items": []}
+
+    competing = {"id": str(uuid4()), "amount_minor": 300, "name": "Operations"}
+    competing_url = f"{reserves_url}/{competing['id']}"
+    competing_transfer = {
+        **transfer,
+        "id": str(uuid4()),
+        "amount_minor": 300,
+        "received_minor": 300,
+    }
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        reserve_result = pool.submit(
+            call,
+            competing_url,
+            who,
+            admin=admin,
+            method="PUT",
+            body=competing,
+            status=(201, 409),
+        )
+        transfer_result = pool.submit(
+            call,
+            transfer_url,
+            who,
+            admin=admin,
+            body=competing_transfer,
+            status=(201, 409),
+        )
+        results = [reserve_result.result(), transfer_result.result()]
+    assert sum("id" in result for result in results) == 1
+    assert source_values()[-1] == "100"
+    assert call(report_url, who, admin=admin, body=business_window) == before_reserve
 
 
 paid_id = str(uuid4())

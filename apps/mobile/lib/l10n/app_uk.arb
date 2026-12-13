@@ -533,5 +533,12 @@
   "businessFxDifferences": "Курсові різниці",
   "businessFxGain": "Прибуток",
   "businessFxLoss": "Збиток",
-  "businessFxUnvalued": "Без балансової вартості"
+  "businessFxUnvalued": "Без балансової вартості",
+  "businessReserves": "Резерви",
+  "businessReserved": "У резерві",
+  "businessAvailable": "Доступно",
+  "businessReserveEmpty": "Активних резервів немає",
+  "businessReserveName": "Призначення резерву",
+  "businessReserveAdd": "Зарезервувати",
+  "businessReleaseReserve": "Зняти резерв"
 }

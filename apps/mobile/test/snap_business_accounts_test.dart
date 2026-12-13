@@ -175,4 +175,94 @@ void main() {
     expect(find.text('17.16 EUR'), findsOneWidget);
     expect(find.text('2,500 JPY'), findsOneWidget);
   });
+
+  testWidgets('reserving and releasing funds updates the available balance', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(430, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    Map<String, dynamic>? reserve;
+    Future<Map<String, dynamic>> request(
+      String path, {
+      String? method,
+      Map<String, dynamic>? payload,
+    }) async {
+      if (path == 'business/accounts') {
+        return {
+          'items': [
+            {
+              'id': 'euro',
+              'name': 'Euro bank',
+              'kind': 'bank',
+              'currency': 'EUR',
+              'opening_minor': 3000,
+              'balance_minor': '3000',
+              'reserved_minor': reserve == null ? '0' : '1000',
+              'available_minor': reserve == null ? '3000' : '2000',
+            },
+          ],
+        };
+      }
+      const pathPrefix = 'business/accounts/euro/reserves';
+      if (path == pathPrefix) {
+        return {
+          'items': [?reserve],
+        };
+      }
+
+      if (method == 'PUT') {
+        expect(path, '$pathPrefix/${payload!['id']}');
+        expect(payload['amount_minor'], 1000);
+        return reserve = payload;
+      }
+      expect(method, 'DELETE');
+      expect(path, '$pathPrefix/${reserve!['id']}');
+      reserve = null;
+      return {};
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: snapTheme(Brightness.dark),
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: SnapBusinessAccounts(
+          request: request,
+          onAccessExpired: () => fail('Unexpected access expiry'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Euro bank'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Reserve purpose'),
+      'Tax',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Amount · EUR'),
+      '10',
+    );
+    await tester.tap(find.text('Reserve funds'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tax'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('30.00 EUR'), findsOneWidget);
+    expect(find.textContaining('Reserved · 10.00 EUR'), findsOneWidget);
+    expect(find.textContaining('Available · 20.00 EUR'), findsOneWidget);
+    await tester.tap(find.text('Euro bank'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Release reserve'));
+    await tester.pumpAndSettle();
+    expect(find.text('No active reserves'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Reserved ·'), findsNothing);
+    expect(find.text('30.00 EUR'), findsOneWidget);
+  });
 }

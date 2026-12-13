@@ -707,5 +707,12 @@
   "businessFxDifferences": "Exchange differences",
   "businessFxGain": "Gain",
   "businessFxLoss": "Loss",
-  "businessFxUnvalued": "Without carrying value"
+  "businessFxUnvalued": "Without carrying value",
+  "businessReserves": "Reserves",
+  "businessReserved": "Reserved",
+  "businessAvailable": "Available",
+  "businessReserveEmpty": "No active reserves",
+  "businessReserveName": "Reserve purpose",
+  "businessReserveAdd": "Reserve funds",
+  "businessReleaseReserve": "Release reserve"
 }

@@ -533,5 +533,12 @@
   "businessFxDifferences": "Курсовые разницы",
   "businessFxGain": "Прибыль",
   "businessFxLoss": "Убыток",
-  "businessFxUnvalued": "Без балансовой стоимости"
+  "businessFxUnvalued": "Без балансовой стоимости",
+  "businessReserves": "Резервы",
+  "businessReserved": "В резерве",
+  "businessAvailable": "Доступно",
+  "businessReserveEmpty": "Активных резервов нет",
+  "businessReserveName": "Назначение резерва",
+  "businessReserveAdd": "Зарезервировать",
+  "businessReleaseReserve": "Снять резерв"
 }

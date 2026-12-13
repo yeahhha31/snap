@@ -533,5 +533,12 @@
   "businessFxDifferences": "Kursdifferenzen",
   "businessFxGain": "Gewinn",
   "businessFxLoss": "Verlust",
-  "businessFxUnvalued": "Ohne Buchwert"
+  "businessFxUnvalued": "Ohne Buchwert",
+  "businessReserves": "Rücklagen",
+  "businessReserved": "Reserviert",
+  "businessAvailable": "Verfügbar",
+  "businessReserveEmpty": "Keine aktiven Rücklagen",
+  "businessReserveName": "Zweck der Rücklage",
+  "businessReserveAdd": "Betrag reservieren",
+  "businessReleaseReserve": "Rücklage freigeben"
 }

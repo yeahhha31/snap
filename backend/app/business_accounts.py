@@ -21,6 +21,10 @@ _BALANCE = """
     + COALESCE((SELECT sum(amount_minor) FROM snap_business_payout_receipt
                 WHERE account_id = a.id), 0)
 """
+_RESERVED = """
+    COALESCE((SELECT sum(amount_minor) FROM snap_business_account_reserve
+              WHERE account_id = a.id AND released_at IS NULL), 0)
+"""
 _TRANSFER_FIELDS = "id, source_id, destination_id, amount_minor, received_minor, fee_minor, carrying_minor"
 
 
@@ -36,10 +40,24 @@ class Account(BaseModel):
 
 class AccountBalance(Account):
     balance_minor: str
+    reserved_minor: str
+    available_minor: str
 
 
 class Accounts(BaseModel):
     items: list[AccountBalance]
+
+
+class Reserve(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    id: UUID
+    amount_minor: PositiveMinor
+    name: str = Field(min_length=1, max_length=80)
+
+
+class Reserves(BaseModel):
+    items: list[Reserve]
 
 
 class Transfer(BaseModel):
@@ -70,14 +88,19 @@ def list_accounts(admin: Admin, response: Response) -> Accounts:
     with psycopg.connect(connect_timeout=3) as db:
         rows = db.execute(
             f"""
-            SELECT {_FIELDS}, ({_BALANCE})::text FROM snap_business_account a
+            SELECT {_FIELDS}, ({_BALANCE}), ({_RESERVED}) FROM snap_business_account a
             WHERE created_by = %s ORDER BY created_at, id
             """,
             (admin,),
         ).fetchall()
     return Accounts(
         items=[
-            AccountBalance(**account_row(row[:-1]).model_dump(), balance_minor=row[-1])
+            AccountBalance(
+                **account_row(row[:-2]).model_dump(),
+                balance_minor=str(row[-2]),
+                reserved_minor=str(row[-1]),
+                available_minor=str(row[-2] - row[-1]),
+            )
             for row in rows
         ]
     )
@@ -158,7 +181,7 @@ def record_transfer(transfer: Transfer, admin: Admin, response: Response) -> Tra
             raise HTTPException(422, "Carrying value requires different currencies")
         # A separate statement sees commits made while this transfer waited for the lock.
         available = db.execute(
-            f"SELECT {_BALANCE} FROM snap_business_account a WHERE id = %s",
+            f"SELECT ({_BALANCE}) - ({_RESERVED}) FROM snap_business_account a WHERE id = %s",
             (transfer.source_id,),
         ).fetchone()[0]
         if available < transfer.amount_minor + transfer.fee_minor:
@@ -215,3 +238,106 @@ def record_transfer(transfer: Transfer, admin: Admin, response: Response) -> Tra
                 },
             )
         return transfer
+
+
+def check_account(db, account_id: UUID, admin: UUID, *, lock: bool = False) -> None:
+    suffix = "FOR UPDATE" if lock else ""
+    if (
+        db.execute(
+            f"SELECT id FROM snap_business_account WHERE id = %s AND created_by = %s {suffix}",
+            (account_id, admin),
+        ).fetchone()
+        is None
+    ):
+        raise HTTPException(404, "Business account not found")
+
+
+@router.get("/{account_id}/reserves")
+def list_reserves(account_id: UUID, admin: Admin, response: Response) -> Reserves:
+    response.headers["Cache-Control"] = "no-store"
+    with psycopg.connect(connect_timeout=3) as db:
+        check_account(db, account_id, admin)
+        rows = db.execute(
+            """
+            SELECT id, amount_minor, name FROM snap_business_account_reserve
+            WHERE account_id = %s AND released_at IS NULL ORDER BY created_at, id
+            """,
+            (account_id,),
+        ).fetchall()
+    return Reserves(
+        items=[
+            Reserve(id=id_, amount_minor=amount, name=name)
+            for id_, amount, name in rows
+        ]
+    )
+
+
+@router.put("/{account_id}/reserves/{reserve_id}", status_code=201)
+def create_reserve(
+    account_id: UUID,
+    reserve_id: UUID,
+    reserve: Reserve,
+    admin: Admin,
+    response: Response,
+) -> Reserve:
+    response.headers["Cache-Control"] = "no-store"
+    if reserve_id != reserve.id:
+        raise HTTPException(422, "Reserve identifier must match the request path")
+    with psycopg.connect(connect_timeout=3) as db:
+        check_account(db, account_id, admin, lock=True)
+        existing = db.execute(
+            """
+            SELECT account_id, amount_minor, name, released_at FROM snap_business_account_reserve
+            WHERE id = %s
+            """,
+            (reserve_id,),
+        ).fetchone()
+        if existing is not None:
+            if existing != (account_id, reserve.amount_minor, reserve.name, None):
+                raise HTTPException(409, "Business reserve identifier already used")
+            response.status_code = 200
+            return reserve
+        available = db.execute(
+            f"SELECT ({_BALANCE}) - ({_RESERVED}) FROM snap_business_account a WHERE id = %s",
+            (account_id,),
+        ).fetchone()[0]
+        if reserve.amount_minor > available:
+            raise HTTPException(409, "Insufficient business account balance")
+        saved = db.execute(
+            """
+            INSERT INTO snap_business_account_reserve (id, account_id, amount_minor, name)
+            VALUES (%s, %s, %s, %s) ON CONFLICT (id) DO NOTHING RETURNING id
+            """,
+            (reserve_id, account_id, reserve.amount_minor, reserve.name),
+        ).fetchone()
+        if saved is None:
+            raise HTTPException(409, "Business reserve identifier already used")
+        audit(
+            db,
+            admin,
+            "business.reserve.create",
+            reserve_id,
+            {"account_id": str(account_id)},
+        )
+    return reserve
+
+
+@router.delete("/{account_id}/reserves/{reserve_id}", status_code=204)
+def release_reserve(account_id: UUID, reserve_id: UUID, admin: Admin) -> None:
+    with psycopg.connect(connect_timeout=3) as db:
+        check_account(db, account_id, admin, lock=True)
+        released = db.execute(
+            """
+            UPDATE snap_business_account_reserve SET released_at = now()
+            WHERE account_id = %s AND id = %s AND released_at IS NULL RETURNING id
+            """,
+            (account_id, reserve_id),
+        ).fetchone()
+        if released is not None:
+            audit(
+                db,
+                admin,
+                "business.reserve.release",
+                reserve_id,
+                {"account_id": str(account_id)},
+            )

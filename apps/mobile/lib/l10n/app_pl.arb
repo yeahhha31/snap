@@ -533,5 +533,12 @@
   "businessFxDifferences": "Różnice kursowe",
   "businessFxGain": "Zysk",
   "businessFxLoss": "Strata",
-  "businessFxUnvalued": "Bez wartości bilansowej"
+  "businessFxUnvalued": "Bez wartości bilansowej",
+  "businessReserves": "Rezerwy",
+  "businessReserved": "W rezerwie",
+  "businessAvailable": "Dostępne",
+  "businessReserveEmpty": "Brak aktywnych rezerw",
+  "businessReserveName": "Cel rezerwy",
+  "businessReserveAdd": "Zarezerwuj",
+  "businessReleaseReserve": "Zwolnij rezerwę"
 }

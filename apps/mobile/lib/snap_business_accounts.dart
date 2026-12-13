@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'auth_client.dart';
 import 'business_expense_category.dart';
+import 'snap_business_reserves.dart';
 import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
 import 'snap_business_payouts.dart';
@@ -99,6 +100,22 @@ class _SnapBusinessAccountsState extends State<SnapBusinessAccounts> {
     }
   }
 
+  Future<void> _reserves(Map<String, dynamic> account) async {
+    final expired = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) =>
+          BusinessReservesDialog(account: account, request: widget.request),
+    );
+    if (!mounted) return;
+    if (expired == true) {
+      Navigator.pop(context);
+      widget.onAccessExpired();
+    } else {
+      await _load();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = AppLocalizations.of(context)!;
@@ -134,8 +151,16 @@ class _SnapBusinessAccountsState extends State<SnapBusinessAccounts> {
               Card(
                 child: ListTile(
                   title: Text(account['name'] as String),
+                  onTap: () => _reserves(account),
                   subtitle: Text(
-                    '${_AccountKind.values.firstWhere((kind) => kind.code == account['kind']).label(text)} · ${text.businessAccountBalance}',
+                    [
+                      '${_AccountKind.values.firstWhere((kind) => kind.code == account['kind']).label(text)} · ${text.businessAccountBalance}',
+                      if (account['reserved_minor'] case final String reserved
+                          when reserved != '0') ...[
+                        '${text.businessReserved} · ${formatExactMoney(BigInt.parse(reserved), account['currency'] as String, locale)}',
+                        '${text.businessAvailable} · ${formatExactMoney(BigInt.parse(account['available_minor'] as String), account['currency'] as String, locale)}',
+                      ],
+                    ].join('\n'),
                   ),
                   trailing: Text(
                     formatExactMoney(
@@ -391,7 +416,10 @@ class _BusinessTransferState extends State<_BusinessTransfer> {
     final locale = Localizations.localeOf(context).toLanguageTag();
     final source = _account(_source);
     final available = BigInt.parse(
-      (source['balance_minor'] ?? source['opening_minor']).toString(),
+      (source['available_minor'] ??
+              source['balance_minor'] ??
+              source['opening_minor'])
+          .toString(),
     );
     String? validateAmount(
       String? value,
@@ -461,7 +489,7 @@ class _BusinessTransferState extends State<_BusinessTransfer> {
               decoration: InputDecoration(
                 labelText: '${text.financeAmount} · ${_currency(_source)}',
                 helperText:
-                    '${text.businessAccountBalance}: ${formatExactMoney(available, _currency(_source), locale)}',
+                    '${text.businessAvailable}: ${formatExactMoney(available, _currency(_source), locale)}',
               ),
               validator: (value) =>
                   validateAmount(value, _currency(_source), checkBalance: true),
