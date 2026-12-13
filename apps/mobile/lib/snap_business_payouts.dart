@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'advanced_activity.dart';
 import 'auth_client.dart';
+import 'business_account_picker.dart';
 import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
 
@@ -300,6 +301,7 @@ class _PayoutFormState extends State<_PayoutForm> {
   );
   DateTime? _due;
   DateTime _received = DateTime.now();
+  Map<String, dynamic>? _receiptAccount;
   bool _saving = false;
   bool _failed = false;
 
@@ -353,6 +355,7 @@ class _PayoutFormState extends State<_PayoutForm> {
             'id': _id,
             'amount_minor': amount,
             'received_on': businessDate(_received),
+            if (_receiptAccount != null) 'account_id': _receiptAccount!['id'],
           };
     setState(() {
       _saving = true;
@@ -366,6 +369,36 @@ class _PayoutFormState extends State<_PayoutForm> {
         payload: payload,
       );
       if (mounted) Navigator.pop(context, true);
+    } on AuthFailure catch (error) {
+      if (!mounted) return;
+      if (error.status == 401 || error.status == 403) {
+        Navigator.pop(context);
+        widget.onAccessExpired();
+      } else {
+        _failed = true;
+      }
+    } on Exception {
+      _failed = true;
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _selectReceiptAccount() async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
+    try {
+      final result = await chooseBusinessAccount(
+        context,
+        widget.request,
+        currency: _code,
+      );
+      if (mounted && result != null) {
+        _receiptAccount = result.isEmpty ? null : result;
+      }
     } on AuthFailure catch (error) {
       if (!mounted) return;
       if (error.status == 401 || error.status == 403) {
@@ -452,6 +485,15 @@ class _PayoutFormState extends State<_PayoutForm> {
                       : text.authInvalid,
                 ),
               ],
+              if (_isReceipt)
+                OutlinedButton.icon(
+                  onPressed: _saving ? null : _selectReceiptAccount,
+                  icon: const Icon(Icons.account_balance_outlined),
+                  label: Text(
+                    _receiptAccount?['name'] as String? ??
+                        text.businessWithoutAccount,
+                  ),
+                ),
               moneyField(
                 _amount,
                 _isReceipt

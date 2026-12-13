@@ -55,6 +55,7 @@ class Receipt(BaseModel):
     id: UUID
     amount_minor: PositiveMinor
     received_on: date
+    account_id: UUID | None = None
 
 
 class PayoutView(PayoutInput):
@@ -196,7 +197,7 @@ def record_payout(entry: PayoutInput, admin: Admin) -> PayoutInput:
 def lock_payout(db, payout_id: UUID):
     payout = db.execute(
         """
-        SELECT state, gross_minor - fee_minor - withholding_minor
+        SELECT state, gross_minor - fee_minor - withholding_minor, currency
         FROM snap_business_payout WHERE id = %s FOR UPDATE
         """,
         (payout_id,),
@@ -210,26 +211,54 @@ def lock_payout(db, payout_id: UUID):
     return (*payout, received)
 
 
-@router.post("/{payout_id}/receipts", status_code=201)
+@router.post("/{payout_id}/receipts", status_code=201, response_model_exclude_none=True)
 def record_receipt(payout_id: UUID, entry: Receipt, admin: Admin) -> Receipt:
     with psycopg.connect(connect_timeout=3) as db:
-        state, expected, received = lock_payout(db, payout_id)
+        state, expected, currency, received = lock_payout(db, payout_id)
         previous = db.execute(
-            "SELECT payout_id, amount_minor, received_on FROM snap_business_payout_receipt WHERE id = %s",
+            "SELECT payout_id, amount_minor, received_on, account_id FROM snap_business_payout_receipt WHERE id = %s",
             (entry.id,),
         ).fetchone()
         if previous is not None:
-            if previous != (payout_id, entry.amount_minor, entry.received_on):
+            if previous != (
+                payout_id,
+                entry.amount_minor,
+                entry.received_on,
+                entry.account_id,
+            ):
                 raise HTTPException(409, "Receipt identifier already used")
             return entry
         if state == "cancelled" or entry.amount_minor > expected - received:
             raise HTTPException(409, "Receipt exceeds the open payout")
+        if entry.account_id is not None:
+            account = db.execute(
+                """
+                SELECT currency FROM snap_business_account
+                WHERE id = %s AND created_by = %s FOR UPDATE
+                """,
+                (entry.account_id, admin),
+            ).fetchone()
+            if account is None:
+                raise HTTPException(404, "Business account not found")
+            if account[0] != currency:
+                raise HTTPException(
+                    422, "Payout currency must match the business account"
+                )
         saved = db.execute(
             """
-            INSERT INTO snap_business_payout_receipt (id, payout_id, amount_minor, received_on)
-            VALUES (%s, %s, %s, %s) ON CONFLICT (id) DO NOTHING RETURNING id
+            INSERT INTO snap_business_payout_receipt
+                (id, payout_id, amount_minor, received_on, account_id, account_owner_id, account_currency)
+            VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING RETURNING id
             """,
-            (entry.id, payout_id, entry.amount_minor, entry.received_on),
+            (
+                entry.id,
+                payout_id,
+                entry.amount_minor,
+                entry.received_on,
+                entry.account_id,
+                admin if entry.account_id else None,
+                currency if entry.account_id else None,
+            ),
         ).fetchone()
         if saved is None:
             raise HTTPException(409, "Receipt identifier already used")
@@ -246,7 +275,7 @@ def record_receipt(payout_id: UUID, entry: Receipt, admin: Admin) -> Receipt:
 @router.put("/{payout_id}/state", status_code=204)
 def change_state(payout_id: UUID, change: StateChange, admin: Admin) -> None:
     with psycopg.connect(connect_timeout=3) as db:
-        state, expected, received = lock_payout(db, payout_id)
+        state, expected, _, received = lock_payout(db, payout_id)
         if state == change.state:
             return
         if state == "cancelled" or received == expected:

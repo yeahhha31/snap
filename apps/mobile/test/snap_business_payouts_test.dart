@@ -18,6 +18,14 @@ void main() {
       String? method,
       Map<String, dynamic>? payload,
     }) async {
+      if (path == 'business/accounts') {
+        return {
+          'items': [
+            {'id': 'euro', 'name': 'Euro bank', 'currency': 'EUR'},
+            {'id': 'usd', 'name': 'Dollar bank', 'currency': 'USD'},
+          ],
+        };
+      }
       if (path == 'business/payouts/example/receipts') {
         receipts.add(payload!);
         received += payload['amount_minor'] as int;
@@ -74,10 +82,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(receipts, isEmpty);
 
+    await tester.tap(find.text('Without account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dollar bank · USD'), findsNothing);
+    await tester.tap(find.text('Euro bank · EUR'));
+    await tester.pumpAndSettle();
     await tester.enterText(amount, '79,99');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(receipts.single['amount_minor'], 7999);
+    expect(receipts.single['account_id'], 'euro');
     expect(find.text('Received · 110.00 EUR'), findsOneWidget);
     expect(find.text('Record receipt'), findsNothing);
   });

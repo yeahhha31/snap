@@ -27,6 +27,7 @@ if (project, api) not in {
     ("snap-plus-check-reminders", "http://127.0.0.1:18087"),
     ("snap-plus-check-attachments", "http://127.0.0.1:18088"),
     ("snap-plus-check-accounts", "http://127.0.0.1:18089"),
+    ("snap-plus-check-payout-accounts", "http://127.0.0.1:18090"),
 }:
     raise SystemExit(
         "Use an isolated Snap Plus test project on its assigned loopback port."
@@ -630,10 +631,55 @@ assert payout_page["business_reminders"]["payouts"] == [today]
 assert saved_payout()["expected_minor"] == 11000
 receipts = f"{payout_api}/{payout['id']}/receipts"
 payment = {"id": str(uuid4()), "amount_minor": 3001, "received_on": today}
+if project == "snap-plus-check-payout-accounts":
+    payout_accounts = admin_api + "/business/accounts"
+    usd = {
+        "id": str(uuid4()),
+        "name": "Payout bank",
+        "kind": "bank",
+        "currency": "USD",
+        "opening_minor": 125,
+    }
+    eur = {**usd, "id": str(uuid4()), "currency": "EUR"}
+    for destination in (usd, eur):
+        assert (
+            call(payout_accounts, who, admin=admin, body=destination, status=201)
+            == destination
+        )
+    call(
+        receipts,
+        who,
+        admin=admin,
+        body={**payment, "account_id": eur["id"]},
+        status=422,
+    )
+    call(
+        receipts,
+        who,
+        admin=admin,
+        body={**payment, "account_id": str(uuid4())},
+        status=404,
+    )
+    call(
+        receipts,
+        target,
+        admin=admin,
+        body={**payment, "account_id": usd["id"]},
+        status=403,
+    )
+    payment["account_id"] = usd["id"]
+
 assert call(receipts, who, admin=admin, body=payment, status=201) == payment
 assert call(receipts, who, admin=admin, body=payment, status=201) == payment
 assert saved_payout()["status"] == "partial" and saved_payout()["overdue"]
 assert saved_payout()["received_minor"] == 3001
+if project == "snap-plus-check-payout-accounts":
+    call(receipts, who, admin=admin, body={**payment, "account_id": None}, status=409)
+    assert {
+        row["id"]: row["balance_minor"]
+        for row in call(payout_accounts, who, admin=admin)["items"]
+    } == {usd["id"]: "3126", eur["id"]: "125"}
+
 call(
     receipts,
     who,
@@ -642,6 +688,8 @@ call(
     status=409,
 )
 final_payment = {**payment, "id": str(uuid4()), "amount_minor": 7999}
+if project == "snap-plus-check-payout-accounts":
+    final_payment.pop("account_id")  # Old clients may still record unassigned receipts.
 call(receipts, who, admin=admin, body=final_payment, status=201)
 assert saved_payout()["status"] == "received"
 assert not saved_payout()["overdue"]
@@ -652,6 +700,13 @@ assert (
     == []
 )
 assert saved_payout()["last_received_on"] == today
+if project == "snap-plus-check-payout-accounts":
+    balances = call(payout_accounts, who, admin=admin)["items"]
+    assert {row["id"]: row["balance_minor"] for row in balances} == {
+        usd["id"]: "3126",
+        eur["id"]: "125",
+    }
+
 final_business = call(
     business_api + "/overview", who, admin=admin, body=business_window
 )
