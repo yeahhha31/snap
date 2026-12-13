@@ -526,5 +526,6 @@
   "businessAccountReserve": "Reservefonds",
   "businessAccountBalance": "Saldo",
   "businessTransferSource": "Quellkonto",
-  "businessTransferInsufficient": "Unzureichendes Guthaben"
+  "businessTransferInsufficient": "Unzureichendes Guthaben",
+  "businessWithoutAccount": "Ohne Konto"
 }

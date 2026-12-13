@@ -700,5 +700,6 @@
   "businessAccountReserve": "Reserve fund",
   "businessAccountBalance": "Balance",
   "businessTransferSource": "Source account",
-  "businessTransferInsufficient": "Insufficient balance"
+  "businessTransferInsufficient": "Insufficient balance",
+  "businessWithoutAccount": "Without account"
 }

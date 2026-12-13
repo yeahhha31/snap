@@ -210,4 +210,83 @@ void main() {
     expect(find.text('Synthetic development bill'), findsOneWidget);
     expect(find.textContaining('Expense · Cloud credits'), findsOneWidget);
   });
+
+  testWidgets('a project entry can use the currency of a selected account', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(430, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    Map<String, dynamic>? recorded;
+    Future<Map<String, dynamic>> request(
+      String path, {
+      String? method,
+      Map<String, dynamic>? payload,
+    }) async {
+      if (path == 'business/accounts') {
+        return {
+          'items': [
+            {'id': 'euro', 'name': 'Euro bank', 'currency': 'EUR'},
+          ],
+        };
+      }
+      if (path == 'business/entries') return recorded = payload!;
+      expect(path, 'business/overview');
+      return {
+        'items': [
+          if (recorded case final entry?)
+            {...entry, 'account_name': 'Euro bank'},
+        ],
+        'totals': [],
+        'has_more': false,
+      };
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: snapTheme(Brightness.dark),
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: SnapBusinessPage(
+          request: request,
+          onBack: () {},
+          onAccessExpired: () => fail('Unexpected access expiry'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add project entry'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Without account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Euro bank · EUR'));
+    await tester.pumpAndSettle();
+    final currency = find.widgetWithText(TextFormField, 'Currency code');
+    expect(
+      tester
+          .widget<EditableText>(
+            find.descendant(of: currency, matching: find.byType(EditableText)),
+          )
+          .readOnly,
+      isTrue,
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Note'),
+      'Linked sale',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Amount'),
+      '12,34',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(recorded, containsPair('account_id', 'euro'));
+    expect(recorded, containsPair('currency', 'EUR'));
+    expect(recorded, containsPair('amount_minor', 1234));
+    expect(find.textContaining('Euro bank ·'), findsOneWidget);
+  });
 }

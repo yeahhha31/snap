@@ -526,5 +526,6 @@
   "businessAccountReserve": "Рэзервовы фонд",
   "businessAccountBalance": "Астатак",
   "businessTransferSource": "Рахунак спісання",
-  "businessTransferInsufficient": "Недастаткова сродкаў"
+  "businessTransferInsufficient": "Недастаткова сродкаў",
+  "businessWithoutAccount": "Без рахунку"
 }

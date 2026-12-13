@@ -16,6 +16,8 @@ _BALANCE = """
                 WHERE destination_id = a.id), 0)
     - COALESCE((SELECT sum(amount_minor) FROM snap_business_transfer
                 WHERE source_id = a.id), 0)
+    + COALESCE((SELECT sum(CASE WHEN kind = 'revenue' THEN amount_minor ELSE -amount_minor END)
+                FROM snap_business_entry WHERE account_id = a.id AND voided_at IS NULL), 0)
 """
 _TRANSFER_FIELDS = "id, source_id, destination_id, amount_minor, received_minor"
 

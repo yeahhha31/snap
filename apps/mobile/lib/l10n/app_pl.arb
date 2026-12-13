@@ -526,5 +526,6 @@
   "businessAccountReserve": "Fundusz rezerwowy",
   "businessAccountBalance": "Saldo",
   "businessTransferSource": "Rachunek źródłowy",
-  "businessTransferInsufficient": "Brak wystarczających środków"
+  "businessTransferInsufficient": "Brak wystarczających środków",
+  "businessWithoutAccount": "Bez rachunku"
 }

@@ -16,7 +16,10 @@ router = APIRouter(prefix="/api/v1/admin/business", tags=["snap business"])
 
 EntryKind = Literal["revenue", "expense", "tax"]
 ReportCategory = ExpenseCategory | Literal["tax", "uncategorized"]
-_FIELDS = "id, kind, currency, amount_minor, booked_on, description, expense_category, custom_category"
+_FIELDS = (
+    "id, kind, currency, amount_minor, booked_on, description, "
+    "expense_category, custom_category, account_id"
+)
 _PAGE_SIZE = 50
 
 
@@ -27,6 +30,7 @@ class BusinessEntry(ExpenseClassification):
     amount_minor: PositiveMinor
     booked_on: date
     description: str = Field(min_length=1, max_length=160)
+    account_id: UUID | None = None
 
     @model_validator(mode="after")
     def category_on_expense(self):
@@ -113,8 +117,12 @@ def read_payout_totals(db, since: date, through: date) -> list[PayoutTotals]:
     ]
 
 
+class BusinessOverviewEntry(BusinessEntry):
+    account_name: str | None = None
+
+
 class BusinessOverview(BaseModel):
-    items: list[BusinessEntry]
+    items: list[BusinessOverviewEntry]
     totals: list[CurrencyTotals]
     has_more: bool
     payouts: list[PayoutTotals]
@@ -180,7 +188,9 @@ def business_overview(
             params += (window.expense_currency,)
         entries = db.execute(
             f"""
-            SELECT {_FIELDS} FROM snap_business_entry
+            SELECT {_FIELDS},
+                (SELECT a.name FROM snap_business_account a WHERE a.id = e.account_id)
+            FROM snap_business_entry e
             WHERE voided_at IS NULL AND booked_on BETWEEN %s AND %s {entry_filter}
             ORDER BY booked_on DESC, created_at DESC, id DESC
             LIMIT %s OFFSET %s
@@ -206,7 +216,12 @@ def business_overview(
         )
 
     return BusinessOverview(
-        items=[entry_row(row) for row in entries[:_PAGE_SIZE]],
+        items=[
+            BusinessOverviewEntry(
+                **entry_row(row[:-1]).model_dump(), account_name=row[-1]
+            )
+            for row in entries[:_PAGE_SIZE]
+        ],
         totals=[
             CurrencyTotals(
                 currency=currency,
@@ -240,11 +255,25 @@ def record_business_entry(
 ) -> BusinessEntry:
     response.headers["Cache-Control"] = "no-store"
     with psycopg.connect(connect_timeout=3) as db:
+        if entry.account_id is not None:
+            account = db.execute(
+                """
+                SELECT currency FROM snap_business_account
+                WHERE id = %s AND created_by = %s FOR UPDATE
+                """,
+                (entry.account_id, admin),
+            ).fetchone()
+            if account is None:
+                raise HTTPException(404, "Business account not found")
+            if account[0] != entry.currency:
+                raise HTTPException(
+                    422, "Entry currency must match the business account"
+                )
         row = db.execute(
             f"""
             INSERT INTO snap_business_entry
                 ({_FIELDS}, created_by)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (id) DO NOTHING
             RETURNING {_FIELDS}
             """,
@@ -257,11 +286,15 @@ def record_business_entry(
                 entry.description,
                 entry.expense_category,
                 entry.custom_category,
+                entry.account_id,
                 admin,
             ),
         ).fetchone()
         if row is not None:
-            audit(db, admin, "business.record", entry.id, {"kind": entry.kind})
+            detail = {"kind": entry.kind}
+            if entry.account_id is not None:
+                detail["account_id"] = str(entry.account_id)
+            audit(db, admin, "business.record", entry.id, detail)
             return entry_row(row)
         previous = db.execute(
             f"SELECT {_FIELDS}, voided_at FROM snap_business_entry WHERE id = %s",
@@ -317,6 +350,21 @@ def categorize_business_expense(
 @router.delete("/entries/{entry_id}", status_code=204)
 def void_business_entry(entry_id: UUID, admin: Admin) -> None:
     with psycopg.connect(connect_timeout=3) as db:
+        entry = db.execute(
+            "SELECT account_id, voided_at FROM snap_business_entry WHERE id = %s",
+            (entry_id,),
+        ).fetchone()
+        if entry is None:
+            raise HTTPException(404, "Business entry not found")
+        account_id, voided_at = entry
+        if voided_at is not None:
+            return
+        if account_id is not None:
+            # Account assignment is immutable; use the same lock as transfers.
+            db.execute(
+                "SELECT id FROM snap_business_account WHERE id = %s FOR UPDATE",
+                (account_id,),
+            ).fetchone()
         updated = db.execute(
             """
             UPDATE snap_business_entry SET voided_at = now()
@@ -326,10 +374,3 @@ def void_business_entry(entry_id: UUID, admin: Admin) -> None:
         ).fetchone()
         if updated is not None:
             audit(db, admin, "business.void", entry_id, {"kind": updated[0]})
-        elif (
-            db.execute(
-                "SELECT 1 FROM snap_business_entry WHERE id = %s", (entry_id,)
-            ).fetchone()
-            is None
-        ):
-            raise HTTPException(404, "Business entry not found")

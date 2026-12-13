@@ -380,6 +380,8 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
                           row['expense_category'] as String?,
                           row['custom_category'] as String?,
                         ),
+                      if (row['account_name'] case final String accountName)
+                        accountName,
                       dates.format(DateTime.parse(row['booked_on'] as String)),
                       formatMoney(
                         row['amount_minor'] as int,
@@ -596,6 +598,7 @@ class _BusinessEntryDialogState extends State<_BusinessEntryDialog> {
   final _amount = TextEditingController();
   final _customCategory = TextEditingController();
   String? _category;
+  Map<String, dynamic>? _account;
   final _id = newLedgerId();
   late DateTime _date = widget.date;
   _BusinessKind _kind = _BusinessKind.revenue;
@@ -629,6 +632,7 @@ class _BusinessEntryDialogState extends State<_BusinessEntryDialog> {
           'amount_minor': minorUnits(_amount.text, _currencyCode),
           'booked_on': businessDate(_date),
           'description': _description.text.trim(),
+          if (_account != null) 'account_id': _account!['id'],
           if (_kind == _BusinessKind.expense)
             ...expenseCategoryPayload((
               code: _category,
@@ -637,6 +641,61 @@ class _BusinessEntryDialogState extends State<_BusinessEntryDialog> {
         },
       );
       if (mounted) Navigator.pop(context, true);
+    } on AuthFailure catch (error) {
+      if (!mounted) return;
+      if (error.status == 401 || error.status == 403) {
+        Navigator.pop(context);
+        widget.onAccessExpired();
+      } else {
+        _failed = true;
+      }
+    } on Exception {
+      _failed = true;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _selectAccount() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _failed = false;
+    });
+    try {
+      final result = await widget.request('business/accounts');
+      if (!mounted) return;
+      final accounts = (result['items'] as List).cast<Map<String, dynamic>>();
+      final selected = await showDialog<String>(
+        context: context,
+        builder: (context) {
+          final text = AppLocalizations.of(context)!;
+          return SimpleDialog(
+            title: Text(text.businessAccounts),
+            children: [
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, ''),
+                child: Text(text.businessWithoutAccount),
+              ),
+              for (final account in accounts)
+                SimpleDialogOption(
+                  onPressed: () =>
+                      Navigator.pop(context, account['id'] as String),
+                  child: Text("${account['name']} · ${account['currency']}"),
+                ),
+            ],
+          );
+        },
+      );
+      if (!mounted || selected == null) return;
+      _account = selected.isEmpty
+          ? null
+          : accounts.firstWhere((account) => account['id'] == selected);
+      if (_account case final account?) {
+        final currency = account['currency'] as String;
+        if (_currencyCode != currency) _amount.clear();
+        _currency.text = currency;
+      }
     } on AuthFailure catch (error) {
       if (!mounted) return;
       if (error.status == 401 || error.status == 403) {
@@ -691,8 +750,16 @@ class _BusinessEntryDialogState extends State<_BusinessEntryDialog> {
                 validator: (_) =>
                     _description.text.trim().isEmpty ? invalid : null,
               ),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _selectAccount,
+                icon: const Icon(Icons.account_balance_outlined),
+                label: Text(
+                  _account?['name'] as String? ?? text.businessWithoutAccount,
+                ),
+              ),
               TextFormField(
                 controller: _currency,
+                readOnly: _account != null,
                 maxLength: 3,
                 textCapitalization: TextCapitalization.characters,
                 decoration: InputDecoration(labelText: text.businessCurrency),

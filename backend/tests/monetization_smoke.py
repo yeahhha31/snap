@@ -265,6 +265,78 @@ if project == "snap-plus-check-accounts":
     }
     assert call(ledger_path, who, admin=admin, body=ledger_window) == overview_before
 
+    entries_path = admin_api + "/business/entries"
+    income = {
+        "id": str(uuid4()),
+        "kind": "revenue",
+        "currency": "EUR",
+        "amount_minor": 1250,
+        "booked_on": "2026-02-01",
+        "description": "Linked sale",
+        "account_id": reserve["id"],
+    }
+    call(entries_path, target, admin=admin, body=income, status=403)
+    call(
+        entries_path,
+        who,
+        admin=admin,
+        body={**income, "account_id": str(uuid4())},
+        status=404,
+    )
+    call(entries_path, who, admin=admin, body={**income, "currency": "JPY"}, status=422)
+
+    def send_linked_income(_):
+        return call(entries_path, who, admin=admin, body=income, status=201)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert list(pool.map(send_linked_income, range(2))) == [income, income]
+    call(
+        entries_path,
+        who,
+        admin=admin,
+        body={**income, "account_id": euro_bank["id"]},
+        status=409,
+    )
+    expense = {**income, "id": str(uuid4()), "kind": "expense", "amount_minor": 300}
+    tax = {**income, "id": str(uuid4()), "kind": "tax", "amount_minor": 150}
+    for entry in (expense, tax):
+        assert call(entries_path, who, admin=admin, body=entry, status=201) == entry
+    linked_overview = call(ledger_path, who, admin=admin, body=ledger_window)
+    assert (
+        next(item for item in linked_overview["items"] if item["id"] == expense["id"])[
+            "account_name"
+        ]
+        == reserve["name"]
+    )
+    assert {
+        row["currency"]: (row["revenue"], row["expenses"], row["taxes"])
+        for row in linked_overview["totals"]
+    } == {"EUR": ("1250", "300", "150")}
+    assert {
+        row["id"]: row["balance_minor"]
+        for row in call(accounts_path, who, admin=admin)["items"]
+    } == {account["id"]: "777", reserve["id"]: "800", euro_bank["id"]: "1000"}
+
+    funded_transfer = {
+        **same_currency,
+        "id": str(uuid4()),
+        "amount_minor": 800,
+        "received_minor": 800,
+    }
+    assert (
+        call(transfers, who, admin=admin, body=funded_transfer, status=201)
+        == funded_transfer
+    )
+    for entry in (expense, tax, income):
+        path = f"{entries_path}/{entry['id']}"
+        call(path, who, admin=admin, method="DELETE", status=204)
+        call(path, who, admin=admin, method="DELETE", status=204)
+    assert {
+        row["id"]: row["balance_minor"]
+        for row in call(accounts_path, who, admin=admin)["items"]
+    } == {account["id"]: "777", reserve["id"]: "-800", euro_bank["id"]: "1800"}
+    assert call(ledger_path, who, admin=admin, body=ledger_window) == overview_before
+
 gift = {
     "id": str(uuid4()),
     "user_id": target_id,
