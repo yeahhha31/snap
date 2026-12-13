@@ -311,13 +311,14 @@ class _BusinessTransferState extends State<_BusinessTransfer> {
   final _form = GlobalKey<FormState>();
   final _amount = TextEditingController();
   final _received = TextEditingController();
+  final _carrying = TextEditingController();
   final _fee = TextEditingController();
   late String _source = widget.accounts.first['id'] as String;
   late String _destination = widget.accounts[1]['id'] as String;
   String _id = newLedgerId();
   bool _saving = false;
   bool _failed = false;
-  Map<String, Object>? _last;
+  Map<String, Object?>? _last;
 
   Map<String, dynamic> _account(String id) =>
       widget.accounts.firstWhere((account) => account['id'] == id);
@@ -333,6 +334,7 @@ class _BusinessTransferState extends State<_BusinessTransfer> {
   void dispose() {
     _amount.dispose();
     _received.dispose();
+    _carrying.dispose();
     _fee.dispose();
     super.dispose();
   }
@@ -341,11 +343,14 @@ class _BusinessTransferState extends State<_BusinessTransfer> {
     if (_saving || !_form.currentState!.validate()) return;
     final amount = minorUnits(_amount.text, _currency(_source))!;
     final fee = _feeMinor!;
-    final details = <String, Object>{
+    final details = <String, Object?>{
       'source_id': _source,
       'destination_id': _destination,
       'amount_minor': amount,
       'fee_minor': fee,
+      'carrying_minor': _exchange
+          ? minorUnits(_carrying.text, _currency(_destination))
+          : null,
       'received_minor': _exchange
           ? minorUnits(_received.text, _currency(_destination))!
           : amount,
@@ -436,11 +441,15 @@ class _BusinessTransferState extends State<_BusinessTransfer> {
               if (_currency(id) != _currency(_source)) {
                 _amount.clear();
                 _fee.clear();
+                _carrying.clear();
               }
               _source = id;
             }),
             accountField(text.financeDestination, _destination, (id) {
-              if (_currency(id) != _currency(_destination)) _received.clear();
+              if (_currency(id) != _currency(_destination)) {
+                _received.clear();
+                _carrying.clear();
+              }
               _destination = id;
             }, validator: (id) => id == _source ? text.authInvalid : null),
             TextFormField(
@@ -470,6 +479,23 @@ class _BusinessTransferState extends State<_BusinessTransfer> {
                 ),
                 validator: (value) =>
                     validateAmount(value, _currency(_destination)),
+              ),
+            if (_exchange)
+              TextFormField(
+                controller: _carrying,
+                enabled: !_saving,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText:
+                      '${text.businessFxCarrying} · ${_currency(_destination)}',
+                  helperText: text.businessFxCarryingHelp,
+                  helperMaxLines: 3,
+                ),
+                validator: (value) => (value ?? '').trim().isEmpty
+                    ? null
+                    : validateAmount(value, _currency(_destination)),
               ),
             TextFormField(
               controller: _fee,

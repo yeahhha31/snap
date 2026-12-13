@@ -145,6 +145,10 @@ void main() {
       find.widgetWithText(TextFormField, 'Amount received · JPY'),
       '2000',
     );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Carrying value · JPY'),
+      '1900',
+    );
     final fee = find.widgetWithText(TextFormField, 'Bank fees · EUR');
     await tester.enterText(fee, '18,00');
     await tester.tap(find.text('Save'));
@@ -167,6 +171,7 @@ void main() {
     expect(sent.last, containsPair('amount_minor', 1234));
     expect(sent.last, containsPair('received_minor', 2000));
     expect(sent.last, containsPair('fee_minor', 50));
+    expect(sent.last, containsPair('carrying_minor', 1900));
     expect(find.text('17.16 EUR'), findsOneWidget);
     expect(find.text('2,500 JPY'), findsOneWidget);
   });

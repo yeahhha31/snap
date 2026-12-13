@@ -289,4 +289,51 @@ void main() {
     expect(recorded, containsPair('amount_minor', 1234));
     expect(find.textContaining('Euro bank ·'), findsOneWidget);
   });
+
+  testWidgets(
+    'exchange differences show gains, losses and unvalued transfers',
+    (tester) async {
+      tester.view.physicalSize = const Size(430, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: snapTheme(Brightness.dark),
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: SnapBusinessPage(
+            request: (path, {method, payload}) async {
+              expect(path, 'business/overview');
+              return {
+                'items': [],
+                'totals': [],
+                'has_more': false,
+                'fx_differences': [
+                  {
+                    'currency': 'EUR',
+                    'gain_minor': '250',
+                    'loss_minor': '350',
+                    'net_minor': '-100',
+                    'unvalued': 1,
+                  },
+                ],
+              };
+            },
+            onBack: () {},
+            onAccessExpired: () => fail('Unexpected access expiry'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Exchange differences'));
+      await tester.pumpAndSettle();
+      expect(find.text('−1.00 EUR'), findsOneWidget);
+      expect(find.textContaining('Gain · 2.50 EUR'), findsOneWidget);
+      expect(find.textContaining('Loss · 3.50 EUR'), findsOneWidget);
+      expect(find.textContaining('Without carrying value · 1'), findsOneWidget);
+    },
+  );
 }

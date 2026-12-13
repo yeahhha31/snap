@@ -21,9 +21,7 @@ _BALANCE = """
     + COALESCE((SELECT sum(amount_minor) FROM snap_business_payout_receipt
                 WHERE account_id = a.id), 0)
 """
-_TRANSFER_FIELDS = (
-    "id, source_id, destination_id, amount_minor, received_minor, fee_minor"
-)
+_TRANSFER_FIELDS = "id, source_id, destination_id, amount_minor, received_minor, fee_minor, carrying_minor"
 
 
 class Account(BaseModel):
@@ -53,6 +51,7 @@ class Transfer(BaseModel):
     amount_minor: PositiveMinor
     received_minor: PositiveMinor
     fee_minor: int = Field(default=0, strict=True, ge=0, le=10**15)
+    carrying_minor: PositiveMinor | None = None
 
     @model_validator(mode="after")
     def distinct_accounts(self):
@@ -155,6 +154,8 @@ def record_transfer(transfer: Transfer, admin: Admin, response: Response) -> Tra
         )
         if same_currency and transfer.amount_minor != transfer.received_minor:
             raise HTTPException(422, "Amounts must match in the same currency")
+        if same_currency and transfer.carrying_minor is not None:
+            raise HTTPException(422, "Carrying value requires different currencies")
         # A separate statement sees commits made while this transfer waited for the lock.
         available = db.execute(
             f"SELECT {_BALANCE} FROM snap_business_account a WHERE id = %s",
@@ -165,7 +166,7 @@ def record_transfer(transfer: Transfer, admin: Admin, response: Response) -> Tra
         inserted = db.execute(
             f"""
             INSERT INTO snap_business_transfer ({_TRANSFER_FIELDS}, created_by)
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (id) DO NOTHING RETURNING id
             """,
             (
@@ -175,6 +176,7 @@ def record_transfer(transfer: Transfer, admin: Admin, response: Response) -> Tra
                 transfer.amount_minor,
                 transfer.received_minor,
                 transfer.fee_minor,
+                transfer.carrying_minor,
                 admin,
             ),
         ).fetchone()

@@ -527,5 +527,11 @@
   "businessAccountBalance": "Остаток",
   "businessTransferSource": "Счёт списания",
   "businessTransferInsufficient": "Недостаточно средств",
-  "businessWithoutAccount": "Без счёта"
+  "businessWithoutAccount": "Без счёта",
+  "businessFxCarrying": "Балансовая стоимость",
+  "businessFxCarryingHelp": "Стоимость списанной суммы в валюте зачисления без комиссии. Необязательно.",
+  "businessFxDifferences": "Курсовые разницы",
+  "businessFxGain": "Прибыль",
+  "businessFxLoss": "Убыток",
+  "businessFxUnvalued": "Без балансовой стоимости"
 }

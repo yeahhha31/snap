@@ -527,5 +527,11 @@
   "businessAccountBalance": "Saldo",
   "businessTransferSource": "Rachunek źródłowy",
   "businessTransferInsufficient": "Brak wystarczających środków",
-  "businessWithoutAccount": "Bez rachunku"
+  "businessWithoutAccount": "Bez rachunku",
+  "businessFxCarrying": "Wartość bilansowa",
+  "businessFxCarryingHelp": "Wartość wysłanej kwoty w walucie docelowej, bez opłat. Opcjonalnie.",
+  "businessFxDifferences": "Różnice kursowe",
+  "businessFxGain": "Zysk",
+  "businessFxLoss": "Strata",
+  "businessFxUnvalued": "Bez wartości bilansowej"
 }

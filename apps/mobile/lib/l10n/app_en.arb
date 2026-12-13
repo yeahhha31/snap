@@ -701,5 +701,11 @@
   "businessAccountBalance": "Balance",
   "businessTransferSource": "Source account",
   "businessTransferInsufficient": "Insufficient balance",
-  "businessWithoutAccount": "Without account"
+  "businessWithoutAccount": "Without account",
+  "businessFxCarrying": "Carrying value",
+  "businessFxCarryingHelp": "Value of the amount sent in the receiving currency, before fees. Optional.",
+  "businessFxDifferences": "Exchange differences",
+  "businessFxGain": "Gain",
+  "businessFxLoss": "Loss",
+  "businessFxUnvalued": "Without carrying value"
 }

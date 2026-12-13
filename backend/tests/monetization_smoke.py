@@ -29,6 +29,7 @@ if (project, api) not in {
     ("snap-plus-check-accounts", "http://127.0.0.1:18089"),
     ("snap-plus-check-payout-accounts", "http://127.0.0.1:18090"),
     ("snap-plus-check-transfer-fees", "http://127.0.0.1:18091"),
+    ("snap-plus-check-fx", "http://127.0.0.1:18092"),
 }:
     raise SystemExit(
         "Use an isolated Snap Plus test project on its assigned loopback port."
@@ -265,7 +266,17 @@ if project == "snap-plus-check-accounts":
         reserve["id"]: "0",
         euro_bank["id"]: "1000",
     }
-    assert call(ledger_path, who, admin=admin, body=ledger_window) == overview_before
+    overview_after = call(ledger_path, who, admin=admin, body=ledger_window)
+    assert overview_after.pop("fx_differences") == [
+        {
+            "currency": "JPY",
+            "gain_minor": "0",
+            "loss_minor": "0",
+            "net_minor": "0",
+            "unvalued": 2,
+        }
+    ]
+    assert overview_after == overview_before
 
     entries_path = admin_api + "/business/entries"
     income = {
@@ -337,7 +348,17 @@ if project == "snap-plus-check-accounts":
         row["id"]: row["balance_minor"]
         for row in call(accounts_path, who, admin=admin)["items"]
     } == {account["id"]: "777", reserve["id"]: "-800", euro_bank["id"]: "1800"}
-    assert call(ledger_path, who, admin=admin, body=ledger_window) == overview_before
+    overview_after = call(ledger_path, who, admin=admin, body=ledger_window)
+    assert overview_after.pop("fx_differences") == [
+        {
+            "currency": "JPY",
+            "gain_minor": "0",
+            "loss_minor": "0",
+            "net_minor": "0",
+            "unvalued": 2,
+        }
+    ]
+    assert overview_after == overview_before
 
 gift = {
     "id": str(uuid4()),
@@ -973,6 +994,106 @@ if project == "snap-plus-check-transfer-fees":
     assert call(transfer_url, who, admin=admin, body=transfer) == transfer
     assert fee_balances() == {source["id"]: "500", destination["id"]: "1000"}
     assert call(report_url, who, admin=admin, body=business_window) == before_fee
+
+
+if project == "snap-plus-check-fx":
+    accounts_url = business_api + "/accounts"
+    transfer_url = accounts_url + "/transfers"
+    source = {
+        "id": str(uuid4()),
+        "name": "FX source",
+        "kind": "bank",
+        "currency": "EUR",
+        "opening_minor": 5000,
+    }
+    yen = {**source, "id": str(uuid4()), "currency": "JPY", "opening_minor": 0}
+    dollar = {**yen, "id": str(uuid4()), "currency": "USD"}
+    same = {**yen, "id": str(uuid4()), "currency": "EUR"}
+    for account in (source, yen, dollar, same):
+        assert call(accounts_url, who, admin=admin, body=account, status=201) == account
+    transfer = {
+        "id": str(uuid4()),
+        "source_id": source["id"],
+        "destination_id": yen["id"],
+        "amount_minor": 500,
+        "received_minor": 120,
+        "carrying_minor": 100,
+    }
+    call(
+        transfer_url,
+        who,
+        admin=admin,
+        body={**transfer, "carrying_minor": 0},
+        status=422,
+    )
+    call(
+        transfer_url,
+        who,
+        admin=admin,
+        body={**transfer, "destination_id": same["id"], "received_minor": 500},
+        status=422,
+    )
+    report_url = business_api + "/overview"
+    utc_day = datetime.now(UTC).date()
+    fx_window = {"since": utc_day.isoformat(), "through": utc_day.isoformat()}
+    before_fx = call(report_url, who, admin=admin, body=fx_window)
+    assert call(transfer_url, who, admin=admin, body=transfer, status=201) == transfer
+    assert call(transfer_url, who, admin=admin, body=transfer) == transfer
+    call(
+        transfer_url,
+        who,
+        admin=admin,
+        body={**transfer, "carrying_minor": 101},
+        status=409,
+    )
+    for received, carrying, target_account in (
+        (70, 100, yen),
+        (90, 90, yen),
+        (100, None, yen),
+        (120, 110, dollar),
+    ):
+        call(
+            transfer_url,
+            who,
+            admin=admin,
+            body={
+                **transfer,
+                "id": str(uuid4()),
+                "received_minor": received,
+                "carrying_minor": carrying,
+                "destination_id": target_account["id"],
+            },
+            status=201,
+        )
+    report = call(report_url, who, admin=admin, body=fx_window)
+    assert report.pop("fx_differences") == [
+        {
+            "currency": "JPY",
+            "gain_minor": "20",
+            "loss_minor": "30",
+            "net_minor": "-10",
+            "unvalued": 1,
+        },
+        {
+            "currency": "USD",
+            "gain_minor": "10",
+            "loss_minor": "0",
+            "net_minor": "10",
+            "unvalued": 0,
+        },
+    ]
+    assert report == before_fx
+    prior_day = (utc_day - timedelta(days=1)).isoformat()
+    assert "fx_differences" not in call(
+        report_url, who, admin=admin, body={"since": prior_day, "through": prior_day}
+    )
+    balances = call(accounts_url, who, admin=admin)["items"]
+    assert {row["id"]: row["balance_minor"] for row in balances} == {
+        source["id"]: "2500",
+        yen["id"]: "380",
+        dollar["id"]: "120",
+        same["id"]: "0",
+    }
 
 
 paid_id = str(uuid4())

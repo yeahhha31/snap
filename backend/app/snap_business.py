@@ -122,11 +122,20 @@ class BusinessOverviewEntry(BusinessEntry):
     transfer_fee_id: UUID | None = None
 
 
+class FxTotals(BaseModel):
+    currency: str
+    gain_minor: str
+    loss_minor: str
+    net_minor: str
+    unvalued: int
+
+
 class BusinessOverview(BaseModel):
     items: list[BusinessOverviewEntry]
     totals: list[CurrencyTotals]
     has_more: bool
     payouts: list[PayoutTotals]
+    fx_differences: list[FxTotals] | None = None
     expense_categories: list[ExpenseTotals]
     scheduled_due: int | None = None
     business_reminders: BusinessReminderDates | None = None
@@ -200,6 +209,25 @@ def business_overview(
             (window.since, window.through, *params, _PAGE_SIZE + 1, window.offset),
         ).fetchall()
         payouts = read_payout_totals(db, window.since, window.through)
+        fx = db.execute(
+            """
+            SELECT destination.currency,
+                   COALESCE(sum(t.received_minor - t.carrying_minor)
+                       FILTER (WHERE t.received_minor > t.carrying_minor), 0),
+                   COALESCE(sum(t.carrying_minor - t.received_minor)
+                       FILTER (WHERE t.received_minor < t.carrying_minor), 0),
+                   count(*) FILTER (WHERE t.carrying_minor IS NULL)
+            FROM snap_business_transfer t
+            JOIN snap_business_account source ON source.id = t.source_id
+            JOIN snap_business_account destination ON destination.id = t.destination_id
+            WHERE t.created_by = %s AND source.currency <> destination.currency
+              AND t.created_at >= (%s::date::timestamp AT TIME ZONE 'UTC')
+              AND t.created_at < ((%s::date + 1)::timestamp AT TIME ZONE 'UTC')
+            GROUP BY destination.currency ORDER BY destination.currency
+            """,
+            (admin, window.since, window.through),
+        ).fetchall()
+
         pending = (
             db.execute(
                 """
@@ -238,6 +266,17 @@ def business_overview(
         ],
         has_more=len(entries) > _PAGE_SIZE,
         payouts=payouts,
+        fx_differences=[
+            FxTotals(
+                currency=currency,
+                gain_minor=str(gain),
+                loss_minor=str(loss),
+                net_minor=str(gain - loss),
+                unvalued=unvalued,
+            )
+            for currency, gain, loss, unvalued in fx
+        ]
+        or None,
         scheduled_due=pending,
         business_reminders=reminders,
         expense_categories=[

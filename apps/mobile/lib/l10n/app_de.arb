@@ -527,5 +527,11 @@
   "businessAccountBalance": "Saldo",
   "businessTransferSource": "Quellkonto",
   "businessTransferInsufficient": "Unzureichendes Guthaben",
-  "businessWithoutAccount": "Ohne Konto"
+  "businessWithoutAccount": "Ohne Konto",
+  "businessFxCarrying": "Buchwert",
+  "businessFxCarryingHelp": "Wert des abgebuchten Betrags in der Zielwährung ohne Gebühren. Optional.",
+  "businessFxDifferences": "Kursdifferenzen",
+  "businessFxGain": "Gewinn",
+  "businessFxLoss": "Verlust",
+  "businessFxUnvalued": "Ohne Buchwert"
 }

@@ -527,5 +527,11 @@
   "businessAccountBalance": "Залишок",
   "businessTransferSource": "Рахунок списання",
   "businessTransferInsufficient": "Недостатньо коштів",
-  "businessWithoutAccount": "Без рахунку"
+  "businessWithoutAccount": "Без рахунку",
+  "businessFxCarrying": "Балансова вартість",
+  "businessFxCarryingHelp": "Вартість списаної суми у валюті зарахування без комісії. Необов’язково.",
+  "businessFxDifferences": "Курсові різниці",
+  "businessFxGain": "Прибуток",
+  "businessFxLoss": "Збиток",
+  "businessFxUnvalued": "Без балансової вартості"
 }

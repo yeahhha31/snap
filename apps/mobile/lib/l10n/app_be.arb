@@ -527,5 +527,11 @@
   "businessAccountBalance": "Астатак",
   "businessTransferSource": "Рахунак спісання",
   "businessTransferInsufficient": "Недастаткова сродкаў",
-  "businessWithoutAccount": "Без рахунку"
+  "businessWithoutAccount": "Без рахунку",
+  "businessFxCarrying": "Балансавы кошт",
+  "businessFxCarryingHelp": "Кошт спісанай сумы ў валюце залічэння без камісіі. Неабавязкова.",
+  "businessFxDifferences": "Курсавыя розніцы",
+  "businessFxGain": "Прыбытак",
+  "businessFxLoss": "Страта",
+  "businessFxUnvalued": "Без балансавага кошту"
 }

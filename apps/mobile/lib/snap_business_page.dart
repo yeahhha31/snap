@@ -324,6 +324,8 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
           if (totals != null)
             for (final total in totals) _summary(total, text, locale),
           _payoutSummary(text, locale),
+          if ((_overview?['fx_differences'] as List?)?.isNotEmpty == true)
+            _fxSummary(text, locale),
           _expenseReport(text, locale),
           Card(
             child: ListTile(
@@ -502,6 +504,40 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
                         },
                 );
               },
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _fxSummary(AppLocalizations text, String locale) {
+    final rows = (_overview!['fx_differences'] as List)
+        .cast<Map<String, dynamic>>();
+    return Card(
+      child: ExpansionTile(
+        leading: const Icon(Icons.currency_exchange),
+        title: Text(text.businessFxDifferences),
+        children: [
+          for (final row in rows)
+            ListTile(
+              title: Text(
+                formatExactMoney(
+                  BigInt.parse(row['net_minor'] as String),
+                  row['currency'] as String,
+                  locale,
+                ),
+              ),
+              subtitle: Text(
+                [
+                  for (final (label, field) in [
+                    (text.businessFxGain, 'gain_minor'),
+                    (text.businessFxLoss, 'loss_minor'),
+                  ])
+                    '$label · ${formatExactMoney(BigInt.parse(row[field] as String), row['currency'] as String, locale)}',
+                  if ((row['unvalued'] as int) > 0)
+                    '${text.businessFxUnvalued} · ${row['unvalued']}',
+                ].join('\n'),
+              ),
             ),
         ],
       ),
