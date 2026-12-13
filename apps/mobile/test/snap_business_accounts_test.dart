@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:snap_mobile/auth_client.dart';
 import 'package:snap_mobile/l10n/app_localizations.dart';
+import 'package:snap_mobile/snap_business_accounts.dart';
 import 'package:snap_mobile/snap_business_page.dart';
 import 'package:snap_mobile/theme.dart';
 
@@ -76,4 +77,89 @@ void main() {
       expect(find.text('−12.34 EUR'), findsOneWidget);
     },
   );
+
+  testWidgets('a cross-currency transfer retries safely and reloads balances', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(430, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    var transferred = false;
+    final sent = <Map<String, dynamic>>[];
+    Future<Map<String, dynamic>> request(
+      String path, {
+      String? method,
+      Map<String, dynamic>? payload,
+    }) async {
+      if (path == 'business/accounts') {
+        return {
+          'items': [
+            {
+              'id': 'euro',
+              'name': 'Euro bank',
+              'kind': 'bank',
+              'currency': 'EUR',
+              'opening_minor': 3000,
+              'balance_minor': transferred ? '1766' : '3000',
+            },
+            {
+              'id': 'yen',
+              'name': 'Yen cash',
+              'kind': 'cash',
+              'currency': 'JPY',
+              'opening_minor': 500,
+              'balance_minor': transferred ? '2500' : '500',
+            },
+          ],
+        };
+      }
+      expect(path, 'business/accounts/transfers');
+      sent.add(payload!);
+      transferred = true;
+      if (sent.length == 1) throw const AuthFailure(503);
+      return payload;
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: snapTheme(Brightness.dark),
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: SnapBusinessAccounts(
+          request: request,
+          onAccessExpired: () => fail('Unexpected access expiry'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Transfer'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Amount · EUR'),
+      '12,34',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Amount received · JPY'),
+      '2000',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Couldn’t save. Check the details and try again.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(sent, hasLength(2));
+    expect(sent.last, sent.first);
+    expect(sent.last, containsPair('source_id', 'euro'));
+    expect(sent.last, containsPair('destination_id', 'yen'));
+    expect(sent.last, containsPair('amount_minor', 1234));
+    expect(sent.last, containsPair('received_minor', 2000));
+    expect(find.text('17.66 EUR'), findsOneWidget);
+    expect(find.text('2,500 JPY'), findsOneWidget);
+  });
 }

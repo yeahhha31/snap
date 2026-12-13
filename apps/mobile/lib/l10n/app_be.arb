@@ -523,5 +523,8 @@
   "businessAccountCash": "Наяўныя",
   "businessAccountForeign": "Валютны рахунак",
   "businessAccountAdvertising": "Рэкламны баланс",
-  "businessAccountReserve": "Рэзервовы фонд"
+  "businessAccountReserve": "Рэзервовы фонд",
+  "businessAccountBalance": "Астатак",
+  "businessTransferSource": "Рахунак спісання",
+  "businessTransferInsufficient": "Недастаткова сродкаў"
 }

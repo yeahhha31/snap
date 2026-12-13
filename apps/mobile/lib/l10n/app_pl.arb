@@ -523,5 +523,8 @@
   "businessAccountCash": "Gotówka",
   "businessAccountForeign": "Rachunek walutowy",
   "businessAccountAdvertising": "Saldo reklamowe",
-  "businessAccountReserve": "Fundusz rezerwowy"
+  "businessAccountReserve": "Fundusz rezerwowy",
+  "businessAccountBalance": "Saldo",
+  "businessTransferSource": "Rachunek źródłowy",
+  "businessTransferInsufficient": "Brak wystarczających środków"
 }

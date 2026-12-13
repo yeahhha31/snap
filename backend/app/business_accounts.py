@@ -3,12 +3,21 @@ from uuid import UUID
 
 import psycopg
 from fastapi import APIRouter, HTTPException, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .ledger import PositiveMinor
 from .snap_admin import Admin, audit
 
 router = APIRouter(prefix="/api/v1/admin/business/accounts", tags=["snap business"])
 _FIELDS = "id, name, kind, currency, opening_minor"
+_BALANCE = """
+    a.opening_minor
+    + COALESCE((SELECT sum(received_minor) FROM snap_business_transfer
+                WHERE destination_id = a.id), 0)
+    - COALESCE((SELECT sum(amount_minor) FROM snap_business_transfer
+                WHERE source_id = a.id), 0)
+"""
+_TRANSFER_FIELDS = "id, source_id, destination_id, amount_minor, received_minor"
 
 
 class Account(BaseModel):
@@ -21,8 +30,28 @@ class Account(BaseModel):
     opening_minor: int = Field(strict=True, ge=-(10**15), le=10**15)
 
 
+class AccountBalance(Account):
+    balance_minor: str
+
+
 class Accounts(BaseModel):
-    items: list[Account]
+    items: list[AccountBalance]
+
+
+class Transfer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: UUID
+    source_id: UUID
+    destination_id: UUID
+    amount_minor: PositiveMinor
+    received_minor: PositiveMinor
+
+    @model_validator(mode="after")
+    def distinct_accounts(self):
+        if self.source_id == self.destination_id:
+            raise ValueError("Choose different business accounts")
+        return self
 
 
 def account_row(row) -> Account:
@@ -35,12 +64,17 @@ def list_accounts(admin: Admin, response: Response) -> Accounts:
     with psycopg.connect(connect_timeout=3) as db:
         rows = db.execute(
             f"""
-            SELECT {_FIELDS} FROM snap_business_account WHERE created_by = %s
-            ORDER BY created_at, id
+            SELECT {_FIELDS}, ({_BALANCE})::text FROM snap_business_account a
+            WHERE created_by = %s ORDER BY created_at, id
             """,
             (admin,),
         ).fetchall()
-    return Accounts(items=[account_row(row) for row in rows])
+    return Accounts(
+        items=[
+            AccountBalance(**account_row(row[:-1]).model_dump(), balance_minor=row[-1])
+            for row in rows
+        ]
+    )
 
 
 @router.post("", status_code=201)
@@ -75,3 +109,76 @@ def create_account(account: Account, admin: Admin, response: Response) -> Accoun
             raise HTTPException(409, "Business account identifier already used")
         response.status_code = 200
         return account
+
+
+def existing_transfer(db, transfer: Transfer, admin: UUID) -> Transfer | None:
+    row = db.execute(
+        f"SELECT {_TRANSFER_FIELDS}, created_by FROM snap_business_transfer WHERE id = %s",
+        (transfer.id,),
+    ).fetchone()
+    if row is None:
+        return None
+    existing = Transfer(**dict(zip(Transfer.model_fields, row[:-1], strict=True)))
+    if row[-1] != admin or existing != transfer:
+        raise HTTPException(409, "Business transfer identifier already used")
+    return existing
+
+
+@router.post("/transfers", status_code=201)
+def record_transfer(transfer: Transfer, admin: Admin, response: Response) -> Transfer:
+    response.headers["Cache-Control"] = "no-store"
+    with psycopg.connect(connect_timeout=3) as db:
+        # Lock both accounts in one consistent order, including for opposing transfers.
+        accounts = dict(
+            db.execute(
+                """
+            SELECT id, currency FROM snap_business_account
+            WHERE id IN (%s, %s) AND created_by = %s ORDER BY id FOR UPDATE
+            """,
+                (transfer.source_id, transfer.destination_id, admin),
+            ).fetchall()
+        )
+        if len(accounts) != 2:
+            raise HTTPException(404, "Business account not found")
+        if existing_transfer(db, transfer, admin) is not None:
+            response.status_code = 200
+            return transfer
+        same_currency = (
+            accounts[transfer.source_id] == accounts[transfer.destination_id]
+        )
+        if same_currency and transfer.amount_minor != transfer.received_minor:
+            raise HTTPException(422, "Amounts must match in the same currency")
+        # A separate statement sees commits made while this transfer waited for the lock.
+        available = db.execute(
+            f"SELECT {_BALANCE} FROM snap_business_account a WHERE id = %s",
+            (transfer.source_id,),
+        ).fetchone()[0]
+        if available < transfer.amount_minor:
+            raise HTTPException(409, "Insufficient business account balance")
+        inserted = db.execute(
+            f"""
+            INSERT INTO snap_business_transfer ({_TRANSFER_FIELDS}, created_by)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            ON CONFLICT (id) DO NOTHING RETURNING id
+            """,
+            (
+                transfer.id,
+                transfer.source_id,
+                transfer.destination_id,
+                transfer.amount_minor,
+                transfer.received_minor,
+                admin,
+            ),
+        ).fetchone()
+        if inserted is None:
+            existing_transfer(db, transfer, admin)
+            response.status_code = 200
+        else:
+            audit(
+                db,
+                admin,
+                "business.transfer.record",
+                transfer.id,
+                {"exchange": not same_currency},
+            )
+        return transfer

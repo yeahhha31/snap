@@ -697,5 +697,8 @@
   "businessAccountCash": "Cash",
   "businessAccountForeign": "Foreign currency account",
   "businessAccountAdvertising": "Advertising balance",
-  "businessAccountReserve": "Reserve fund"
+  "businessAccountReserve": "Reserve fund",
+  "businessAccountBalance": "Balance",
+  "businessTransferSource": "Source account",
+  "businessTransferInsufficient": "Insufficient balance"
 }

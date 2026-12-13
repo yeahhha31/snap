@@ -165,7 +165,104 @@ if project == "snap-plus-check-accounts":
         "opening_minor": 5001,
     }
     assert call(accounts_path, who, admin=admin, body=reserve, status=201) == reserve
-    assert call(accounts_path, who, admin=admin) == {"items": [account, reserve]}
+    assert call(accounts_path, who, admin=admin) == {
+        "items": [
+            {**account, "balance_minor": "-123"},
+            {**reserve, "balance_minor": "5001"},
+        ]
+    }
+    transfers = accounts_path + "/transfers"
+    exchange = {
+        "id": str(uuid4()),
+        "source_id": reserve["id"],
+        "destination_id": account["id"],
+        "amount_minor": 1001,
+        "received_minor": 800,
+    }
+    call(transfers, target, admin=admin, body=exchange, status=403)
+    call(
+        transfers,
+        who,
+        admin=admin,
+        body={**exchange, "source_id": str(uuid4())},
+        status=404,
+    )
+    call(
+        transfers,
+        who,
+        admin=admin,
+        body={**exchange, "destination_id": reserve["id"]},
+        status=422,
+    )
+    assert call(transfers, who, admin=admin, body=exchange, status=201) == exchange
+    assert call(transfers, who, admin=admin, body=exchange) == exchange
+    call(
+        transfers,
+        who,
+        admin=admin,
+        body={**exchange, "received_minor": 801},
+        status=409,
+    )
+
+    def spend_concurrently(_):
+        return call(
+            transfers,
+            who,
+            admin=admin,
+            status=(201, 409),
+            body={
+                **exchange,
+                "id": str(uuid4()),
+                "amount_minor": 3000,
+                "received_minor": 100,
+            },
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(spend_concurrently, range(2)))
+    assert sum("id" in result for result in results) == 1
+    assert (
+        sum(
+            result.get("detail") == "Insufficient business account balance"
+            for result in results
+        )
+        == 1
+    )
+    euro_bank = {
+        **reserve,
+        "id": str(uuid4()),
+        "name": "Euro bank",
+        "kind": "bank",
+        "opening_minor": 0,
+    }
+    assert (
+        call(accounts_path, who, admin=admin, body=euro_bank, status=201) == euro_bank
+    )
+    same_currency = {
+        **exchange,
+        "id": str(uuid4()),
+        "destination_id": euro_bank["id"],
+        "amount_minor": 1000,
+        "received_minor": 1000,
+    }
+    call(
+        transfers,
+        who,
+        admin=admin,
+        body={**same_currency, "received_minor": 999},
+        status=422,
+    )
+    assert (
+        call(transfers, who, admin=admin, body=same_currency, status=201)
+        == same_currency
+    )
+    assert call(transfers, who, admin=admin, body=exchange) == exchange
+    accounts = call(accounts_path, who, admin=admin)["items"]
+    assert {row["id"]: row["balance_minor"] for row in accounts} == {
+        account["id"]: "777",
+        reserve["id"]: "0",
+        euro_bank["id"]: "1000",
+    }
     assert call(ledger_path, who, admin=admin, body=ledger_window) == overview_before
 
 gift = {

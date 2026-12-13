@@ -523,5 +523,8 @@
   "businessAccountCash": "Готівка",
   "businessAccountForeign": "Валютний рахунок",
   "businessAccountAdvertising": "Рекламний баланс",
-  "businessAccountReserve": "Резервний фонд"
+  "businessAccountReserve": "Резервний фонд",
+  "businessAccountBalance": "Залишок",
+  "businessTransferSource": "Рахунок списання",
+  "businessTransferInsufficient": "Недостатньо коштів"
 }

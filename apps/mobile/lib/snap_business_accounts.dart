@@ -55,6 +55,7 @@ class _SnapBusinessAccountsState extends State<SnapBusinessAccounts> {
       final result = await widget.request('business/accounts');
       _accounts = (result['items'] as List).cast<Map<String, dynamic>>();
     } on AuthFailure catch (error) {
+      _accounts = null;
       if (mounted && (error.status == 401 || error.status == 403)) {
         Navigator.pop(context);
         widget.onAccessExpired();
@@ -81,6 +82,22 @@ class _SnapBusinessAccountsState extends State<SnapBusinessAccounts> {
     }
   }
 
+  Future<void> _transfer(List<Map<String, dynamic>> accounts) async {
+    final outcome = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) =>
+          _BusinessTransfer(accounts: accounts, request: widget.request),
+    );
+    if (!mounted || outcome == null) return;
+    if (outcome) {
+      await _load();
+    } else {
+      Navigator.pop(context);
+      widget.onAccessExpired();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = AppLocalizations.of(context)!;
@@ -101,6 +118,12 @@ class _SnapBusinessAccountsState extends State<SnapBusinessAccounts> {
               icon: const Icon(Icons.add),
               label: Text(text.financeAddAccount),
             ),
+            if (accounts.length >= 2)
+              OutlinedButton.icon(
+                onPressed: () => _transfer(accounts),
+                icon: const Icon(Icons.swap_horiz),
+                label: Text(text.financeTransfer),
+              ),
             if (accounts.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(16),
@@ -111,11 +134,14 @@ class _SnapBusinessAccountsState extends State<SnapBusinessAccounts> {
                 child: ListTile(
                   title: Text(account['name'] as String),
                   subtitle: Text(
-                    '${_AccountKind.values.firstWhere((kind) => kind.code == account['kind']).label(text)} · ${text.businessAccountOpening}',
+                    '${_AccountKind.values.firstWhere((kind) => kind.code == account['kind']).label(text)} · ${text.businessAccountBalance}',
                   ),
                   trailing: Text(
-                    formatMoney(
-                      account['opening_minor'] as int,
+                    formatExactMoney(
+                      BigInt.parse(
+                        (account['balance_minor'] ?? account['opening_minor'])
+                            .toString(),
+                      ),
                       account['currency'] as String,
                       locale,
                     ),
@@ -252,6 +278,188 @@ class _NewBusinessAccountState extends State<_NewBusinessAccount> {
                   ? text.authInvalid
                   : null,
             ),
+            if (_failed) Text(text.financeSaveFailed),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context),
+          child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _save,
+          child: Text(text.financeSave),
+        ),
+      ],
+    );
+  }
+}
+
+class _BusinessTransfer extends StatefulWidget {
+  const _BusinessTransfer({required this.accounts, required this.request});
+
+  final List<Map<String, dynamic>> accounts;
+  final BusinessRequest request;
+
+  @override
+  State<_BusinessTransfer> createState() => _BusinessTransferState();
+}
+
+class _BusinessTransferState extends State<_BusinessTransfer> {
+  final _form = GlobalKey<FormState>();
+  final _amount = TextEditingController();
+  final _received = TextEditingController();
+  late String _source = widget.accounts.first['id'] as String;
+  late String _destination = widget.accounts[1]['id'] as String;
+  String _id = newLedgerId();
+  bool _saving = false;
+  bool _failed = false;
+  Map<String, Object>? _last;
+
+  Map<String, dynamic> _account(String id) =>
+      widget.accounts.firstWhere((account) => account['id'] == id);
+
+  String _currency(String id) => _account(id)['currency'] as String;
+
+  bool get _exchange => _currency(_source) != _currency(_destination);
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _received.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving || !_form.currentState!.validate()) return;
+    final amount = minorUnits(_amount.text, _currency(_source))!;
+    final details = <String, Object>{
+      'source_id': _source,
+      'destination_id': _destination,
+      'amount_minor': amount,
+      'received_minor': _exchange
+          ? minorUnits(_received.text, _currency(_destination))!
+          : amount,
+    };
+    if (_last case final previous?) {
+      if (details.entries.any((item) => item.value != previous[item.key])) {
+        _id = newLedgerId();
+      }
+    }
+    _last = details;
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
+    try {
+      await widget.request(
+        'business/accounts/transfers',
+        payload: {'id': _id, ...details},
+      );
+      if (mounted) Navigator.pop(context, true);
+    } on AuthFailure catch (error) {
+      if (!mounted) return;
+      if (error.status == 401 || error.status == 403) {
+        Navigator.pop(context, false);
+        return;
+      }
+      _failed = true;
+    } on Exception {
+      _failed = true;
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = AppLocalizations.of(context)!;
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final source = _account(_source);
+    final available = BigInt.parse(
+      (source['balance_minor'] ?? source['opening_minor']).toString(),
+    );
+    String? validateAmount(
+      String? value,
+      String currency, {
+      bool checkBalance = false,
+    }) {
+      final amount = minorUnits(value ?? '', currency);
+      if (amount == null || amount <= 0) return text.authInvalid;
+      if (checkBalance && BigInt.from(amount) > available) {
+        return text.businessTransferInsufficient;
+      }
+      return null;
+    }
+
+    DropdownButtonFormField<String> accountField(
+      String label,
+      String initial,
+      ValueChanged<String> onChanged, {
+      FormFieldValidator<String>? validator,
+    }) => DropdownButtonFormField<String>(
+      initialValue: initial,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: label),
+      items: [
+        for (final account in widget.accounts)
+          DropdownMenuItem(
+            value: account['id'] as String,
+            child: Text(
+              '${account['name']} · ${account['currency']}',
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+      ],
+      validator: validator,
+      onChanged: _saving ? null : (value) => setState(() => onChanged(value!)),
+    );
+
+    return AlertDialog(
+      scrollable: true,
+      title: Text(text.financeTransfer),
+      content: Form(
+        key: _form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            accountField(text.businessTransferSource, _source, (id) {
+              if (_currency(id) != _currency(_source)) _amount.clear();
+              _source = id;
+            }),
+            accountField(text.financeDestination, _destination, (id) {
+              if (_currency(id) != _currency(_destination)) _received.clear();
+              _destination = id;
+            }, validator: (id) => id == _source ? text.authInvalid : null),
+            TextFormField(
+              controller: _amount,
+              enabled: !_saving,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: '${text.financeAmount} · ${_currency(_source)}',
+                helperText:
+                    '${text.businessAccountBalance}: ${formatExactMoney(available, _currency(_source), locale)}',
+              ),
+              validator: (value) =>
+                  validateAmount(value, _currency(_source), checkBalance: true),
+            ),
+            if (_exchange)
+              TextFormField(
+                controller: _received,
+                enabled: !_saving,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText:
+                      '${text.financeReceived} · ${_currency(_destination)}',
+                ),
+                validator: (value) =>
+                    validateAmount(value, _currency(_destination)),
+              ),
             if (_failed) Text(text.financeSaveFailed),
           ],
         ),

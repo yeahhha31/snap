@@ -523,5 +523,8 @@
   "businessAccountCash": "Bargeld",
   "businessAccountForeign": "Fremdwährungskonto",
   "businessAccountAdvertising": "Werbeguthaben",
-  "businessAccountReserve": "Reservefonds"
+  "businessAccountReserve": "Reservefonds",
+  "businessAccountBalance": "Saldo",
+  "businessTransferSource": "Quellkonto",
+  "businessTransferInsufficient": "Unzureichendes Guthaben"
 }

@@ -523,5 +523,8 @@
   "businessAccountCash": "Наличные",
   "businessAccountForeign": "Валютный счёт",
   "businessAccountAdvertising": "Рекламный баланс",
-  "businessAccountReserve": "Резервный фонд"
+  "businessAccountReserve": "Резервный фонд",
+  "businessAccountBalance": "Остаток",
+  "businessTransferSource": "Счёт списания",
+  "businessTransferInsufficient": "Недостаточно средств"
 }
