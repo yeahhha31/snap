@@ -78,4 +78,71 @@ void main() {
     expect(find.text('Record expense'), findsNothing);
     expect(find.text('Due'), findsNothing);
   });
+
+  testWidgets('a recurring expense saves the selected account and currency', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(430, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    Map<String, dynamic>? recorded;
+    Future<Map<String, dynamic>> request(
+      String path, {
+      String? method,
+      Map<String, dynamic>? payload,
+    }) async {
+      if (path == 'business/accounts') {
+        return {
+          'items': [
+            {'id': 'euro', 'name': 'Euro bank', 'currency': 'EUR'},
+          ],
+        };
+      }
+      if (path == 'business/scheduled' && payload != null) {
+        return recorded = payload;
+      }
+      if (path == 'business/scheduled/run') return {'recorded': 0};
+      expect(path, startsWith('business/scheduled?'));
+      return {'items': [], 'has_more': false};
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: snapTheme(Brightness.dark),
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: SnapBusinessSchedule(
+          request: request,
+          onBack: () {},
+          onAccessExpired: () => fail('Unexpected access expiry'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final text = AppLocalizations.of(
+      tester.element(find.byType(SnapBusinessSchedule)),
+    )!;
+    await tester.tap(find.text(text.businessScheduleAdd));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Without account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Euro bank · EUR'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Note'),
+      'Hosting',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Amount'),
+      '9,50',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(recorded, containsPair('account_id', 'euro'));
+    expect(recorded, containsPair('currency', 'EUR'));
+    expect(recorded, containsPair('amount_minor', 950));
+  });
 }

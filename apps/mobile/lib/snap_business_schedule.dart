@@ -5,6 +5,8 @@ import 'auth_client.dart';
 import 'business_expense_category.dart';
 import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
+import 'snap_business_accounts.dart' show chooseBusinessAccount;
+
 import 'snap_business_payouts.dart' show BusinessRequest, businessDate;
 import 'theme.dart';
 
@@ -153,6 +155,7 @@ class _SnapBusinessScheduleState extends State<SnapBusinessSchedule> {
               row['currency'] as String,
               locale,
             ),
+            if (row['account_name'] case final String accountName) accountName,
             dates.format(due),
             if (archived) text.financeArchived,
             if (paused && !archived) text.businessSchedulePaused,
@@ -307,6 +310,8 @@ class _ScheduleFormState extends State<_ScheduleForm> {
     text: widget.row?['custom_category'] as String?,
   );
   late String? _category = widget.row?['expense_category'] as String?;
+  late String? _accountId = widget.row?['account_id'] as String?;
+  late String? _accountName = widget.row?['account_name'] as String?;
   late bool _automatic = widget.row?['automatic'] == true;
   String _cadence = 'monthly';
   DateTime _first = DateTime.now();
@@ -341,6 +346,7 @@ class _ScheduleFormState extends State<_ScheduleForm> {
           'currency': _code,
           'amount_minor': minorUnits(_amount.text, _code),
           'automatic': _automatic,
+          'account_id': _accountId,
           ...expenseCategoryPayload((code: _category, custom: _custom.text)),
           if (previous == null) ...{
             'id': _id,
@@ -350,6 +356,36 @@ class _ScheduleFormState extends State<_ScheduleForm> {
         },
       );
       if (mounted) Navigator.pop(context, true);
+    } on AuthFailure catch (error) {
+      if (!mounted) return;
+      if (error.status == 401 || error.status == 403) {
+        Navigator.pop(context);
+        widget.onAccessExpired();
+      } else {
+        _failed = true;
+      }
+    } on Exception {
+      _failed = true;
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _selectAccount() async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
+    try {
+      final selected = await chooseBusinessAccount(context, widget.request);
+      if (!mounted || selected == null) return;
+      _accountId = selected['id'] as String?;
+      _accountName = selected['name'] as String?;
+      if (selected['currency'] case final String currency) {
+        if (_code != currency) _amount.clear();
+        _currency.text = currency;
+      }
     } on AuthFailure catch (error) {
       if (!mounted) return;
       if (error.status == 401 || error.status == 403) {
@@ -393,8 +429,14 @@ class _ScheduleFormState extends State<_ScheduleForm> {
                 validator: (_) =>
                     _description.text.trim().isEmpty ? text.authInvalid : null,
               ),
+              OutlinedButton.icon(
+                onPressed: _saving ? null : _selectAccount,
+                icon: const Icon(Icons.account_balance_outlined),
+                label: Text(_accountName ?? text.businessWithoutAccount),
+              ),
               TextFormField(
                 controller: _currency,
+                readOnly: _accountId != null,
                 maxLength: 3,
                 enabled: !_saving,
                 textCapitalization: TextCapitalization.characters,

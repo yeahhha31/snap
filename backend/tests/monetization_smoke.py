@@ -736,6 +736,103 @@ assert call(skip_url, who, admin=admin, body=skip)["action"] == "skip"
 after_skip = call(business_api + "/overview", who, admin=admin, body=view_window)
 assert after_skip["scheduled_due"] == 1 and after_skip["totals"] == first_view["totals"]
 
+if project == "snap-plus-check-accounts":
+    linked = {
+        **manual,
+        "id": str(uuid4()),
+        "currency": "EUR",
+        "amount_minor": 60,
+        "account_id": euro_bank["id"],
+    }
+    call(schedule_api, who, admin=admin, body={**linked, "currency": "USD"}, status=422)
+    call(
+        schedule_api,
+        who,
+        admin=admin,
+        body={**linked, "account_id": str(uuid4())},
+        status=404,
+    )
+    assert (
+        call(schedule_api, who, admin=admin, body=linked, status=201)["account_id"]
+        == euro_bank["id"]
+    )
+    linked_path = f"{schedule_api}/{linked['id']}"
+    settings = {
+        key: linked[key]
+        for key in (
+            "currency",
+            "amount_minor",
+            "description",
+            "automatic",
+            "expense_category",
+        )
+    }
+    assert (
+        call(linked_path, who, admin=admin, method="PUT", body=settings)["account_id"]
+        == euro_bank["id"]
+    )
+    listing = call(schedule_api, who, admin=admin)["items"]
+    assert (
+        next(item for item in listing if item["id"] == linked["id"])["account_name"]
+        == euro_bank["name"]
+    )
+    linked_occurrence = call(
+        linked_path + "/occurrence", who, admin=admin, body=decision
+    )
+    assert (
+        call(linked_path + "/occurrence", who, admin=admin, body=decision)
+        == linked_occurrence
+    )
+    for use_automatic in (False, True):
+        new_schedule = {
+            **linked,
+            "id": str(uuid4()),
+            "automatic": use_automatic,
+            "amount_minor": 20,
+        }
+        call(schedule_api, who, admin=admin, body=new_schedule, status=201)
+        if not use_automatic:
+            call(
+                f"{schedule_api}/{new_schedule['id']}/occurrence",
+                who,
+                admin=admin,
+                body={**decision, "action": "skip"},
+            )
+    linked_view = call(business_api + "/overview", who, admin=admin, body=view_window)
+    assert (
+        call(business_api + "/overview", who, admin=admin, body=view_window)
+        == linked_view
+    )
+    assert (
+        sum(row.get("account_id") == euro_bank["id"] for row in linked_view["items"])
+        == 2
+    )
+
+    def euro_balance():
+        accounts = call(accounts_path, who, admin=admin)["items"]
+        return next(
+            row["balance_minor"] for row in accounts if row["id"] == euro_bank["id"]
+        )
+
+    assert euro_balance() == "1720"
+    call(
+        f"{entries_path}/{linked_occurrence['entry_id']}",
+        who,
+        admin=admin,
+        method="DELETE",
+        status=204,
+    )
+    assert euro_balance() == "1780"
+    updated = call(
+        linked_path,
+        who,
+        admin=admin,
+        method="PUT",
+        body={**settings, "account_id": None},
+    )
+    assert "account_id" not in updated
+    assert euro_balance() == "1780"
+
 
 paid_id = str(uuid4())
 container(

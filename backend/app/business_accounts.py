@@ -87,7 +87,7 @@ def create_account(account: Account, admin: Admin, response: Response) -> Accoun
             f"""
             INSERT INTO snap_business_account ({_FIELDS}, created_by)
             VALUES (%s, %s, %s, %s, %s, %s)
-            ON CONFLICT (id) DO NOTHING RETURNING {_FIELDS}
+            ON CONFLICT DO NOTHING RETURNING {_FIELDS}
             """,
             (
                 account.id,

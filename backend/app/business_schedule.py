@@ -18,7 +18,7 @@ Cadence = Literal["weekly", "monthly", "quarterly", "yearly"]
 Decision = Literal["record", "skip"]
 _INPUT = (
     "id, currency, amount_minor, description, expense_category, custom_category, "
-    "cadence, first_on, automatic"
+    "cadence, first_on, automatic, account_id"
 )
 _FIELDS = _INPUT + ", next_on, paused, archived"
 
@@ -28,6 +28,7 @@ class ScheduleSettings(ExpenseClassification):
     amount_minor: PositiveMinor
     description: str = Field(min_length=1, max_length=160)
     automatic: bool = False
+    account_id: UUID | None = None
 
 
 class ExpenseSchedule(ScheduleSettings):
@@ -42,8 +43,12 @@ class ScheduleView(ExpenseSchedule):
     archived: bool
 
 
+class ListedSchedule(ScheduleView):
+    account_name: str | None = None
+
+
 class SchedulePage(BaseModel):
-    items: list[ScheduleView]
+    items: list[ListedSchedule]
     has_more: bool
     business_reminders: BusinessReminderDates | None = None
 
@@ -99,6 +104,19 @@ def schedule_view(row) -> ScheduleView:
     return ScheduleView(**dict(zip(_FIELDS.split(", "), row, strict=True)))
 
 
+def validate_account(db, account_id: UUID | None, currency: str, admin: UUID) -> None:
+    if account_id is None:
+        return
+    row = db.execute(
+        "SELECT currency FROM snap_business_account WHERE id = %s AND created_by = %s",
+        (account_id, admin),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(404, "Business account not found")
+    if row[0] != currency:
+        raise HTTPException(422, "Schedule currency must match the business account")
+
+
 @router.get("", response_model_exclude_none=True)
 def list_schedules(
     _admin: Admin, response: Response, offset: int = 0, reminders_on: date | None = None
@@ -115,7 +133,9 @@ def list_schedules(
         db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
         rows = db.execute(
             f"""
-            SELECT {_FIELDS} FROM snap_business_expense_schedule
+            SELECT {_FIELDS},
+                (SELECT a.name FROM snap_business_account a WHERE a.id = s.account_id)
+            FROM snap_business_expense_schedule s
             ORDER BY archived, paused, next_on, id LIMIT 51 OFFSET %s
             """,
             (offset,),
@@ -126,7 +146,10 @@ def list_schedules(
             else None
         )
     return SchedulePage(
-        items=[schedule_view(row) for row in rows[:50]],
+        items=[
+            ListedSchedule(**schedule_view(row[:-1]).model_dump(), account_name=row[-1])
+            for row in rows[:50]
+        ],
         has_more=len(rows) > 50,
         business_reminders=reminders,
     )
@@ -137,13 +160,14 @@ def create_schedule(schedule: ExpenseSchedule, admin: Admin) -> ScheduleView:
     fields = schedule.model_dump()
     values = tuple(fields[name] for name in _INPUT.split(", "))
     with psycopg.connect(connect_timeout=3) as db:
+        validate_account(db, schedule.account_id, schedule.currency, admin)
         row = db.execute(
             f"""
-            INSERT INTO snap_business_expense_schedule ({_INPUT}, next_on)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            INSERT INTO snap_business_expense_schedule ({_INPUT}, next_on, account_owner_id)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (id) DO NOTHING RETURNING {_FIELDS}
             """,
-            (*values, schedule.first_on),
+            (*values, schedule.first_on, admin if schedule.account_id else None),
         ).fetchone()
         if row is not None:
             audit(
@@ -178,6 +202,9 @@ def edit_schedule(
         if row is None:
             raise HTTPException(404, "Active schedule not found")
         previous = schedule_view(row)
+        if "account_id" not in settings.model_fields_set:
+            settings = settings.model_copy(update={"account_id": previous.account_id})
+        validate_account(db, settings.account_id, settings.currency, admin)
         names = set(ScheduleSettings.model_fields)
         if previous.model_dump(include=names) == settings.model_dump():
             return previous
@@ -185,7 +212,7 @@ def edit_schedule(
             f"""
             UPDATE snap_business_expense_schedule
             SET currency = %s, amount_minor = %s, description = %s, automatic = %s,
-                expense_category = %s, custom_category = %s
+                expense_category = %s, custom_category = %s, account_id = %s, account_owner_id = %s
             WHERE id = %s RETURNING {_FIELDS}
             """,
             (
@@ -195,6 +222,8 @@ def edit_schedule(
                 settings.automatic,
                 settings.expense_category,
                 settings.custom_category,
+                settings.account_id,
+                admin if settings.account_id else None,
                 schedule_id,
             ),
         ).fetchone()
@@ -231,13 +260,18 @@ def apply_occurrence(
     due = schedule.next_on
     entry_id = None
     if action == "record":
+        if schedule.account_id is not None:
+            db.execute(
+                "SELECT id FROM snap_business_account WHERE id = %s FOR UPDATE",
+                (schedule.account_id,),
+            ).fetchone()
         entry_id = uuid4()
         db.execute(
             """
             INSERT INTO snap_business_entry
                 (id, kind, currency, amount_minor, booked_on, description,
-                 expense_category, custom_category, created_by)
-            VALUES (%s, 'expense', %s, %s, %s, %s, %s, %s, %s)
+                 expense_category, custom_category, created_by, account_id)
+            VALUES (%s, 'expense', %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 entry_id,
@@ -248,6 +282,7 @@ def apply_occurrence(
                 schedule.expense_category,
                 schedule.custom_category,
                 admin,
+                schedule.account_id,
             ),
         )
     db.execute(
@@ -307,16 +342,34 @@ def decide_occurrence(
 
 
 def run_scheduled_expenses(db, today: date, admin: UUID) -> int:
+    candidates = db.execute(
+        """
+        SELECT id, account_id FROM snap_business_expense_schedule
+        WHERE automatic AND NOT paused AND NOT archived AND next_on <= %s
+        ORDER BY next_on, id LIMIT 50 FOR UPDATE SKIP LOCKED
+        """,
+        (today,),
+    ).fetchall()
+    if not candidates:
+        return 0
+    schedule_ids = [row[0] for row in candidates]
+    account_ids = sorted({row[1] for row in candidates if row[1] is not None})
+    if account_ids:
+        # Match the transfer lock order across every account in this batch.
+        db.execute(
+            "SELECT id FROM snap_business_account WHERE id = ANY(%s) ORDER BY id FOR UPDATE",
+            (account_ids,),
+        ).fetchall()
     recorded = 0
     # Keep a bounded batch so a long offline period cannot monopolize the API.
     for _ in range(50):
         row = db.execute(
             f"""
             SELECT {_FIELDS} FROM snap_business_expense_schedule
-            WHERE automatic AND NOT paused AND NOT archived AND next_on <= %s
-            ORDER BY next_on, id LIMIT 1 FOR UPDATE SKIP LOCKED
+            WHERE id = ANY(%s) AND next_on <= %s
+            ORDER BY next_on, id LIMIT 1
             """,
-            (today,),
+            (schedule_ids, today),
         ).fetchone()
         if row is None:
             break

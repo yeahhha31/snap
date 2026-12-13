@@ -663,34 +663,9 @@ class _BusinessEntryDialogState extends State<_BusinessEntryDialog> {
       _failed = false;
     });
     try {
-      final result = await widget.request('business/accounts');
-      if (!mounted) return;
-      final accounts = (result['items'] as List).cast<Map<String, dynamic>>();
-      final selected = await showDialog<String>(
-        context: context,
-        builder: (context) {
-          final text = AppLocalizations.of(context)!;
-          return SimpleDialog(
-            title: Text(text.businessAccounts),
-            children: [
-              SimpleDialogOption(
-                onPressed: () => Navigator.pop(context, ''),
-                child: Text(text.businessWithoutAccount),
-              ),
-              for (final account in accounts)
-                SimpleDialogOption(
-                  onPressed: () =>
-                      Navigator.pop(context, account['id'] as String),
-                  child: Text("${account['name']} · ${account['currency']}"),
-                ),
-            ],
-          );
-        },
-      );
+      final selected = await chooseBusinessAccount(context, widget.request);
       if (!mounted || selected == null) return;
-      _account = selected.isEmpty
-          ? null
-          : accounts.firstWhere((account) => account['id'] == selected);
+      _account = selected.isEmpty ? null : selected;
       if (_account case final account?) {
         final currency = account['currency'] as String;
         if (_currencyCode != currency) _amount.clear();
