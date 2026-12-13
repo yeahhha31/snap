@@ -1,5 +1,5 @@
 from typing import Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import psycopg
 from fastapi import APIRouter, HTTPException, Response
@@ -21,7 +21,9 @@ _BALANCE = """
     + COALESCE((SELECT sum(amount_minor) FROM snap_business_payout_receipt
                 WHERE account_id = a.id), 0)
 """
-_TRANSFER_FIELDS = "id, source_id, destination_id, amount_minor, received_minor"
+_TRANSFER_FIELDS = (
+    "id, source_id, destination_id, amount_minor, received_minor, fee_minor"
+)
 
 
 class Account(BaseModel):
@@ -50,6 +52,7 @@ class Transfer(BaseModel):
     destination_id: UUID
     amount_minor: PositiveMinor
     received_minor: PositiveMinor
+    fee_minor: int = Field(default=0, strict=True, ge=0, le=10**15)
 
     @model_validator(mode="after")
     def distinct_accounts(self):
@@ -128,7 +131,7 @@ def existing_transfer(db, transfer: Transfer, admin: UUID) -> Transfer | None:
     return existing
 
 
-@router.post("/transfers", status_code=201)
+@router.post("/transfers", status_code=201, response_model_exclude_defaults=True)
 def record_transfer(transfer: Transfer, admin: Admin, response: Response) -> Transfer:
     response.headers["Cache-Control"] = "no-store"
     with psycopg.connect(connect_timeout=3) as db:
@@ -157,12 +160,12 @@ def record_transfer(transfer: Transfer, admin: Admin, response: Response) -> Tra
             f"SELECT {_BALANCE} FROM snap_business_account a WHERE id = %s",
             (transfer.source_id,),
         ).fetchone()[0]
-        if available < transfer.amount_minor:
+        if available < transfer.amount_minor + transfer.fee_minor:
             raise HTTPException(409, "Insufficient business account balance")
         inserted = db.execute(
             f"""
             INSERT INTO snap_business_transfer ({_TRANSFER_FIELDS}, created_by)
-            VALUES (%s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (id) DO NOTHING RETURNING id
             """,
             (
@@ -171,6 +174,7 @@ def record_transfer(transfer: Transfer, admin: Admin, response: Response) -> Tra
                 transfer.destination_id,
                 transfer.amount_minor,
                 transfer.received_minor,
+                transfer.fee_minor,
                 admin,
             ),
         ).fetchone()
@@ -178,11 +182,34 @@ def record_transfer(transfer: Transfer, admin: Admin, response: Response) -> Tra
             existing_transfer(db, transfer, admin)
             response.status_code = 200
         else:
+            fee_entry_id = None
+            if transfer.fee_minor:
+                fee_entry_id = uuid4()
+                db.execute(
+                    """
+                    INSERT INTO snap_business_entry
+                        (id, kind, currency, amount_minor, booked_on, description,
+                         expense_category, created_by, account_id, transfer_fee_id)
+                    VALUES (%s, 'expense', %s, %s, CURRENT_DATE, 'Bank transfer fee',
+                            'bank_fees', %s, %s, %s)
+                    """,
+                    (
+                        fee_entry_id,
+                        accounts[transfer.source_id],
+                        transfer.fee_minor,
+                        admin,
+                        transfer.source_id,
+                        transfer.id,
+                    ),
+                )
             audit(
                 db,
                 admin,
                 "business.transfer.record",
                 transfer.id,
-                {"exchange": not same_currency},
+                {
+                    "exchange": not same_currency,
+                    **({"fee_entry_id": str(fee_entry_id)} if fee_entry_id else {}),
+                },
             )
         return transfer

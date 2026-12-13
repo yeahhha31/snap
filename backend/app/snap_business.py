@@ -119,6 +119,7 @@ def read_payout_totals(db, since: date, through: date) -> list[PayoutTotals]:
 
 class BusinessOverviewEntry(BusinessEntry):
     account_name: str | None = None
+    transfer_fee_id: UUID | None = None
 
 
 class BusinessOverview(BaseModel):
@@ -189,7 +190,8 @@ def business_overview(
         entries = db.execute(
             f"""
             SELECT {_FIELDS},
-                (SELECT a.name FROM snap_business_account a WHERE a.id = e.account_id)
+                (SELECT a.name FROM snap_business_account a WHERE a.id = e.account_id),
+                e.transfer_fee_id
             FROM snap_business_entry e
             WHERE voided_at IS NULL AND booked_on BETWEEN %s AND %s {entry_filter}
             ORDER BY booked_on DESC, created_at DESC, id DESC
@@ -218,7 +220,9 @@ def business_overview(
     return BusinessOverview(
         items=[
             BusinessOverviewEntry(
-                **entry_row(row[:-1]).model_dump(), account_name=row[-1]
+                **entry_row(row[:-2]).model_dump(),
+                account_name=row[-2],
+                transfer_fee_id=row[-1],
             )
             for row in entries[:_PAGE_SIZE]
         ],

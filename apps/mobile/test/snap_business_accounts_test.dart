@@ -102,7 +102,7 @@ void main() {
               'kind': 'bank',
               'currency': 'EUR',
               'opening_minor': 3000,
-              'balance_minor': transferred ? '1766' : '3000',
+              'balance_minor': transferred ? '1716' : '3000',
             },
             {
               'id': 'yen',
@@ -145,6 +145,13 @@ void main() {
       find.widgetWithText(TextFormField, 'Amount received · JPY'),
       '2000',
     );
+    final fee = find.widgetWithText(TextFormField, 'Bank fees · EUR');
+    await tester.enterText(fee, '18,00');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+    expect(find.text('Insufficient balance'), findsOneWidget);
+    await tester.enterText(fee, '0,50');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(
@@ -159,7 +166,8 @@ void main() {
     expect(sent.last, containsPair('destination_id', 'yen'));
     expect(sent.last, containsPair('amount_minor', 1234));
     expect(sent.last, containsPair('received_minor', 2000));
-    expect(find.text('17.66 EUR'), findsOneWidget);
+    expect(sent.last, containsPair('fee_minor', 50));
+    expect(find.text('17.16 EUR'), findsOneWidget);
     expect(find.text('2,500 JPY'), findsOneWidget);
   });
 }

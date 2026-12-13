@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'auth_client.dart';
+import 'business_expense_category.dart';
 import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
 import 'snap_business_payouts.dart';
@@ -310,6 +311,7 @@ class _BusinessTransferState extends State<_BusinessTransfer> {
   final _form = GlobalKey<FormState>();
   final _amount = TextEditingController();
   final _received = TextEditingController();
+  final _fee = TextEditingController();
   late String _source = widget.accounts.first['id'] as String;
   late String _destination = widget.accounts[1]['id'] as String;
   String _id = newLedgerId();
@@ -322,22 +324,28 @@ class _BusinessTransferState extends State<_BusinessTransfer> {
 
   String _currency(String id) => _account(id)['currency'] as String;
 
+  int? get _feeMinor =>
+      _fee.text.trim().isEmpty ? 0 : minorUnits(_fee.text, _currency(_source));
+
   bool get _exchange => _currency(_source) != _currency(_destination);
 
   @override
   void dispose() {
     _amount.dispose();
     _received.dispose();
+    _fee.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     if (_saving || !_form.currentState!.validate()) return;
     final amount = minorUnits(_amount.text, _currency(_source))!;
+    final fee = _feeMinor!;
     final details = <String, Object>{
       'source_id': _source,
       'destination_id': _destination,
       'amount_minor': amount,
+      'fee_minor': fee,
       'received_minor': _exchange
           ? minorUnits(_received.text, _currency(_destination))!
           : amount,
@@ -387,7 +395,7 @@ class _BusinessTransferState extends State<_BusinessTransfer> {
     }) {
       final amount = minorUnits(value ?? '', currency);
       if (amount == null || amount <= 0) return text.authInvalid;
-      if (checkBalance && BigInt.from(amount) > available) {
+      if (checkBalance && BigInt.from(amount + (_feeMinor ?? 0)) > available) {
         return text.businessTransferInsufficient;
       }
       return null;
@@ -425,7 +433,10 @@ class _BusinessTransferState extends State<_BusinessTransfer> {
           mainAxisSize: MainAxisSize.min,
           children: [
             accountField(text.businessTransferSource, _source, (id) {
-              if (_currency(id) != _currency(_source)) _amount.clear();
+              if (_currency(id) != _currency(_source)) {
+                _amount.clear();
+                _fee.clear();
+              }
               _source = id;
             }),
             accountField(text.financeDestination, _destination, (id) {
@@ -460,6 +471,18 @@ class _BusinessTransferState extends State<_BusinessTransfer> {
                 validator: (value) =>
                     validateAmount(value, _currency(_destination)),
               ),
+            TextFormField(
+              controller: _fee,
+              enabled: !_saving,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText:
+                    '${businessCategoryLabel(text, 'bank_fees', null)} · ${_currency(_source)}',
+              ),
+              validator: (_) => (_feeMinor ?? -1) < 0 ? text.authInvalid : null,
+            ),
             if (_failed) Text(text.financeSaveFailed),
           ],
         ),

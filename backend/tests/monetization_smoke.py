@@ -28,6 +28,7 @@ if (project, api) not in {
     ("snap-plus-check-attachments", "http://127.0.0.1:18088"),
     ("snap-plus-check-accounts", "http://127.0.0.1:18089"),
     ("snap-plus-check-payout-accounts", "http://127.0.0.1:18090"),
+    ("snap-plus-check-transfer-fees", "http://127.0.0.1:18091"),
 }:
     raise SystemExit(
         "Use an isolated Snap Plus test project on its assigned loopback port."
@@ -887,6 +888,91 @@ if project == "snap-plus-check-accounts":
     )
     assert "account_id" not in updated
     assert euro_balance() == "1780"
+
+
+if project == "snap-plus-check-transfer-fees":
+    accounts_url = business_api + "/accounts"
+    transfer_url = accounts_url + "/transfers"
+    source = {
+        "id": str(uuid4()),
+        "name": "Fee source",
+        "kind": "bank",
+        "currency": "USD",
+        "opening_minor": 1500,
+    }
+    destination = {
+        **source,
+        "id": str(uuid4()),
+        "name": "Fee destination",
+        "opening_minor": 0,
+    }
+    for account in (source, destination):
+        assert call(accounts_url, who, admin=admin, body=account, status=201) == account
+    transfer = {
+        "id": str(uuid4()),
+        "source_id": source["id"],
+        "destination_id": destination["id"],
+        "amount_minor": 1000,
+        "received_minor": 1000,
+        "fee_minor": 125,
+    }
+    call(transfer_url, who, admin=admin, body={**transfer, "fee_minor": -1}, status=422)
+    call(
+        transfer_url, who, admin=admin, body={**transfer, "fee_minor": 501}, status=409
+    )
+    report_url = business_api + "/overview"
+    before_fee = call(report_url, who, admin=admin, body=business_window)
+
+    def send_transfer(_):
+        return call(transfer_url, who, admin=admin, body=transfer, status=(200, 201))
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert list(pool.map(send_transfer, range(2))) == [transfer, transfer]
+    call(
+        transfer_url, who, admin=admin, body={**transfer, "fee_minor": 126}, status=409
+    )
+    report = call(report_url, who, admin=admin, body=business_window)
+    fees = [
+        row for row in report["items"] if row.get("transfer_fee_id") == transfer["id"]
+    ]
+    assert len(fees) == 1
+    fee = fees[0]
+    assert (
+        fee["kind"],
+        fee["expense_category"],
+        fee["account_id"],
+        fee["amount_minor"],
+    ) == (
+        "expense",
+        "bank_fees",
+        source["id"],
+        125,
+    )
+    assert (
+        business_total(report, "USD", "expenses")
+        == business_total(before_fee, "USD", "expenses") + 125
+    )
+    assert business_total(report, "USD", "revenue") == business_total(
+        before_fee, "USD", "revenue"
+    )
+
+    def fee_balances():
+        return {
+            row["id"]: row["balance_minor"]
+            for row in call(accounts_url, who, admin=admin)["items"]
+        }
+
+    assert fee_balances() == {source["id"]: "375", destination["id"]: "1000"}
+    call(
+        f"{business_api}/entries/{fee['id']}",
+        who,
+        admin=admin,
+        method="DELETE",
+        status=204,
+    )
+    assert call(transfer_url, who, admin=admin, body=transfer) == transfer
+    assert fee_balances() == {source["id"]: "500", destination["id"]: "1000"}
+    assert call(report_url, who, admin=admin, body=business_window) == before_fee
 
 
 paid_id = str(uuid4())

@@ -369,7 +369,11 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
             for (final row in rows)
               Card(
                 child: ListTile(
-                  title: Text(row['description'] as String),
+                  title: Text(
+                    row['transfer_fee_id'] != null
+                        ? businessCategoryLabel(text, 'bank_fees', null)
+                        : row['description'] as String,
+                  ),
                   subtitle: Text(
                     [
                       _BusinessKind.values
