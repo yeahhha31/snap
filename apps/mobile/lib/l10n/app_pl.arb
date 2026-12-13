@@ -504,5 +504,14 @@
   "businessScheduleAttention": "Harmonogramy z wydatkami do zapisania: {count}",
   "businessCadenceLabel": "{cadence, select, weekly {Co tydzień} monthly {Co miesiąc} quarterly {Co kwartał} yearly {Co rok} other {—}}",
   "businessExpenseReminder": "Cykliczne wydatki firmy",
-  "businessPayoutReminder": "Opóźnione wypłaty firmy"
+  "businessPayoutReminder": "Opóźnione wypłaty firmy",
+  "businessAttachments": "Paragony i dokumenty",
+  "businessAttachmentAdd": "Dołącz plik",
+  "businessAttachmentDownload": "Zapisz plik",
+  "businessAttachmentRemove": "Usuń załącznik",
+  "businessAttachmentEmpty": "Brak załączników",
+  "businessAttachmentLimits": "Do 10 plików PDF, JPEG lub PNG, każdy do 5 MB.",
+  "businessAttachmentTooLarge": "Plik przekracza 5 MB.",
+  "businessAttachmentInvalid": "Wybierz prawidłowy plik PDF, JPEG lub PNG z dozwoloną nazwą.",
+  "businessAttachmentRetry": "Spróbuj ponownie"
 }

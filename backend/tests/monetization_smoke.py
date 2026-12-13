@@ -25,6 +25,7 @@ if (project, api) not in {
     ("snap-plus-check-expenses", "http://127.0.0.1:18085"),
     ("snap-plus-check-schedule", "http://127.0.0.1:18086"),
     ("snap-plus-check-reminders", "http://127.0.0.1:18087"),
+    ("snap-plus-check-attachments", "http://127.0.0.1:18088"),
 }:
     raise SystemExit(
         "Use an isolated Snap Plus test project on its assigned loopback port."
@@ -50,7 +51,8 @@ def call(url, token=None, *, status=200, method=None, body=None, admin=None):
     except HTTPError as error:
         result = error.code
         text = error.read()
-    assert result == status, (url, status, result)
+    expected = status if isinstance(status, tuple) else (status,)
+    assert result in expected, (url, status, result)
     return json.loads(text) if text else None
 
 
@@ -262,7 +264,107 @@ assert {
     "count": 1,
 } in filtered["expense_categories"]
 delete_path = f"{business_api}/entries/{project_expense['id']}"
+
+
+def check_expense_attachments():
+    attachments = delete_path + "/attachments"
+    attachment_id = str(uuid4())
+    attachment_path = f"{attachments}/{attachment_id}"
+    document = {"filename": "Чек.pdf", "data": base64.b64encode(b"%PDF-1.7\n").decode()}
+    call(attachments, who, status=403)
+    call(attachments, target, admin=admin, status=403)
+    assert call(attachments, who, admin=admin) == {"items": []}
+    revenue_path = (
+        f"{business_api}/entries/{business_rows[0]['id']}/attachments/{attachment_id}"
+    )
+    call(revenue_path, who, admin=admin, method="PUT", body=document, status=404)
+    other_expense = next(row for row in business_rows if row["currency"] == "EUR")
+    other_path = (
+        f"{business_api}/entries/{other_expense['id']}/attachments/{attachment_id}"
+    )
+    saved = call(
+        attachment_path, who, admin=admin, method="PUT", body=document, status=201
+    )
+    assert saved == {
+        "id": attachment_id,
+        "filename": document["filename"],
+        "content_type": "application/pdf",
+        "size": len(base64.b64decode(document["data"])),
+    }
+    assert call(attachment_path, who, admin=admin, method="PUT", body=document) == saved
+    call(
+        attachment_path,
+        who,
+        admin=admin,
+        method="PUT",
+        body={**document, "filename": "renamed.pdf"},
+        status=409,
+    )
+    call(
+        f"{attachments}/{uuid4()}",
+        who,
+        admin=admin,
+        method="PUT",
+        body={**document, "filename": "wrong.png"},
+        status=415,
+    )
+    assert call(attachments, who, admin=admin) == {"items": [saved]}
+    assert call(attachment_path, who, admin=admin) == {
+        **saved,
+        "data": document["data"],
+    }
+    call(attachment_path, target, admin=admin, status=403)
+    call(other_path, who, admin=admin, status=404)
+    call(other_path, who, admin=admin, method="DELETE", status=204)
+    assert call(attachment_path, who, admin=admin) == {
+        **saved,
+        "data": document["data"],
+    }
+    for _ in range(8):
+        call(
+            f"{attachments}/{uuid4()}",
+            who,
+            admin=admin,
+            method="PUT",
+            body=document,
+            status=201,
+        )
+
+    def fill_last_attachment(_):
+        return call(
+            f"{attachments}/{uuid4()}",
+            who,
+            admin=admin,
+            method="PUT",
+            body=document,
+            status=(201, 409),
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(fill_last_attachment, range(2)))
+    assert sum("id" in result for result in results) == 1
+    assert (
+        sum(result.get("detail") == "Attachment limit reached" for result in results)
+        == 1
+    )
+    assert len(call(attachments, who, admin=admin)["items"]) == 10
+    call(attachment_path, who, admin=admin, method="DELETE", status=204)
+    call(attachment_path, who, admin=admin, method="DELETE", status=204)
+    call(attachment_path, who, admin=admin, status=404)
+    assert len(call(attachments, who, admin=admin)["items"]) == 9
+    call(attachment_path, who, admin=admin, method="PUT", body=document, status=409)
+    fresh_path = f"{attachments}/{uuid4()}"
+    call(fresh_path, who, admin=admin, method="PUT", body=document, status=201)
+    return attachments, fresh_path, document
+
+
+if project == "snap-plus-check-attachments":
+    attachments, attachment_path, document = check_expense_attachments()
 call(delete_path, who, admin=admin, method="DELETE", status=204)
+if project == "snap-plus-check-attachments":
+    call(attachments, who, admin=admin, status=404)
+    call(attachment_path, who, admin=admin, status=404)
+    call(attachment_path, who, admin=admin, method="PUT", body=document, status=404)
 call(delete_path, who, admin=admin, method="DELETE", status=204)
 call(business_api + "/entries", who, admin=admin, body=project_expense, status=409)
 for row in business_rows:

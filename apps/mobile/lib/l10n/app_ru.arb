@@ -504,5 +504,14 @@
   "businessScheduleAttention": "Расписаний с расходом к записи: {count}",
   "businessCadenceLabel": "{cadence, select, weekly {Раз в неделю} monthly {Раз в месяц} quarterly {Раз в квартал} yearly {Раз в год} other {—}}",
   "businessExpenseReminder": "Регулярные расходы бизнеса",
-  "businessPayoutReminder": "Задержанные выплаты бизнеса"
+  "businessPayoutReminder": "Задержанные выплаты бизнеса",
+  "businessAttachments": "Чеки и документы",
+  "businessAttachmentAdd": "Прикрепить файл",
+  "businessAttachmentDownload": "Сохранить файл",
+  "businessAttachmentRemove": "Удалить вложение",
+  "businessAttachmentEmpty": "Вложений пока нет",
+  "businessAttachmentLimits": "До 10 файлов PDF, JPEG или PNG, каждый до 5 МБ.",
+  "businessAttachmentTooLarge": "Размер файла превышает 5 МБ.",
+  "businessAttachmentInvalid": "Выберите корректный PDF, JPEG или PNG с допустимым именем файла.",
+  "businessAttachmentRetry": "Повторить"
 }

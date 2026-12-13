@@ -6,6 +6,7 @@ import 'auth_client.dart';
 import 'business_expense_category.dart';
 import 'finance_page.dart';
 import 'l10n/app_localizations.dart';
+import 'snap_business_attachments.dart';
 import 'snap_business_payouts.dart';
 import 'snap_business_schedule.dart';
 import 'theme.dart';
@@ -164,6 +165,18 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
       );
       if (mounted) await _read(0);
     });
+  }
+
+  Future<void> _showAttachments(Map<String, dynamic> row) async {
+    final expired = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => BusinessAttachmentsDialog(
+        entryId: row['id'] as String,
+        request: widget.request,
+      ),
+    );
+    if (mounted && expired == true) widget.onAccessExpired();
   }
 
   Future<void> _void(Map<String, dynamic> row, AppLocalizations text) async {
@@ -366,6 +379,8 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
                           onSelected: (action) {
                             if (action == 'category') {
                               _editCategory(row);
+                            } else if (action == 'attachments') {
+                              _showAttachments(row);
                             } else {
                               _void(row, text);
                             }
@@ -374,6 +389,10 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
                             PopupMenuItem(
                               value: 'category',
                               child: Text(text.businessCategoryEdit),
+                            ),
+                            PopupMenuItem(
+                              value: 'attachments',
+                              child: Text(text.businessAttachments),
                             ),
                             PopupMenuItem(
                               value: 'void',

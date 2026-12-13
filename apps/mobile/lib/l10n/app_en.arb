@@ -678,5 +678,14 @@
     }
   },
   "businessExpenseReminder": "Recurring business expenses",
-  "businessPayoutReminder": "Overdue business payouts"
+  "businessPayoutReminder": "Overdue business payouts",
+  "businessAttachments": "Receipts and documents",
+  "businessAttachmentAdd": "Attach file",
+  "businessAttachmentDownload": "Save file",
+  "businessAttachmentRemove": "Remove attachment",
+  "businessAttachmentEmpty": "No attachments yet",
+  "businessAttachmentLimits": "Up to 10 files. PDF, JPEG or PNG, up to 5 MB each.",
+  "businessAttachmentTooLarge": "The file exceeds 5 MB.",
+  "businessAttachmentInvalid": "Choose a valid PDF, JPEG or PNG with a supported file name.",
+  "businessAttachmentRetry": "Retry"
 }

@@ -28,3 +28,13 @@ docker run --rm snap-backend-ci
 ```sh
 python3 backend/tests/auth_smoke.py http://127.0.0.1:8000 http://127.0.0.1:8025
 ```
+
+## Хранилище чеков Snap Business
+
+При локальной разработке добавьте файл Compose с приватным сервисом SeaweedFS. Сервис автоматически создаёт тестовый бакет без публикации портов на хосте.
+
+```sh
+docker compose -f compose.yaml -f compose.attachments.yaml up --build -d
+```
+
+В развёртывании используйте отдельный приватный бакет. Задайте `SNAP_ATTACHMENTS_S3_BUCKET`, `AWS_DEFAULT_REGION` и настройте учётные данные AWS SDK. Для стороннего S3-совместимого сервиса укажите `SNAP_ATTACHMENTS_S3_ENDPOINT` с адресом HTTPS. Роли приложения нужны только `GetObject`, `PutObject` и `DeleteObject` для префикса `business-expenses/`. При сбое между записью объекта и фиксацией транзакции возможен объект без записи в журнале. Для сверки используйте ключ объекта и метаданные из PostgreSQL. При восстановлении сохраняйте соответствие резервных копий БД и бакета.

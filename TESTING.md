@@ -15,3 +15,13 @@
 Тест подсветки проверяет пиксели внутри и снаружи скруглённых углов нижней панели при наведении и нажатии на крайние вкладки. Тест быстрого ввода проверяет круглые кнопки, одиночные подписи и открытие формы по нажатию на подпись.
 
 Тест синхронизации запускает два отдельных зашифрованных журнала и дополнительно может проверить их через локальный Snap Cloud. Для HTTP-варианта задайте `SNAP_SYNC_TEST_URL`, `SNAP_SYNC_TEST_EMAIL` и `SNAP_SYNC_TEST_PASSWORD` для нового синтетического аккаунта с пустым облачным журналом и запустите `flutter test --no-pub test/device_sync_test.dart`.
+
+Проверки вложений покрывают форматы, сигнатуры, имена и лимит размера. Flutter-тест проходит через меню расхода, повторяет загрузку с тем же UUID после сбоя, сохраняет файл и удаляет его. Интеграционный сценарий `backend/tests/monetization_smoke.py` проверяет доступ Owner, повтор запросов, привязку файла к расходу, аннулирование и параллельные загрузки у границы лимита на тестовой PostgreSQL и приватном S3-совместимом сервисе.
+
+```sh
+SNAP_API_PORT=18088 SNAP_MAIL_PORT=18098 \
+  SNAP_OWNER_TOTP_SECRET=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ \
+  docker compose -f compose.yaml -f compose.attachments.yaml -p snap-plus-check-attachments up --build -d
+python3 backend/tests/monetization_smoke.py \
+  http://127.0.0.1:18088 http://127.0.0.1:18098 snap-plus-check-attachments
+```

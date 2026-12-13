@@ -1,0 +1,24 @@
+# Optional local S3-compatible service for Snap Business development.
+services:
+  business-objects:
+    image: chrislusf/seaweedfs:4.55
+    command: ["mini", "-dir=/data"]
+    environment:
+      AWS_ACCESS_KEY_ID: snap-local-attachments
+      AWS_SECRET_ACCESS_KEY: snap-local-attachments-only
+      S3_BUCKET: snap-business-attachments
+    volumes:
+      - business-objects:/data
+
+  api:
+    depends_on:
+      business-objects:
+        condition: service_started
+    environment:
+      SNAP_ATTACHMENTS_S3_ENDPOINT: http://business-objects:8333
+      SNAP_ATTACHMENTS_S3_BUCKET: snap-business-attachments
+      AWS_ACCESS_KEY_ID: snap-local-attachments
+      AWS_SECRET_ACCESS_KEY: snap-local-attachments-only
+
+volumes:
+  business-objects:

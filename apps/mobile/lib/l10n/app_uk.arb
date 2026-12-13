@@ -504,5 +504,14 @@
   "businessScheduleAttention": "Розкладів з витратами до запису: {count}",
   "businessCadenceLabel": "{cadence, select, weekly {Щотижня} monthly {Щомісяця} quarterly {Щокварталу} yearly {Щороку} other {—}}",
   "businessExpenseReminder": "Регулярні витрати бізнесу",
-  "businessPayoutReminder": "Прострочені виплати бізнесу"
+  "businessPayoutReminder": "Прострочені виплати бізнесу",
+  "businessAttachments": "Чеки й документи",
+  "businessAttachmentAdd": "Прикріпити файл",
+  "businessAttachmentDownload": "Зберегти файл",
+  "businessAttachmentRemove": "Видалити вкладення",
+  "businessAttachmentEmpty": "Вкладень поки немає",
+  "businessAttachmentLimits": "До 10 файлів PDF, JPEG або PNG, кожен до 5 МБ.",
+  "businessAttachmentTooLarge": "Розмір файлу перевищує 5 МБ.",
+  "businessAttachmentInvalid": "Виберіть дійсний PDF, JPEG або PNG із припустимою назвою файлу.",
+  "businessAttachmentRetry": "Повторити"
 }
