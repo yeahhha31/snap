@@ -11,6 +11,7 @@ import 'snap_business_accounts.dart';
 import 'snap_business_attachments.dart';
 import 'snap_business_payouts.dart';
 import 'snap_business_schedule.dart';
+import 'snap_business_tax.dart';
 import 'theme.dart';
 
 enum _BusinessKind {
@@ -260,6 +261,23 @@ class _SnapBusinessPageState extends State<SnapBusinessPage> {
         title: const Text('Snap Business'),
         leading: BackButton(onPressed: widget.onBack),
         actions: [
+          IconButton(
+            tooltip: 'Snap Tax',
+            icon: const Icon(Icons.calculate_outlined),
+            onPressed: _busy
+                ? null
+                : () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (context) => SnapBusinessTax(
+                          request: widget.request,
+                          onAccessExpired: widget.onAccessExpired,
+                        ),
+                      ),
+                    );
+                    if (mounted) await _load();
+                  },
+          ),
           IconButton(
             tooltip: text.businessAccounts,
             icon: const Icon(Icons.account_balance_outlined),

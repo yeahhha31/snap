@@ -540,5 +540,21 @@
   "businessReserveEmpty": "Активних резервів немає",
   "businessReserveName": "Призначення резерву",
   "businessReserveAdd": "Зарезервувати",
-  "businessReleaseReserve": "Зняти резерв"
+  "businessReleaseReserve": "Зняти резерв",
+  "businessTaxPlanning": "Плануйте податки за власними даними. Записуйте вже здійснені оплати.",
+  "businessTaxAdd": "Додати податок",
+  "businessTaxDue": "Дата сплати",
+  "businessTaxOverdue": "Строк сплати минув",
+  "businessTaxDueSoon": "Наближається строк сплати",
+  "businessTaxEstimated": "Розрахунковий податок",
+  "businessTaxPaid": "Сплачено",
+  "businessTaxOnce": "Одноразово",
+  "businessTaxSetReserve": "Налаштувати податковий резерв",
+  "businessTaxRecordPayment": "Записати сплату податку",
+  "businessTaxNext": "Наступний період",
+  "businessTaxName": "Назва податку",
+  "businessTaxChooseAccount": "Вибрати рахунок сплати",
+  "businessTaxBase": "База розрахунку",
+  "businessTaxRate": "Ставка (%)",
+  "businessTaxReminder": "Нагадати за стільки днів (необов’язково)"
 }

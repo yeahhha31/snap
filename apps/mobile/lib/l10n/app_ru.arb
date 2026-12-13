@@ -540,5 +540,21 @@
   "businessReserveEmpty": "Активных резервов нет",
   "businessReserveName": "Назначение резерва",
   "businessReserveAdd": "Зарезервировать",
-  "businessReleaseReserve": "Снять резерв"
+  "businessReleaseReserve": "Снять резерв",
+  "businessTaxPlanning": "Планируйте налоги по своим данным. Записывайте уже совершённые оплаты.",
+  "businessTaxAdd": "Добавить налог",
+  "businessTaxDue": "Дата уплаты",
+  "businessTaxOverdue": "Срок уплаты прошёл",
+  "businessTaxDueSoon": "Приближается срок уплаты",
+  "businessTaxEstimated": "Расчётный налог",
+  "businessTaxPaid": "Уплачено",
+  "businessTaxOnce": "Разово",
+  "businessTaxSetReserve": "Настроить налоговый резерв",
+  "businessTaxRecordPayment": "Записать оплату налога",
+  "businessTaxNext": "Следующий период",
+  "businessTaxName": "Название налога",
+  "businessTaxChooseAccount": "Выбрать счёт оплаты",
+  "businessTaxBase": "База расчёта",
+  "businessTaxRate": "Ставка (%)",
+  "businessTaxReminder": "Напомнить за столько дней (необязательно)"
 }

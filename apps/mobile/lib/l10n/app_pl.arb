@@ -540,5 +540,21 @@
   "businessReserveEmpty": "Brak aktywnych rezerw",
   "businessReserveName": "Cel rezerwy",
   "businessReserveAdd": "Zarezerwuj",
-  "businessReleaseReserve": "Zwolnij rezerwę"
+  "businessReleaseReserve": "Zwolnij rezerwę",
+  "businessTaxPlanning": "Planuj podatki na podstawie własnych danych. Rejestruj dokonane płatności.",
+  "businessTaxAdd": "Dodaj zobowiązanie",
+  "businessTaxDue": "Termin płatności",
+  "businessTaxOverdue": "Płatność zaległa",
+  "businessTaxDueSoon": "Zbliża się termin płatności",
+  "businessTaxEstimated": "Szacowany podatek",
+  "businessTaxPaid": "Podatek zapłacony",
+  "businessTaxOnce": "Jednorazowo",
+  "businessTaxSetReserve": "Ustaw rezerwę podatkową",
+  "businessTaxRecordPayment": "Zapisz zapłatę podatku",
+  "businessTaxNext": "Następny okres",
+  "businessTaxName": "Nazwa podatku",
+  "businessTaxChooseAccount": "Wybierz rachunek płatności",
+  "businessTaxBase": "Podstawa obliczenia",
+  "businessTaxRate": "Stawka (%)",
+  "businessTaxReminder": "Dni do przypomnienia (opcjonalnie)"
 }

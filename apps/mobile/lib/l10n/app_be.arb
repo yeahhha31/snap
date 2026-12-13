@@ -540,5 +540,21 @@
   "businessReserveEmpty": "Актыўных рэзерваў няма",
   "businessReserveName": "Прызначэнне рэзерву",
   "businessReserveAdd": "Зарэзерваваць",
-  "businessReleaseReserve": "Зняць рэзерв"
+  "businessReleaseReserve": "Зняць рэзерв",
+  "businessTaxPlanning": "Плануйце падаткі паводле сваіх даных. Запісвайце ўжо зробленыя аплаты.",
+  "businessTaxAdd": "Дадаць падатак",
+  "businessTaxDue": "Дата выплаты",
+  "businessTaxOverdue": "Тэрмін выплаты мінуў",
+  "businessTaxDueSoon": "Набліжаецца тэрмін выплаты",
+  "businessTaxEstimated": "Разліковы падатак",
+  "businessTaxPaid": "Выплачана",
+  "businessTaxOnce": "Разава",
+  "businessTaxSetReserve": "Наладзіць падатковы рэзерв",
+  "businessTaxRecordPayment": "Запісаць выплату падатку",
+  "businessTaxNext": "Наступны перыяд",
+  "businessTaxName": "Назва падатку",
+  "businessTaxChooseAccount": "Выбраць рахунак аплаты",
+  "businessTaxBase": "База разліку",
+  "businessTaxRate": "Стаўка (%)",
+  "businessTaxReminder": "Нагадаць за столькі дзён (неабавязкова)"
 }

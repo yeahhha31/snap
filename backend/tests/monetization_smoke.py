@@ -31,6 +31,7 @@ if (project, api) not in {
     ("snap-plus-check-transfer-fees", "http://127.0.0.1:18091"),
     ("snap-plus-check-fx", "http://127.0.0.1:18092"),
     ("snap-plus-check-reserves", "http://127.0.0.1:18093"),
+    ("snap-plus-check-tax", "http://127.0.0.1:18094"),
 }:
     raise SystemExit(
         "Use an isolated Snap Plus test project on its assigned loopback port."
@@ -1230,6 +1231,111 @@ if project == "snap-plus-check-reserves":
     assert sum("id" in result for result in results) == 1
     assert source_values()[-1] == "100"
     assert call(report_url, who, admin=admin, body=business_window) == before_reserve
+
+
+if project == "snap-plus-check-tax":
+    accounts_url = business_api + "/accounts"
+    tax_url = business_api + "/tax"
+    account = {
+        "id": str(uuid4()),
+        "name": "Tax account",
+        "kind": "bank",
+        "currency": "USD",
+        "opening_minor": 10000,
+    }
+    call(accounts_url, who, admin=admin, body=account, status=201)
+    plan = {
+        "id": str(uuid4()),
+        "account_id": account["id"],
+        "name": "Synthetic tax",
+        "currency": "USD",
+        "base_minor": 10005,
+        "rate_bp": 1250,
+        "cadence": "quarterly",
+        "due_on": today,
+        "reminder_days": 3,
+    }
+    path = f"{tax_url}/{plan['id']}"
+    call(tax_url, target, admin=admin, status=403)
+    call(tax_url, who, admin=admin, body={**plan, "currency": "EUR"}, status=422)
+    before_tax = call(
+        business_api + "/overview", who, admin=admin, body=business_window
+    )
+    created = call(tax_url, who, admin=admin, body=plan, status=201)
+    assert created == {
+        **plan,
+        "estimated_minor": 1251,
+        "reserved_minor": 0,
+        "paid_minor": "0",
+    }
+    assert call(tax_url, who, admin=admin, body=plan) == created
+    call(
+        path + "/reserve",
+        who,
+        admin=admin,
+        method="PUT",
+        body={"amount_minor": 1252},
+        status=409,
+    )
+    reserved = call(
+        path + "/reserve", who, admin=admin, method="PUT", body={"amount_minor": 1000}
+    )
+    assert reserved["reserved_minor"] == 1000 and reserved["paid_minor"] == "0"
+    assert (
+        call(business_api + "/overview", who, admin=admin, body=business_window)
+        == before_tax
+    )
+
+    def tax_account_values():
+        rows = call(accounts_url, who, admin=admin)["items"]
+        row = next(item for item in rows if item["id"] == account["id"])
+        return tuple(
+            row[key] for key in ("balance_minor", "reserved_minor", "available_minor")
+        )
+
+    assert tax_account_values() == ("10000", "1000", "9000")
+    payment = {"id": str(uuid4()), "amount_minor": 400, "paid_on": today}
+
+    def pay_partial(_):
+        return call(
+            path + "/payments", who, admin=admin, body=payment, status=(200, 201)
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first_tax_payment, repeated_tax_payment = pool.map(pay_partial, range(2))
+    assert first_tax_payment == repeated_tax_payment
+    assert (first_tax_payment["paid_minor"], first_tax_payment["reserved_minor"]) == (
+        "400",
+        600,
+    )
+    assert tax_account_values() == ("9600", "600", "9000")
+    call(
+        path + "/payments",
+        who,
+        admin=admin,
+        body={**payment, "amount_minor": 401},
+        status=409,
+    )
+    last_payment = {**payment, "id": str(uuid4()), "amount_minor": 851}
+    closed = call(path + "/payments", who, admin=admin, body=last_payment, status=201)
+    assert (closed["paid_minor"], closed["reserved_minor"]) == ("1251", 0)
+    assert tax_account_values() == ("8749", "0", "8749")
+    after_tax = call(business_api + "/overview", who, admin=admin, body=business_window)
+    assert (
+        business_total(after_tax, "USD", "taxes")
+        == business_total(before_tax, "USD", "taxes") + 1251
+    )
+    assert business_total(after_tax, "USD", "expenses") == business_total(
+        before_tax, "USD", "expenses"
+    )
+    void_url = f"{business_api}/entries/{payment['id']}"
+    call(void_url, who, admin=admin, method="DELETE", status=204)
+    call(void_url, who, admin=admin, method="DELETE", status=204)
+    call(path + "/payments", who, admin=admin, body=payment, status=409)
+    assert call(tax_url, who, admin=admin)["items"] == [
+        {**plan, "estimated_minor": 1251, "reserved_minor": 400, "paid_minor": "851"}
+    ]
+    assert tax_account_values() == ("9149", "400", "8749")
 
 
 paid_id = str(uuid4())

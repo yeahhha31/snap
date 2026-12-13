@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .business_expense_category import ExpenseCategory, ExpenseClassification
 from .business_reminder_dates import BusinessReminderDates, read_business_reminder_dates
 from .business_schedule import run_scheduled_expenses, validate_schedule_day
+from .business_tax import estimate_tax, lock_tax, paid_amount
 from .ledger import PositiveMinor
 from .snap_admin import Admin, audit
 
@@ -394,14 +395,19 @@ def categorize_business_expense(
 def void_business_entry(entry_id: UUID, admin: Admin) -> None:
     with psycopg.connect(connect_timeout=3) as db:
         entry = db.execute(
-            "SELECT account_id, voided_at FROM snap_business_entry WHERE id = %s",
+            """
+            SELECT e.account_id, e.voided_at, p.tax_id, p.consumed_minor
+            FROM snap_business_entry e LEFT JOIN snap_business_tax_payment p ON p.entry_id = e.id
+            WHERE e.id = %s
+            """,
             (entry_id,),
         ).fetchone()
         if entry is None:
             raise HTTPException(404, "Business entry not found")
-        account_id, voided_at = entry
+        account_id, voided_at, tax_id, consumed = entry
         if voided_at is not None:
             return
+        tax = lock_tax(db, tax_id, admin) if tax_id is not None else None
         if account_id is not None:
             # Account assignment is immutable; use the same lock as transfers.
             db.execute(
@@ -416,4 +422,15 @@ def void_business_entry(entry_id: UUID, admin: Admin) -> None:
             (entry_id,),
         ).fetchone()
         if updated is not None:
+            if tax is not None and consumed:
+                plan, reserved = tax
+                unpaid = max(
+                    0,
+                    estimate_tax(plan.base_minor, plan.rate_bp)
+                    - paid_amount(db, plan.id),
+                )
+                db.execute(
+                    "UPDATE snap_business_tax SET reserved_minor = %s WHERE id = %s",
+                    (min(reserved + consumed, unpaid), plan.id),
+                )
             audit(db, admin, "business.void", entry_id, {"kind": updated[0]})

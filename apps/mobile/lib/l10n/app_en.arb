@@ -714,5 +714,21 @@
   "businessReserveEmpty": "No active reserves",
   "businessReserveName": "Reserve purpose",
   "businessReserveAdd": "Reserve funds",
-  "businessReleaseReserve": "Release reserve"
+  "businessReleaseReserve": "Release reserve",
+  "businessTaxPlanning": "Plan taxes using your own figures. Record payments you have already made.",
+  "businessTaxAdd": "Add tax obligation",
+  "businessTaxDue": "Due date",
+  "businessTaxOverdue": "Payment overdue",
+  "businessTaxDueSoon": "Due date approaching",
+  "businessTaxEstimated": "Estimated tax",
+  "businessTaxPaid": "Tax paid",
+  "businessTaxOnce": "One-off",
+  "businessTaxSetReserve": "Set tax reserve",
+  "businessTaxRecordPayment": "Record tax payment",
+  "businessTaxNext": "Next period",
+  "businessTaxName": "Tax name",
+  "businessTaxChooseAccount": "Choose payment account",
+  "businessTaxBase": "Calculation base",
+  "businessTaxRate": "Rate (%)",
+  "businessTaxReminder": "Reminder days before due (optional)"
 }

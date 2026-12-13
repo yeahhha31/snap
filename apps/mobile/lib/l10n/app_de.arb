@@ -540,5 +540,21 @@
   "businessReserveEmpty": "Keine aktiven Rücklagen",
   "businessReserveName": "Zweck der Rücklage",
   "businessReserveAdd": "Betrag reservieren",
-  "businessReleaseReserve": "Rücklage freigeben"
+  "businessReleaseReserve": "Rücklage freigeben",
+  "businessTaxPlanning": "Plane Steuern mit eigenen Angaben. Erfasse bereits geleistete Zahlungen.",
+  "businessTaxAdd": "Steuerpflicht hinzufügen",
+  "businessTaxDue": "Fälligkeit",
+  "businessTaxOverdue": "Zahlung überfällig",
+  "businessTaxDueSoon": "Zahlung bald fällig",
+  "businessTaxEstimated": "Geschätzte Steuer",
+  "businessTaxPaid": "Bezahlte Steuer",
+  "businessTaxOnce": "Einmalig",
+  "businessTaxSetReserve": "Steuerrücklage festlegen",
+  "businessTaxRecordPayment": "Steuerzahlung erfassen",
+  "businessTaxNext": "Nächster Zeitraum",
+  "businessTaxName": "Steuername",
+  "businessTaxChooseAccount": "Zahlungskonto auswählen",
+  "businessTaxBase": "Berechnungsgrundlage",
+  "businessTaxRate": "Satz (%)",
+  "businessTaxReminder": "Erinnerungstage vor Fälligkeit (optional)"
 }

@@ -24,6 +24,8 @@ _BALANCE = """
 _RESERVED = """
     COALESCE((SELECT sum(amount_minor) FROM snap_business_account_reserve
               WHERE account_id = a.id AND released_at IS NULL), 0)
+    + COALESCE((SELECT sum(reserved_minor) FROM snap_business_tax
+                WHERE account_id = a.id AND reserved_minor > 0), 0)
 """
 _TRANSFER_FIELDS = "id, source_id, destination_id, amount_minor, received_minor, fee_minor, carrying_minor"
 
