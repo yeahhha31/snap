@@ -436,6 +436,14 @@ class _LocalFinancesState extends State<LocalFinances> {
             )
             .toList()
           ..sort((a, b) => a.due.compareTo(b.due));
+    final hasDueIncome = incomeSources.any(
+      (source) =>
+          !source.archived &&
+          source.remind &&
+          source.due != null &&
+          !source.due!.isAfter(calendarDay(now)) &&
+          byId.containsKey(source.accountId),
+    );
     return [
       if (activeAccounts.isEmpty)
         FinanceEmptyState(
@@ -482,57 +490,69 @@ class _LocalFinancesState extends State<LocalFinances> {
             locale,
             text,
           ),
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 8,
-          children: [
-            for (final period in [
-              ActivityPeriod.week,
-              ActivityPeriod.month,
-              ActivityPeriod.year,
-            ])
-              ChoiceChip(
-                label: Text(text.analyticsPeriodLabel(period.name)),
-                selected: _period == period,
-                onSelected: (_) => setState(() => _period = period),
-                showCheckmark: false,
-                shape: const StadiumBorder(),
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        for (final currency in {...activeTotals.keys, ...cashFlow.keys}) ...[
-          Row(
-            children: [
-              Expanded(
-                child: _flow(
-                  text.historyIncome,
-                  cashFlow[currency]?.income ?? BigInt.zero,
-                  currency,
-                  true,
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final period in [
+                      ActivityPeriod.week,
+                      ActivityPeriod.month,
+                      ActivityPeriod.year,
+                    ])
+                      ChoiceChip(
+                        label: Text(text.analyticsPeriodLabel(period.name)),
+                        selected: _period == period,
+                        onSelected: (_) => setState(() => _period = period),
+                        showCheckmark: false,
+                        shape: const StadiumBorder(),
+                      ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _flow(
-                  text.historyExpenses,
-                  cashFlow[currency]?.expenses ?? BigInt.zero,
-                  currency,
-                  false,
-                ),
-              ),
-            ],
+                for (final currency in {...activeTotals.keys, ...cashFlow.keys})
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: _flow(
+                            text.historyIncome,
+                            cashFlow[currency]?.income ?? BigInt.zero,
+                            currency,
+                            true,
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: _flow(
+                            text.historyExpenses,
+                            cashFlow[currency]?.expenses ?? BigInt.zero,
+                            currency,
+                            false,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ],
+        ),
         for (final item in budgets.entries)
           Card(
-            color: const Color(0xFF151515),
+            color: theme.colorScheme.secondaryContainer,
             child: InkWell(
               onTap: widget.ledger.canUsePlus
                   ? () => _editDailyBudget(budgets.keys.toList())
                   : _openPayments,
               child: Padding(
-                padding: const EdgeInsets.all(15),
+                padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -541,12 +561,14 @@ class _LocalFinancesState extends State<LocalFinances> {
                         Expanded(
                           child: Text(
                             text.availableToday,
-                            style: const TextStyle(color: Color(0xFFB6B6B6)),
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ),
-                        const Icon(
+                        Icon(
                           Icons.north_east,
-                          color: Colors.white,
+                          color: theme.colorScheme.onSecondaryContainer,
                           size: 18,
                         ),
                       ],
@@ -558,7 +580,7 @@ class _LocalFinancesState extends State<LocalFinances> {
                         item.key,
                       ),
                       style: theme.textTheme.headlineMedium?.copyWith(
-                        color: Colors.white,
+                        color: theme.colorScheme.onSecondaryContainer,
                       ),
                     ),
                     const SizedBox(height: 9),
@@ -581,7 +603,9 @@ class _LocalFinancesState extends State<LocalFinances> {
                         if (!_hidden && item.value.free.isNegative)
                           text.budgetDeficit,
                       ].join('\n'),
-                      style: const TextStyle(color: Color(0xFFB6B6B6)),
+                      style: TextStyle(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                     if (!budgetEnds.containsKey(item.key)) ...[
                       const SizedBox(height: 10),
@@ -589,8 +613,8 @@ class _LocalFinancesState extends State<LocalFinances> {
                         value: now.day / lastDay,
                         minHeight: 4,
                         borderRadius: BorderRadius.circular(4),
-                        backgroundColor: const Color(0xFF454545),
-                        color: Colors.white,
+                        backgroundColor: theme.colorScheme.surface,
+                        color: theme.colorScheme.onSecondaryContainer,
                         semanticsLabel: text.toMonthEnd,
                       ),
                     ],
@@ -600,107 +624,8 @@ class _LocalFinancesState extends State<LocalFinances> {
             ),
           ),
       ],
-      if (accounts.isNotEmpty) ...[
-        const SizedBox(height: 16),
-        _sectionHeading(
-          text.accountList,
-          Icons.add,
-          text.financeAddAccount,
-          () => _account(),
-        ),
-        Card(
-          child: Column(
-            children: [
-              for (final row in accounts)
-                ListTile(
-                  leading: Icon(
-                    row['goal_target_minor'] != null
-                        ? Icons.savings_outlined
-                        : Icons.account_balance_wallet_outlined,
-                  ),
-                  title: Text(row['name'] as String),
-                  subtitle: row['archived'] == true
-                      ? Text(text.financeArchived)
-                      : null,
-                  trailing: Text(
-                    _money(
-                      row['balance_minor'] as int,
-                      row['currency'] as String,
-                    ),
-                  ),
-                  onTap: () => _account(
-                    entry: row,
-                    goal: row['goal_target_minor'] != null,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
-      if (incomeSources.any(
-        (source) =>
-            !source.archived &&
-            source.remind &&
-            source.due != null &&
-            !source.due!.isAfter(calendarDay(now)) &&
-            byId.containsKey(source.accountId),
-      ))
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.south_west),
-            title: Text(text.incomeAwaiting),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push<void>(
-              MaterialPageRoute(
-                builder: (_) =>
-                    IncomePage(ledger: widget.ledger, hideAmounts: _hidden),
-              ),
-            ),
-          ),
-        ),
-      if (upcoming.isNotEmpty) ...[
-        Card(
-          child: Column(
-            children: [
-              ListTile(
-                title: Text(
-                  text.overviewUpcoming,
-                  style: theme.textTheme.titleLarge,
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: _openPayments,
-              ),
-              for (final payment in upcoming.take(3))
-                ListTile(
-                  leading: Icon(switch (payment.category) {
-                    PaymentCategory.internet => Icons.wifi,
-                    PaymentCategory.mobile => Icons.smartphone_outlined,
-                    PaymentCategory.rent => Icons.home_outlined,
-                    _ => Icons.event_note_outlined,
-                  }),
-                  title: Text(payment.name),
-                  subtitle: Text(
-                    payment.waitingForFunds
-                        ? text.paymentPendingFunds
-                        : payment.due.isBefore(calendarDay(now))
-                        ? text.paymentOverdue
-                        : payment.shouldRemindOn(calendarDay(now))
-                        ? text.paymentReminderReady
-                        : DateFormat.MMMd(locale).format(payment.due),
-                  ),
-                  trailing: Text(
-                    _money(
-                      payment.amountMinor,
-                      byId[payment.accountId]!['currency'] as String,
-                    ),
-                  ),
-                  onTap: _openPayments,
-                ),
-            ],
-          ),
-        ),
-      ],
       if (goal != null) ...[
+        const SizedBox(height: 12),
         Card(
           child: InkWell(
             onTap: widget.onGoals,
@@ -725,6 +650,110 @@ class _LocalFinancesState extends State<LocalFinances> {
           ),
         ),
       ],
+      if (hasDueIncome || upcoming.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        Card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (hasDueIncome)
+                ListTile(
+                  leading: const Icon(Icons.south_west),
+                  title: Text(text.incomeAwaiting),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => IncomePage(
+                        ledger: widget.ledger,
+                        hideAmounts: _hidden,
+                      ),
+                    ),
+                  ),
+                ),
+              if (hasDueIncome && upcoming.isNotEmpty) const Divider(height: 1),
+              if (upcoming.isNotEmpty) ...[
+                ListTile(
+                  title: Text(
+                    text.overviewUpcoming,
+                    style: theme.textTheme.titleLarge,
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _openPayments,
+                ),
+                for (final payment in upcoming.take(3))
+                  ListTile(
+                    leading: Icon(switch (payment.category) {
+                      PaymentCategory.internet => Icons.wifi,
+                      PaymentCategory.mobile => Icons.smartphone_outlined,
+                      PaymentCategory.rent => Icons.home_outlined,
+                      _ => Icons.event_note_outlined,
+                    }),
+                    title: Text(payment.name),
+                    subtitle: Text(
+                      payment.waitingForFunds
+                          ? text.paymentPendingFunds
+                          : payment.due.isBefore(calendarDay(now))
+                          ? text.paymentOverdue
+                          : payment.shouldRemindOn(calendarDay(now))
+                          ? text.paymentReminderReady
+                          : DateFormat.MMMd(locale).format(payment.due),
+                    ),
+                    trailing: Text(
+                      _money(
+                        payment.amountMinor,
+                        byId[payment.accountId]!['currency'] as String,
+                      ),
+                    ),
+                    onTap: _openPayments,
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ],
+      if (accounts.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        _sectionHeading(
+          text.accountList,
+          Icons.add,
+          text.financeAddAccount,
+          () => _account(),
+        ),
+        Card(
+          child: Column(
+            children: [
+              for (final (index, row) in accounts.indexed) ...[
+                if (index > 0)
+                  const Divider(height: 1, indent: 56, endIndent: 16),
+                ListTile(
+                  leading: Icon(
+                    row['goal_target_minor'] != null
+                        ? Icons.savings_outlined
+                        : Icons.account_balance_wallet_outlined,
+                  ),
+                  title: Text(row['name'] as String),
+                  subtitle: row['archived'] == true
+                      ? Text(text.financeArchived)
+                      : null,
+                  trailing: Text(
+                    _money(
+                      row['balance_minor'] as int,
+                      row['currency'] as String,
+                    ),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  onTap: () => _account(
+                    entry: row,
+                    goal: row['goal_target_minor'] != null,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
       const SizedBox(height: 12),
       Row(
         children: [
@@ -744,7 +773,15 @@ class _LocalFinancesState extends State<LocalFinances> {
       if (operations.isEmpty && activeAccounts.isNotEmpty)
         _emptyHistory(accounts, text)
       else if (operations.isNotEmpty)
-        ..._recent(accounts, operations.take(3), now, text),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _recent(accounts, operations.take(3), now, text),
+            ),
+          ),
+        ),
     ];
   }
 
@@ -1477,35 +1514,37 @@ class _LocalFinancesState extends State<LocalFinances> {
 
   Widget _flow(String label, BigInt amount, String currency, bool income) {
     final theme = Theme.of(context);
-    return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Icon(
               income ? Icons.south_west : Icons.north_east,
               size: 16,
-              color: income ? snapPositive(theme.brightness) : null,
+              color: income
+                  ? snapPositive(theme.brightness)
+                  : theme.colorScheme.onSurfaceVariant,
             ),
-            const SizedBox(height: 10),
             Text(
               label,
               style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
             ),
-            const SizedBox(height: 6),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                _exactMoney(amount, currency),
-                style: theme.textTheme.titleLarge,
-              ),
-            ),
           ],
         ),
-      ),
+        const SizedBox(height: 6),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            _exactMoney(amount, currency),
+            style: theme.textTheme.titleLarge,
+          ),
+        ),
+      ],
     );
   }
 
