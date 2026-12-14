@@ -438,20 +438,53 @@ class _FinanceNavigation extends StatelessWidget {
                   children: [
                     for (final (index, item) in items.indexed)
                       Expanded(
+                        flex: index == 2 ? 5 : 4,
                         child: index == 2
-                            ? Center(
-                                heightFactor: 1,
-                                child: IconButton.filled(
+                            ? Semantics(
+                                button: true,
+                                child: InkWell(
                                   key: const ValueKey('quick-entry'),
-                                  tooltip: item.$2,
-                                  onPressed: () => onSelect(index),
-                                  style: IconButton.styleFrom(
-                                    fixedSize: const Size.square(54),
-                                    backgroundColor: theme.colorScheme.primary,
-                                    foregroundColor:
-                                        theme.colorScheme.onPrimary,
+                                  onTap: () => onSelect(index),
+                                  borderRadius: BorderRadius.circular(20),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 2,
+                                      vertical: 6,
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            color: theme.colorScheme.primary,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: SizedBox.square(
+                                            dimension: 42,
+                                            child: Icon(
+                                              item.$1,
+                                              size: 23,
+                                              color:
+                                                  theme.colorScheme.onPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          item.$2,
+                                          textAlign: TextAlign.center,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  icon: Icon(item.$1, size: 28),
                                 ),
                               )
                             : Semantics(

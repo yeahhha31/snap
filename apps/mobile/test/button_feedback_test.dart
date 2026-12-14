@@ -43,8 +43,22 @@ void main() {
     final frame = tester.renderObject<RenderRepaintBoundary>(
       find.byKey(frameKey),
     );
+    final quickEntry = find.byKey(const ValueKey('quick-entry'));
+    final plus = find.descendant(
+      of: quickEntry,
+      matching: find.byIcon(Icons.add),
+    );
+    final caption = find.descendant(
+      of: quickEntry,
+      matching: find.text('Quick add'),
+    );
+    expect(
+      tester.getRect(caption).top,
+      greaterThan(tester.getRect(plus).bottom),
+    );
+    expect(find.byTooltip('Quick add'), findsNothing);
     final panel = find.ancestor(
-      of: find.byKey(const ValueKey('quick-entry')),
+      of: quickEntry,
       matching: find.byType(ClipRRect),
     );
     final bounds = tester.getRect(panel);
