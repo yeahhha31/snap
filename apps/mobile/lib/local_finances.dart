@@ -775,7 +775,7 @@ class _LocalFinancesState extends State<LocalFinances> {
       else if (operations.isNotEmpty)
         Card(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: _recent(accounts, operations.take(3), now, text),
@@ -919,7 +919,7 @@ class _LocalFinancesState extends State<LocalFinances> {
     return [
       for (final day in days) ...[
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.all(8),
           child: Text(
             DateUtils.isSameDay(now, day.date)
                 ? text.analyticsPeriodLabel('today')
@@ -957,7 +957,13 @@ class _LocalFinancesState extends State<LocalFinances> {
                     ? '−'
                     : '';
                 return ListTile(
-                  contentPadding: EdgeInsets.zero,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                  ),
+                  hoverColor: theme.colorScheme.onSurface.withValues(
+                    alpha: .055,
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8),
                   leading: DecoratedBox(
                     decoration: BoxDecoration(
                       color: theme.colorScheme.secondaryContainer,

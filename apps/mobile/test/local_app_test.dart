@@ -86,8 +86,25 @@ void main() {
         await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       });
       await waitFor(find.text('16.50  EUR', findRichText: true));
-      await waitFor(find.text('History').hitTestable());
-      await tester.tap(find.text('History'));
+      await tester.pumpAndSettle();
+      final recentCoffee = find.widgetWithText(ListTile, 'Coffee');
+      await tester.scrollUntilVisible(
+        recentCoffee,
+        150,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(
+        tester.widget<ListTile>(recentCoffee).shape,
+        const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(12)),
+        ),
+      );
+      await tester.tap(recentCoffee);
       await waitForText('Coffee');
       expect(find.text('Coffee'), findsOneWidget);
       expect(find.text('−3.50 EUR'), findsOneWidget);
