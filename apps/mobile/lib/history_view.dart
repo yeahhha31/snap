@@ -6,6 +6,7 @@ import 'finance_categories.dart';
 import 'finance_category_chart.dart';
 import 'finance_empty_state.dart';
 import 'finance_page.dart';
+import 'money.dart';
 import 'history_query.dart';
 import 'l10n/app_localizations.dart';
 import 'monthly_activity.dart';

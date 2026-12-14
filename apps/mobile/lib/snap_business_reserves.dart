@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'auth_client.dart';
-import 'finance_page.dart';
+import 'finance_page.dart'
+    hide minorUnits, moneyInput, formatMoney, formatExactMoney;
+import 'money.dart';
 import 'l10n/app_localizations.dart';
 import 'snap_business_payouts.dart';
 

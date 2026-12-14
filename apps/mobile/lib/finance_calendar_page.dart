@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'finance_calendar.dart';
 import 'finance_empty_state.dart';
 import 'finance_page.dart';
+import 'money.dart';
 import 'history_view.dart';
 import 'l10n/app_localizations.dart';
 import 'local_ledger.dart';

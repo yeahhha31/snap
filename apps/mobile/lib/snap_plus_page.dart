@@ -49,7 +49,7 @@ class _SnapPlusPageState extends State<SnapPlusPage> {
     final locale = Localizations.localeOf(context).toLanguageTag();
     final dates = DateFormat.yMMMd(locale);
     final state = controller?.current;
-    final plus = controller?.plus == true;
+    final plus = developerFullAccess || controller?.plus == true;
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
@@ -129,13 +129,13 @@ class _SnapPlusPageState extends State<SnapPlusPage> {
                   ),
                   if (plus) ...[
                     Text(
-                      state!.expiresAt == null
+                      state?.expiresAt == null
                           ? text.plusNoExpiry
                           : text.plusValidUntil(
-                              dates.format(state.expiresAt!.toLocal()),
+                              dates.format(state!.expiresAt!.toLocal()),
                             ),
                     ),
-                    if (state.sources.isNotEmpty)
+                    if (state != null && state.sources.isNotEmpty)
                       Text(state.sources.map(text.plusSource).join(' · ')),
                   ],
                   if (controller?.loading == true)

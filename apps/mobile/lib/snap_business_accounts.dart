@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'auth_client.dart';
 import 'business_expense_category.dart';
 import 'snap_business_reserves.dart';
-import 'finance_page.dart';
+import 'finance_page.dart'
+    hide minorUnits, moneyInput, formatMoney, formatExactMoney;
+import 'money.dart';
 import 'l10n/app_localizations.dart';
 import 'snap_business_payouts.dart';
 
@@ -442,7 +444,15 @@ class _BusinessTransferState extends State<_BusinessTransfer> {
     }) => DropdownButtonFormField<String>(
       initialValue: initial,
       isExpanded: true,
-      decoration: InputDecoration(labelText: label),
+      decoration: InputDecoration(
+        labelText: label,
+        filled: true,
+        fillColor: Theme.of(context).colorScheme.surface,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(20),
+          borderSide: BorderSide.none,
+        ),
+      ),
       items: [
         for (final account in widget.accounts)
           DropdownMenuItem(
@@ -483,6 +493,9 @@ class _BusinessTransferState extends State<_BusinessTransfer> {
             TextFormField(
               controller: _amount,
               enabled: !_saving,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.headlineMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),

@@ -3,7 +3,9 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'finance_empty_state.dart';
-import 'finance_page.dart';
+import 'finance_page.dart'
+    hide minorUnits, moneyInput, formatMoney, formatExactMoney;
+import 'money.dart';
 import 'l10n/app_localizations.dart';
 import 'local_finance_editor.dart';
 import 'local_ledger.dart';

@@ -556,5 +556,20 @@
   "businessTaxChooseAccount": "Вибрати рахунок сплати",
   "businessTaxBase": "База розрахунку",
   "businessTaxRate": "Ставка (%)",
-  "businessTaxReminder": "Нагадати за стільки днів (необов’язково)"
+  "businessTaxReminder": "Нагадати за стільки днів (необов’язково)",
+  "goalEditorSubtitle": "Перетворимо бажання на план",
+  "goalEditorHint": "Обери суму та термін. Їх можна змінити пізніше.",
+  "goalAmountWheel": "Обрати суму",
+  "goalAmountManual": "Ввести суму",
+  "goalAllBalance": "Увесь залишок",
+  "goalAvailableBalance": "Залишок на рахунку",
+  "goalTransferNote": "Переказ відбудеться після збереження.",
+  "goalSuggestedTarget": "Швидкий вибір цілі",
+  "goalCurrencyChoose": "Обрати валюту",
+  "goalCurrencyCustom": "Ввести код валюти",
+  "goalDelete": "Видалити ціль",
+  "goalDeleteConfirm": "Ціль зникне зі списку. Історія операцій збережеться.",
+  "goalDeleteBalance": "Перед видаленням доведи залишок цілі до нуля переказом.",
+  "goalReturnFunds": "Переказати залишок",
+  "goalDeleted": "Ціль видалено"
 }

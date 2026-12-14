@@ -153,7 +153,8 @@ List<JournalEntry> _recalculateBalances(
   final limit = BigInt.from(LocalLedger._amountLimit);
   return [
     for (final (index, row) in accounts.indexed)
-      if (balances[index].abs() <= limit)
+      if (balances[index].abs() <= limit &&
+          (row['goal_deleted'] != true || balances[index] == BigInt.zero))
         {...row, 'balance_minor': balances[index].toInt()}
       else
         throw const _MergeConflict(),

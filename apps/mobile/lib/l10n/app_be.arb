@@ -556,5 +556,20 @@
   "businessTaxChooseAccount": "Выбраць рахунак аплаты",
   "businessTaxBase": "База разліку",
   "businessTaxRate": "Стаўка (%)",
-  "businessTaxReminder": "Нагадаць за столькі дзён (неабавязкова)"
+  "businessTaxReminder": "Нагадаць за столькі дзён (неабавязкова)",
+  "goalEditorSubtitle": "Ператворым жаданне ў план",
+  "goalEditorHint": "Выберы суму і тэрмін. Іх можна змяніць пазней.",
+  "goalAmountWheel": "Выбраць суму",
+  "goalAmountManual": "Увесці суму",
+  "goalAllBalance": "Увесь астатак",
+  "goalAvailableBalance": "Астатак на рахунку",
+  "goalTransferNote": "Пераклад адбудзецца пасля захавання.",
+  "goalSuggestedTarget": "Хуткі выбар мэты",
+  "goalCurrencyChoose": "Выбраць валюту",
+  "goalCurrencyCustom": "Увесці код валюты",
+  "goalDelete": "Выдаліць мэту",
+  "goalDeleteConfirm": "Мэта знікне са спісу. Гісторыя аперацый захаваецца.",
+  "goalDeleteBalance": "Перад выдаленнем давядзі астатак мэты да нуля праз пераклад.",
+  "goalReturnFunds": "Перавесці астатак",
+  "goalDeleted": "Мэта выдалена"
 }

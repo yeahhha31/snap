@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+// CupertinoPicker provides the native-style wheel used for percentage selection.
+// ignore: deprecated_member_use
+import 'package:flutter/cupertino.dart' show CupertinoPicker;
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,7 +15,10 @@ import 'goal_artwork.dart';
 import 'goal_plan.dart';
 import 'l10n/app_localizations.dart';
 import 'local_ledger.dart';
+import 'money.dart';
 import 'offline_journal.dart';
+
+export 'money.dart';
 
 String newLedgerId() {
   final random = Random.secure();
@@ -24,42 +30,6 @@ String newLedgerId() {
       .join();
   return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
       '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
-}
-
-int? minorUnits(String input, String currency) {
-  final precision = NumberFormat.simpleCurrency(name: currency).decimalDigits!;
-  final normalized = input.trim().replaceAll(',', '.');
-  final match = RegExp(r'^(-?)([0-9]{1,15})(?:\.([0-9]+))?$')
-      .firstMatch(normalized);
-  if (match == null) return null;
-  final fraction = match[3] ?? '';
-  if (fraction.length > precision) return null;
-  final digits = '${match[2]}${fraction.padRight(precision, '0')}';
-  final value = int.tryParse('${match[1]}$digits');
-  return value == null || value.abs() > 1000000000000000 ? null : value;
-}
-
-String moneyInput(int minor, String currency) {
-  final precision = NumberFormat.simpleCurrency(name: currency).decimalDigits!;
-  if (precision == 0) return minor.toString();
-  final digits = minor.toString().padLeft(precision + 1, '0');
-  return '${digits.substring(0, digits.length - precision)}.${digits.substring(digits.length - precision)}';
-}
-
-String formatMoney(int minor, String currency, String locale) =>
-    formatExactMoney(BigInt.from(minor), currency, locale);
-
-String formatExactMoney(BigInt minor, String currency, String locale) {
-  final precision = NumberFormat.simpleCurrency(name: currency).decimalDigits!;
-  final digits = minor.abs().toString().padLeft(precision + 1, '0');
-  final format = NumberFormat.decimalPattern(locale);
-  final integerDigits = digits.substring(0, digits.length - precision);
-  final parsed = int.tryParse(integerDigits);
-  final integer = parsed == null ? integerDigits : format.format(parsed);
-  final decimals = precision == 0
-      ? ''
-      : '${format.symbols.DECIMAL_SEP}${digits.substring(digits.length - precision)}';
-  return '${minor.isNegative ? '−' : ''}$integer$decimals $currency';
 }
 
 Map<String, String> operationKinds(AppLocalizations text) => {
@@ -312,12 +282,13 @@ class _FinancePageState extends State<FinancePage> {
                     ),
                   ),
                 ),
-              OutlinedButton(
-                onPressed: _offline || _busy
-                    ? null
-                    : () => _editor(account: true),
-                child: Text(text.financeAddAccount),
-              ),
+              if (_accounts.isEmpty)
+                OutlinedButton(
+                  onPressed: _offline || _busy
+                      ? null
+                      : () => _editor(account: true),
+                  child: Text(text.financeAddAccount),
+                ),
               if (_accounts.any((row) => row['archived'] != true))
                 FilledButton(
                   onPressed: _busy ? null : _editor,
@@ -381,6 +352,7 @@ class FinanceEditor extends StatefulWidget {
     this.existing,
     this.initialKind = 'expense',
     this.initialDestination,
+    this.initialSource,
     this.goal = false,
     this.allowNote = false,
     this.allowCategory = false,
@@ -393,6 +365,7 @@ class FinanceEditor extends StatefulWidget {
   final Future<void> Function(String, JournalEntry) updateAccount;
   final String initialKind;
   final String? initialDestination;
+  final String? initialSource;
   final bool goal;
   final bool allowNote;
   final bool allowCategory;
@@ -469,6 +442,17 @@ class _FinanceEditorState extends State<FinanceEditor> {
         _ => null,
       };
 
+  @override
+  void initState() {
+    super.initState();
+    _currency.addListener(_refreshGoalPlan);
+    _amount.addListener(_refreshGoalPlan);
+  }
+
+  void _refreshGoalPlan() {
+    if (widget.goal && mounted) setState(() {});
+  }
+
   late final _target = TextEditingController(
     text: switch (widget.existing?['goal_target_minor']) {
       final int target => moneyInput(
@@ -493,8 +477,24 @@ class _FinanceEditorState extends State<FinanceEditor> {
   bool _saving = false;
   bool _failed = false;
   bool _limited = false;
+  late bool _showMore =
+      (widget.operationDraft?['name'] as String?)?.isNotEmpty == true ||
+      (widget.operationDraft?['note'] as String?)?.isNotEmpty == true ||
+      (widget.operationDraft?['memo'] as String?)?.isNotEmpty == true ||
+      (widget.operationDraft?['tags'] as List?)?.isNotEmpty == true;
+
+  String? get _baseCurrency => widget.accounts
+      .where(
+        (account) =>
+            account['archived'] != true && account['goal_target_minor'] == null,
+      )
+      .map((account) => account['currency'] as String?)
+      .whereType<String>()
+      .firstOrNull;
+  int? _fundingPercent;
   late String? _source =
       widget.operationDraft?['account_id'] as String? ??
+      widget.initialSource ??
       _sources.firstOrNull?['id'] as String?;
   List<JournalEntry> get _sources {
     final destination = widget.initialDestination;
@@ -667,20 +667,251 @@ class _FinanceEditorState extends State<FinanceEditor> {
     required List<JournalEntry> choices,
     required ValueChanged<String?> onChanged,
     required String invalid,
-  }) => DropdownButtonFormField<String>(
-    key: ValueKey((label, selected, choices.map((row) => row['id']).join())),
-    initialValue: selected,
-    onChanged: _saving ? null : onChanged,
-    validator: (value) => value == null ? invalid : null,
-    decoration: InputDecoration(labelText: label),
-    items: [
-      for (final account in choices)
-        DropdownMenuItem(
-          value: account['id'] as String,
-          child: Text('${account['name']} · ${account['currency']}'),
-        ),
-    ],
+  }) => Card(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: DropdownButtonFormField<String>(
+        isExpanded: true,
+        key: ValueKey((
+          label,
+          selected,
+          choices.map((row) => row['id']).join(),
+        )),
+        initialValue: selected,
+        onChanged: _saving ? null : onChanged,
+        validator: (value) => value == null ? invalid : null,
+        decoration: InputDecoration(labelText: label),
+        items: [
+          for (final account in choices)
+            DropdownMenuItem(
+              value: account['id'] as String,
+              child: Text('${account['name']} · ${account['currency']}'),
+            ),
+        ],
+      ),
+    ),
   );
+
+  int get _sourceBalance =>
+      widget.accounts
+          .where((account) => account['id'] == _source)
+          .map((account) => account['balance_minor'] as int? ?? 0)
+          .firstOrNull ??
+      0;
+
+  void _setFundingPercent(int percent) {
+    final balance = _sourceBalance;
+    if (balance <= 0) return;
+    final selected =
+        (BigInt.from(balance) * BigInt.from(percent) ~/ BigInt.from(100))
+            .toInt();
+    setState(() {
+      _fundingPercent = percent;
+      _amount.text = moneyInput(selected, _code(_source));
+    });
+  }
+
+  Future<void> _chooseGoalCurrency() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    const currencies = [
+      'USD',
+      'EUR',
+      'GBP',
+      'JPY',
+      'CNY',
+      'CHF',
+      'CAD',
+      'AUD',
+      'RUB',
+      'BYN',
+    ];
+    final current = currencies.indexOf(_currency.text.trim().toUpperCase());
+    var selected = current < 0 ? 0 : current;
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (context) => SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                AppLocalizations.of(context)!.goalCurrencyChoose,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            SizedBox(
+              height: 190,
+              child: CupertinoPicker(
+                scrollController: FixedExtentScrollController(
+                  initialItem: selected,
+                ),
+                itemExtent: 42,
+                onSelectedItemChanged: (index) => selected = index,
+                children: [
+                  for (final code in currencies) Center(child: Text(code)),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+              child: FilledButton(
+                onPressed: () {
+                  _currency.text = currencies[selected];
+                  Navigator.pop(context);
+                },
+                child: Text(AppLocalizations.of(context)!.financeSave),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _chooseFundingPercent() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    var selected = _fundingPercent ?? 25;
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (context) => SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                AppLocalizations.of(context)!.goalAmountWheel,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            SizedBox(
+              height: 190,
+              child: CupertinoPicker(
+                scrollController: FixedExtentScrollController(
+                  initialItem: selected - 1,
+                ),
+                itemExtent: 42,
+                onSelectedItemChanged: (index) => selected = index + 1,
+                children: [
+                  for (var index = 1; index <= 100; index++)
+                    Center(child: Text('$index%')),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+              child: FilledButton(
+                onPressed: () {
+                  _setFundingPercent(selected);
+                  Navigator.pop(context);
+                },
+                child: Text(AppLocalizations.of(context)!.financeSave),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _goalIntro(AppLocalizations text) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Icon(Icons.flag_outlined, size: 28),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              text.goalEditorSubtitle,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              text.goalEditorHint,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _fundingChooser(AppLocalizations text) {
+    final theme = Theme.of(context);
+    final balance = _sourceBalance;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(text.goalAvailableBalance, style: theme.textTheme.bodyMedium),
+            const SizedBox(height: 4),
+            Text(
+              formatMoney(
+                balance,
+                _code(_source),
+                Localizations.localeOf(context).toLanguageTag(),
+              ),
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ActionChip(
+                  avatar: const Icon(Icons.tune, size: 18),
+                  label: Text(
+                    _fundingPercent == null
+                        ? text.goalAmountWheel
+                        : '$_fundingPercent%',
+                  ),
+                  onPressed: _saving || balance <= 0
+                      ? null
+                      : _chooseFundingPercent,
+                ),
+                ActionChip(
+                  label: Text(text.goalAllBalance),
+                  onPressed: _saving || balance <= 0
+                      ? null
+                      : () => _setFundingPercent(100),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              text.goalTransferNote,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -710,311 +941,533 @@ class _FinanceEditorState extends State<FinanceEditor> {
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: SafeArea(
-        child: Form(
-          key: _form,
-          child: ListView(
-            padding: const EdgeInsets.all(24),
-            children: [
-              if (widget.account) ...[
-                TextFormField(
-                  controller: _name,
-                  enabled: !_saving,
-                  maxLength: 100,
-                  decoration: InputDecoration(labelText: text.setupName),
-                  validator: (value) => value == null || value.trim().isEmpty
-                      ? text.authInvalid
-                      : null,
-                ),
-                if (widget.existing == null) ...[
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+          child: Form(
+            key: _form,
+            child: ListView(
+              padding: const EdgeInsets.all(24),
+              children: [
+                if (widget.account) ...[
+                  if (widget.goal) ...[
+                    _goalIntro(text),
+                    const SizedBox(height: 16),
+                  ],
                   TextFormField(
-                    controller: _currency,
+                    controller: _name,
                     enabled: !_saving,
-                    maxLength: 3,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: InputDecoration(
-                      labelText: text.setupCurrencies,
-                    ),
-                    validator: (value) =>
-                        RegExp(r'^[A-Z]{3}$')
-                            .hasMatch((value ?? '').trim().toUpperCase())
-                        ? null
-                        : text.authInvalid,
+                    maxLength: 100,
+                    decoration: InputDecoration(labelText: text.setupName),
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? text.authInvalid
+                        : null,
                   ),
-                  _money(
-                    _amount,
-                    text.setupBalances,
-                    (value) =>
-                        (value ?? '').trim().isEmpty ||
-                            minorUnits(
-                                  value!,
-                                  _currency.text.trim().toUpperCase(),
-                                ) !=
-                                null
-                        ? null
-                        : text.authInvalid,
-                  ),
-                ],
-                if (widget.goal) ...[
-                  _money(
-                    _target,
-                    text.goalTarget,
-                    (value) => requireAmount(
-                      value,
-                      widget.existing?['currency'] as String? ??
-                          _currency.text.trim().toUpperCase(),
-                    ),
-                  ),
-                  Card(
-                    child: ListTile(
-                      title: Text(text.goalDeadline),
-                      subtitle: _goalDeadline == null
+                  if (widget.existing == null) ...[
+                    TextFormField(
+                      controller: _currency,
+                      enabled: !_saving,
+                      maxLength: 3,
+                      textCapitalization: TextCapitalization.characters,
+                      decoration: InputDecoration(
+                        labelText: widget.goal
+                            ? text.goalCurrencyCustom
+                            : text.setupCurrencies,
+                        suffixIcon: widget.goal
+                            ? IconButton(
+                                tooltip: text.goalCurrencyChoose,
+                                onPressed: _saving ? null : _chooseGoalCurrency,
+                                icon: const Icon(Icons.unfold_more),
+                              )
+                            : null,
+                      ),
+                      validator: (value) =>
+                          RegExp(r'^[A-Z]{3}$')
+                              .hasMatch((value ?? '').trim().toUpperCase())
                           ? null
-                          : Text(
-                              DateFormat.yMMMd(
-                                Localizations.localeOf(context).toLanguageTag(),
-                              ).format(_goalDeadline!),
-                            ),
-                      onTap: _saving ? null : _pickGoalDeadline,
-                      trailing: _goalDeadline == null
-                          ? const Icon(Icons.event_outlined)
-                          : IconButton(
-                              tooltip: text.debtClearDue,
+                          : text.authInvalid,
+                    ),
+                    _money(
+                      _amount,
+                      text.setupBalances,
+                      (value) =>
+                          (value ?? '').trim().isEmpty ||
+                              minorUnits(
+                                    value!,
+                                    _currency.text.trim().toUpperCase(),
+                                  ) !=
+                                  null
+                          ? null
+                          : text.authInvalid,
+                    ),
+                  ],
+                  if (widget.goal) ...[
+                    _money(
+                      _target,
+                      text.goalTarget,
+                      (value) => requireAmount(
+                        value,
+                        widget.existing?['currency'] as String? ??
+                            _currency.text.trim().toUpperCase(),
+                      ),
+                    ),
+                    if (widget.existing == null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        text.goalSuggestedTarget,
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                      const SizedBox(height: 4),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          for (final preset in [1000, 5000, 10000, 50000])
+                            ActionChip(
+                              label: Text(
+                                NumberFormat.decimalPattern().format(preset),
+                              ),
                               onPressed: _saving
                                   ? null
-                                  : () => setState(() => _goalDeadline = null),
-                              icon: const Icon(Icons.clear),
+                                  : () => setState(
+                                      () => _target.text = preset.toString(),
+                                    ),
                             ),
-                    ),
-                  ),
-                  DropdownButtonFormField<GoalPriority>(
-                    initialValue: _goalPriority,
-                    decoration: InputDecoration(labelText: text.goalPriority),
-                    items: [
-                      for (final priority in GoalPriority.values)
-                        DropdownMenuItem(
-                          value: priority,
-                          child: Text(switch (priority) {
-                            GoalPriority.high => text.goalPriorityHigh,
-                            GoalPriority.normal => text.goalPriorityNormal,
-                            GoalPriority.low => text.goalPriorityLow,
-                          }),
-                        ),
-                    ],
-                    onChanged: _saving
-                        ? null
-                        : (value) => setState(() => _goalPriority = value!),
-                  ),
-                  DropdownButtonFormField<String>(
-                    initialValue: _goalModel?.id ?? '',
-                    decoration: InputDecoration(
-                      labelText: text.goalVisualModel,
-                    ),
-                    items: [
-                      DropdownMenuItem(
-                        value: '',
-                        child: Text(text.goalNoModel),
+                        ],
                       ),
-                      for (final model in GoalModel.values)
-                        DropdownMenuItem(
-                          value: model.id,
-                          child: Text(model.label(text)),
-                        ),
                     ],
-                    onChanged: _saving
-                        ? null
-                        : (value) => setState(
-                            () => _goalModel = GoalModel.fromId(value),
+                    ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _target,
+                      builder: (context, targetValue, _) {
+                        final currency =
+                            widget.existing?['currency'] as String? ??
+                            _currency.text.trim().toUpperCase();
+                        if (!RegExp(r'^[A-Z]{3}$').hasMatch(currency)) {
+                          return const SizedBox.shrink();
+                        }
+                        final target = minorUnits(targetValue.text, currency);
+                        if (target == null || target <= 0) {
+                          return const SizedBox.shrink();
+                        }
+                        final saved =
+                            widget.existing?['balance_minor'] as int? ??
+                            minorUnits(_amount.text, currency) ??
+                            0;
+                        final plan = goalContribution(
+                          saved,
+                          target,
+                          _goalDeadline,
+                          DateTime.now(),
+                        );
+                        if (plan == null) return const SizedBox.shrink();
+                        final locale = Localizations.localeOf(context)
+                            .toLanguageTag();
+                        return Card(
+                          child: ListTile(
+                            leading: const Icon(Icons.auto_graph_outlined),
+                            title: Text(
+                              text.goalFundingPlan(
+                                formatExactMoney(plan.daily, currency, locale),
+                                formatExactMoney(
+                                  plan.monthly,
+                                  currency,
+                                  locale,
+                                ),
+                              ),
+                            ),
                           ),
-                  ),
-                  if (_goalModel case final model?)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: GoalArtwork(model: model, progress: 1),
+                        );
+                      },
                     ),
-                  if (widget.existing != null)
-                    CheckboxListTile(
-                      controlAffinity: ListTileControlAffinity.leading,
-                      title: Text(text.goalPaused),
-                      value: _goalPaused,
+                    Card(
+                      child: ListTile(
+                        title: Text(text.goalDeadline),
+                        subtitle: _goalDeadline == null
+                            ? null
+                            : Text(
+                                DateFormat.yMMMd(
+                                  Localizations.localeOf(context)
+                                      .toLanguageTag(),
+                                ).format(_goalDeadline!),
+                              ),
+                        onTap: _saving ? null : _pickGoalDeadline,
+                        trailing: _goalDeadline == null
+                            ? const Icon(Icons.event_outlined)
+                            : IconButton(
+                                tooltip: text.debtClearDue,
+                                onPressed: _saving
+                                    ? null
+                                    : () =>
+                                          setState(() => _goalDeadline = null),
+                                icon: const Icon(Icons.clear),
+                              ),
+                      ),
+                    ),
+                    DropdownButtonFormField<GoalPriority>(
+                      initialValue: _goalPriority,
+                      decoration: InputDecoration(labelText: text.goalPriority),
+                      items: [
+                        for (final priority in GoalPriority.values)
+                          DropdownMenuItem(
+                            value: priority,
+                            child: Text(switch (priority) {
+                              GoalPriority.high => text.goalPriorityHigh,
+                              GoalPriority.normal => text.goalPriorityNormal,
+                              GoalPriority.low => text.goalPriorityLow,
+                            }),
+                          ),
+                      ],
                       onChanged: _saving
                           ? null
-                          : (value) =>
-                                setState(() => _goalPaused = value ?? false),
+                          : (value) => setState(() => _goalPriority = value!),
                     ),
-                ],
-                if (!widget.goal)
-                  DropdownButtonFormField<String>(
-                    initialValue: _accountType,
-                    decoration: InputDecoration(
-                      labelText: text.financeAccountType,
-                    ),
-                    items: [
-                      for (final entry in types.entries)
+                    DropdownButtonFormField<String>(
+                      initialValue: _goalModel?.id ?? '',
+                      decoration: InputDecoration(
+                        labelText: text.goalVisualModel,
+                      ),
+                      items: [
                         DropdownMenuItem(
-                          value: entry.key,
-                          child: Text(entry.value),
+                          value: '',
+                          child: Text(text.goalNoModel),
                         ),
-                    ],
-                    onChanged: _saving
-                        ? null
-                        : (value) => setState(() => _accountType = value!),
-                  ),
-                SwitchListTile(
-                  title: Text(text.financeForBalance),
-                  value: _includeBalance,
-                  onChanged: _saving
-                      ? null
-                      : (value) => setState(() => _includeBalance = value),
-                ),
-                if (!widget.goal)
-                  SwitchListTile(
-                    title: Text(text.financeForBudget),
-                    value: _includeBudget,
-                    onChanged: _saving
-                        ? null
-                        : (value) => setState(() => _includeBudget = value),
-                  ),
-                if (widget.existing != null)
-                  SwitchListTile(
-                    title: Text(text.financeArchived),
-                    value: _archive,
-                    onChanged: _saving
-                        ? null
-                        : (value) => setState(() => _archive = value),
-                  ),
-              ] else ...[
-                if (widget.initialDestination == null)
-                  DropdownButtonFormField<String>(
-                    initialValue: _kind,
-                    items: [
-                      for (final entry in operationKinds(text).entries)
-                        if (entry.key == 'income' ||
-                            entry.key == 'expense' ||
-                            widget.accounts.any(
-                              (row) => widget.accounts.any(
-                                (other) =>
-                                    other['id'] != row['id'] &&
-                                    (row['currency'] == other['currency']) ==
-                                        (entry.key == 'transfer'),
-                              ),
-                            ))
+                        for (final model in GoalModel.values)
+                          DropdownMenuItem(
+                            value: model.id,
+                            child: Text(model.label(text)),
+                          ),
+                      ],
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(
+                              () => _goalModel = GoalModel.fromId(value),
+                            ),
+                    ),
+                    if (_goalModel case final model?)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: GoalArtwork(model: model, progress: 1),
+                      ),
+                    if (widget.existing != null)
+                      CheckboxListTile(
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: Text(text.goalPaused),
+                        value: _goalPaused,
+                        onChanged: _saving
+                            ? null
+                            : (value) =>
+                                  setState(() => _goalPaused = value ?? false),
+                      ),
+                  ],
+                  if (!widget.goal)
+                    DropdownButtonFormField<String>(
+                      initialValue: _accountType,
+                      decoration: InputDecoration(
+                        labelText: text.financeAccountType,
+                      ),
+                      items: [
+                        for (final entry in types.entries)
                           DropdownMenuItem(
                             value: entry.key,
                             child: Text(entry.value),
                           ),
-                    ],
+                      ],
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(() => _accountType = value!),
+                    ),
+                  SwitchListTile(
+                    title: Text(text.financeForBalance),
+                    value: _includeBalance,
                     onChanged: _saving
                         ? null
-                        : (value) => setState(() {
-                            _kind = value!;
-                            _category = 'none';
-                            _destination = null;
-                            if (!_sources.any((row) => row['id'] == _source)) {
-                              _source = _sources.firstOrNull?['id'] as String?;
-                            }
-                          }),
+                        : (value) => setState(() => _includeBalance = value),
                   ),
-                _accountSelect(
-                  label: text.authAccount,
-                  selected: _source,
-                  choices: _sources,
-                  invalid: text.authInvalid,
-                  onChanged: (value) => setState(() {
-                    _source = value;
-                    _destination = widget.initialDestination;
-                  }),
-                ),
-                if (_transfer && widget.initialDestination == null)
-                  _accountSelect(
-                    label: text.financeDestination,
-                    selected: _destination,
-                    invalid: text.authInvalid,
-                    choices: widget.accounts
-                        .where(
-                          (account) =>
-                              account['id'] != _source &&
-                              (account['currency'] == _code(_source)) ==
-                                  (_kind == 'transfer'),
-                        )
-                        .toList(),
-                    onChanged: (value) => setState(() => _destination = value),
-                  ),
-                _money(
-                  _amount,
-                  text.financeAmount,
-                  (value) => requireAmount(value, _code(_source)),
-                ),
-                if (_kind == 'exchange')
-                  _money(
-                    _received,
-                    text.financeReceived,
-                    (value) => requireAmount(value, _code(_destination)),
-                  ),
-                if (widget.allowCategory && categoriesFor(_kind).isNotEmpty)
-                  DropdownButtonFormField<String>(
-                    key: ValueKey(_kind),
-                    initialValue: _category,
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      labelText: text.paymentCategory,
+                  if (!widget.goal)
+                    SwitchListTile(
+                      title: Text(text.financeForBudget),
+                      value: _includeBudget,
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(() => _includeBudget = value),
                     ),
-                    items: [
-                      for (final category in ['none', ...categoriesFor(_kind)])
-                        DropdownMenuItem(
-                          value: category,
-                          child: Text(text.ledgerCategoryLabel(category)),
+                  if (widget.existing != null)
+                    SwitchListTile(
+                      title: Text(text.financeArchived),
+                      value: _archive,
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(() => _archive = value),
+                    ),
+                ] else ...[
+                  if (widget.initialDestination == null)
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.surface,
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: [
+                          for (final entry in operationKinds(text).entries)
+                            if (entry.key == 'income' ||
+                                entry.key == 'expense' ||
+                                widget.accounts.any(
+                                  (row) => widget.accounts.any(
+                                    (other) =>
+                                        other['id'] != row['id'] &&
+                                        (row['currency'] ==
+                                                other['currency']) ==
+                                            (entry.key == 'transfer'),
+                                  ),
+                                ))
+                              ChoiceChip(
+                                selected: _kind == entry.key,
+                                label: Text(entry.value),
+                                onSelected: _saving
+                                    ? null
+                                    : (_) => setState(() {
+                                        _kind = entry.key;
+                                        _category = 'none';
+                                        _destination = null;
+                                        if (!_sources.any(
+                                          (row) => row['id'] == _source,
+                                        )) {
+                                          _source =
+                                              _sources.firstOrNull?['id']
+                                                  as String?;
+                                        }
+                                      }),
+                              ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 24),
+                  TextFormField(
+                    controller: _amount,
+                    enabled: !_saving,
+                    validator: (value) => requireAmount(value, _code(_source)),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.displaySmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                    onChanged: (_) {
+                      if (_fundingPercent != null) {
+                        setState(() => _fundingPercent = null);
+                      }
+                    },
+                    decoration: InputDecoration(
+                      labelText: text.financeAmount,
+                      floatingLabelBehavior: FloatingLabelBehavior.always,
+                      hintText: '0.00',
+                      hintStyle: Theme.of(context).textTheme.displaySmall
+                          ?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: Theme.of(context).colorScheme.onSurface,
+                          ),
+                      suffixIcon:
+                          _code(_source).isNotEmpty &&
+                              _code(_source) != _baseCurrency
+                          ? Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                start: 8,
+                              ),
+                              child: Text(
+                                _code(_source),
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                            )
+                          : null,
+                      suffixIconConstraints: const BoxConstraints(),
+                      border: InputBorder.none,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final increment in [100, 500, 1000])
+                        ActionChip(
+                          label: Text('+$increment'),
+                          onPressed: _saving || _source == null
+                              ? null
+                              : () {
+                                  final currency = _code(_source);
+                                  final current = _amount.text.trim().isEmpty
+                                      ? 0
+                                      : minorUnits(_amount.text, currency);
+                                  final addition = minorUnits(
+                                    increment.toString(),
+                                    currency,
+                                  );
+                                  if (current == null ||
+                                      addition == null ||
+                                      current < 0 ||
+                                      current + addition > 1000000000000000) {
+                                    return;
+                                  }
+                                  setState(() {
+                                    _fundingPercent = null;
+                                    _amount.text = moneyInput(
+                                      current + addition,
+                                      currency,
+                                    );
+                                  });
+                                },
+                        ),
+                      if (_kind != 'income' &&
+                          _sourceBalance > 0 &&
+                          widget.initialDestination == null)
+                        ActionChip(
+                          label: Text(text.goalAllBalance),
+                          onPressed: _saving
+                              ? null
+                              : () => _setFundingPercent(100),
                         ),
                     ],
-                    onChanged: _saving
-                        ? null
-                        : (value) => setState(() => _category = value!),
                   ),
-                if (widget.allowNote) ...[
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.calendar_today_outlined),
-                    title: Text(text.operationDate),
-                    subtitle: Text(
-                      DateFormat.yMMMd(
-                        Localizations.localeOf(context).toLanguageTag(),
-                      ).format(_time),
+                  const SizedBox(height: 20),
+                  _accountSelect(
+                    label: text.authAccount,
+                    selected: _source,
+                    choices: _sources,
+                    invalid: text.authInvalid,
+                    onChanged: (value) => setState(() {
+                      _source = value;
+                      if (_fundingPercent != null) {
+                        _fundingPercent = null;
+                        _amount.clear();
+                      }
+                      _destination = widget.initialDestination;
+                    }),
+                  ),
+                  if (_transfer && widget.initialDestination == null)
+                    _accountSelect(
+                      label: text.financeDestination,
+                      selected: _destination,
+                      invalid: text.authInvalid,
+                      choices: widget.accounts
+                          .where(
+                            (account) =>
+                                account['id'] != _source &&
+                                (account['currency'] == _code(_source)) ==
+                                    (_kind == 'transfer'),
+                          )
+                          .toList(),
+                      onChanged: (value) =>
+                          setState(() => _destination = value),
                     ),
-                    onTap: _saving ? null : _pickDate,
-                  ),
-                  TextFormField(
-                    controller: _title,
-                    enabled: !_saving,
-                    maxLength: 100,
-                    decoration: InputDecoration(labelText: text.operationTitle),
-                  ),
-                  TextFormField(
-                    controller: _tags,
-                    enabled: !_saving,
-                    maxLength: 160,
-                    decoration: InputDecoration(
-                      labelText: text.operationTagsInput,
+                  if (widget.initialDestination != null && _source != null)
+                    _fundingChooser(text),
+                  if (_kind == 'exchange')
+                    _money(
+                      _received,
+                      text.financeReceived,
+                      (value) => requireAmount(value, _code(_destination)),
                     ),
-                  ),
-                  TextFormField(
-                    controller: _note,
-                    enabled: !_saving,
-                    maxLength: 160,
-                    decoration: InputDecoration(labelText: text.operationNote),
-                  ),
+                  if (widget.allowCategory && categoriesFor(_kind).isNotEmpty)
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 6,
+                        ),
+                        child: DropdownButtonFormField<String>(
+                          key: ValueKey(_kind),
+                          initialValue: _category,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: text.paymentCategory,
+                          ),
+                          items: [
+                            for (final category in [
+                              'none',
+                              ...categoriesFor(_kind),
+                            ])
+                              DropdownMenuItem(
+                                value: category,
+                                child: Text(text.ledgerCategoryLabel(category)),
+                              ),
+                          ],
+                          onChanged: _saving
+                              ? null
+                              : (value) => setState(() => _category = value!),
+                        ),
+                      ),
+                    ),
+                  if (widget.allowNote) ...[
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.calendar_today_outlined),
+                        title: Text(text.operationDate),
+                        subtitle: Text(
+                          DateFormat.yMMMd(
+                            Localizations.localeOf(context).toLanguageTag(),
+                          ).format(_time),
+                        ),
+                        onTap: _saving ? null : _pickDate,
+                      ),
+                    ),
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.tune),
+                        title: Text(text.more),
+                        trailing: Icon(
+                          _showMore ? Icons.expand_less : Icons.expand_more,
+                        ),
+                        onTap: _saving
+                            ? null
+                            : () => setState(() => _showMore = !_showMore),
+                      ),
+                    ),
+                    if (_showMore) ...[
+                      TextFormField(
+                        controller: _title,
+                        enabled: !_saving,
+                        maxLength: 100,
+                        decoration: InputDecoration(
+                          labelText: text.operationTitle,
+                        ),
+                      ),
+                      TextFormField(
+                        controller: _tags,
+                        enabled: !_saving,
+                        maxLength: 160,
+                        decoration: InputDecoration(
+                          labelText: text.operationTagsInput,
+                        ),
+                      ),
+                      TextFormField(
+                        controller: _note,
+                        enabled: !_saving,
+                        maxLength: 160,
+                        decoration: InputDecoration(
+                          labelText: text.operationNote,
+                        ),
+                      ),
+                    ],
+                  ],
                 ],
-              ],
-              const SizedBox(height: 16),
-              if (_failed)
-                Text(_limited ? text.plusFreeLimit : text.financeSaveFailed),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                child: Text(
-                  widget.operationDraft != null && !widget.editOperation
-                      ? text.historyRepeat
-                      : text.financeSave,
+                const SizedBox(height: 16),
+                if (_failed)
+                  Text(_limited ? text.plusFreeLimit : text.financeSaveFailed),
+                FilledButton(
+                  onPressed: _saving ? null : _save,
+                  child: Text(
+                    widget.operationDraft != null && !widget.editOperation
+                        ? text.historyRepeat
+                        : text.financeSave,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

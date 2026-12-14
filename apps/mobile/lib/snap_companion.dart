@@ -1,5 +1,6 @@
 import 'daily_budget.dart';
 import 'finance_page.dart';
+import 'money.dart';
 import 'goal_artwork.dart';
 import 'l10n/app_localizations.dart';
 import 'offline_journal.dart';

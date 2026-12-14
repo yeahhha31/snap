@@ -75,26 +75,27 @@ class OverviewBalanceChart extends StatelessWidget {
       image: true,
       label: label,
       child: CustomPaint(
-        size: const Size(double.infinity, 98),
-        painter: _OverviewLine(values),
+        size: const Size(double.infinity, 110),
+        painter: _OverviewLine(values, Theme.of(context).colorScheme.onSurface),
       ),
     );
   }
 }
 
 class _OverviewLine extends CustomPainter {
-  _OverviewLine(this.values);
+  _OverviewLine(this.values, this.color);
 
   final List<double> values;
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final step = size.width / (values.length - 1);
-    double y(double value) => (1 - value) * (size.height - 12) + 6;
-    final path = Path()..moveTo(0, y(values.first));
+    final step = (size.width - 12) / (values.length - 1);
+    double y(double value) => (1 - value) * (size.height - 16) + 8;
+    final path = Path()..moveTo(6, y(values.first));
     for (var i = 1; i < values.length; i++) {
-      final left = (i - 1) * step;
-      final right = i * step;
+      final left = 6 + (i - 1) * step;
+      final right = 6 + i * step;
       final middle = (left + right) / 2;
       path.cubicTo(
         middle,
@@ -106,16 +107,16 @@ class _OverviewLine extends CustomPainter {
       );
     }
     final fill = Path.from(path)
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
+      ..lineTo(size.width - 6, size.height)
+      ..lineTo(6, size.height)
       ..close();
     canvas.drawPath(
       fill,
       Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0x243557FF), Color(0x003557FF)],
+          colors: [color.withValues(alpha: 0.12), color.withValues(alpha: 0)],
         ).createShader(Offset.zero & size),
     );
     canvas.drawPath(
@@ -124,10 +125,16 @@ class _OverviewLine extends CustomPainter {
         ..color = snapAccent
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
-        ..strokeWidth = 2.8,
+        ..strokeWidth = 2.2,
+    );
+    canvas.drawCircle(
+      Offset(size.width - 6, y(values.last)),
+      3,
+      Paint()..color = snapAccent,
     );
   }
 
   @override
-  bool shouldRepaint(_OverviewLine oldDelegate) => oldDelegate.values != values;
+  bool shouldRepaint(_OverviewLine oldDelegate) =>
+      oldDelegate.values != values || oldDelegate.color != color;
 }

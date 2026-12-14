@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'daily_budget.dart';
 import 'finance_page.dart';
+import 'money.dart';
 import 'l10n/app_localizations.dart';
 import 'planned_payment.dart';
 

@@ -413,7 +413,7 @@ class _FinanceNavigation extends StatelessWidget {
       (Icons.home_outlined, text.home),
       (Icons.history, text.history),
       (Icons.add, text.quickAdd),
-      (Icons.track_changes_outlined, text.savingsTab),
+      (Icons.savings_outlined, text.savingsTab),
       (Icons.more_horiz, text.more),
     ];
     return SafeArea(

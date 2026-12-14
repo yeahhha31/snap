@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 
 import 'auth_client.dart';
 
+const developerFullAccess = bool.fromEnvironment('SNAP_DEVELOPER_FULL_ACCESS');
+
 enum AdLocation {
   home,
   history,

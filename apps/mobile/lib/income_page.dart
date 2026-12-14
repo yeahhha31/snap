@@ -1,7 +1,9 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'finance_page.dart';
+import 'finance_page.dart'
+    hide minorUnits, moneyInput, formatMoney, formatExactMoney;
+import 'money.dart';
 import 'income_source.dart';
 import 'l10n/app_localizations.dart';
 import 'local_ledger.dart';

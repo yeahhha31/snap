@@ -9,6 +9,7 @@ import 'device_sync.dart';
 import 'daily_budget.dart';
 import 'l10n/app_localizations.dart';
 import 'local_ledger.dart';
+import 'keyboard_dismiss.dart';
 import 'membership.dart';
 import 'offline_journal.dart';
 import 'onboarding.dart';
@@ -63,10 +64,12 @@ class _SnapAppState extends State<SnapApp> {
       );
     }
     if (auth != null && ledger != null) _deviceSync = DeviceSync(ledger, auth);
-    ledger?.bindPlusAccess(() => _membership?.plus == true);
-    if (ledger != null && _membership != null) {
+    ledger?.bindPlusAccess(
+      () => developerFullAccess || _membership?.plus == true,
+    );
+    if (ledger != null && (_membership != null || developerFullAccess)) {
       _automationLifecycle = AppLifecycleListener(onResume: _checkAutomation);
-      _membership!.addListener(_checkAutomation);
+      _membership?.addListener(_checkAutomation);
       _automationTimer = Timer.periodic(
         const Duration(minutes: 1),
         (_) => _checkAutomation(),
@@ -76,7 +79,7 @@ class _SnapAppState extends State<SnapApp> {
 
   Future<void> _checkAutomation() async {
     if (_checkingAutomation ||
-        _membership?.plus != true ||
+        (!developerFullAccess && _membership?.plus != true) ||
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
       return;
     }
@@ -172,6 +175,7 @@ class _SnapAppState extends State<SnapApp> {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: r'$nap',
+    builder: (context, child) => KeyboardDismiss(child: child!),
     debugShowCheckedModeBanner: false,
     theme: snapTheme(Brightness.light),
     darkTheme: snapTheme(Brightness.dark),

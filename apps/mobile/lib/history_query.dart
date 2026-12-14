@@ -1,4 +1,5 @@
 import 'finance_page.dart';
+import 'money.dart';
 import 'monthly_activity.dart';
 import 'offline_journal.dart';
 

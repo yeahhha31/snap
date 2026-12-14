@@ -6,6 +6,7 @@ import 'advanced_analytics_page.dart';
 import 'finance_category_chart.dart';
 import 'finance_empty_state.dart';
 import 'finance_page.dart';
+import 'money.dart';
 import 'l10n/app_localizations.dart';
 import 'local_finance_editor.dart';
 import 'local_ledger.dart';
@@ -62,7 +63,8 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
     final locale = Localizations.localeOf(context).toLanguageTag();
     final now = DateTime.now();
     const advancedPreview =
-        !kReleaseMode && bool.fromEnvironment('SNAP_ADVANCED_PREVIEW');
+        developerFullAccess ||
+        (!kReleaseMode && bool.fromEnvironment('SNAP_ADVANCED_PREVIEW'));
     final membership = widget.membership;
     Widget page() => Scaffold(
       appBar: AppBar(title: Text(text.analyticsTitle)),

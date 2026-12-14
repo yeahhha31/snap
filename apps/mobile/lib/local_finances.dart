@@ -11,7 +11,9 @@ import 'device_sync.dart';
 import 'finance_categories.dart';
 import 'finance_category_chart.dart';
 import 'finance_empty_state.dart';
-import 'finance_page.dart';
+import 'finance_page.dart'
+    hide minorUnits, moneyInput, formatMoney, formatExactMoney;
+import 'money.dart';
 import 'goal_artwork.dart';
 import 'goal_automation_page.dart';
 import 'goal_plan.dart';
@@ -600,18 +602,43 @@ class _LocalFinancesState extends State<LocalFinances> {
             ),
           ),
       ],
+      if (goal != null) ...[
+        Card(
+          child: InkWell(
+            onTap: widget.onGoals,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ListTile(
+                  title: Text(text.overviewGoal),
+                  subtitle: Text(goal['name'] as String),
+                  trailing: const Icon(Icons.chevron_right),
+                ),
+                if (GoalModel.fromId(goal['goal_model']) case final model?)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    child: GoalArtwork(
+                      model: model,
+                      progress: _goalFraction(goal),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
       if (accounts.isNotEmpty) ...[
         const SizedBox(height: 16),
-        _sectionHeading(
-          text.accountList,
-          Icons.add,
-          text.financeAddAccount,
-          () => _account(),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          child: Text(text.accountList, style: theme.textTheme.titleLarge),
         ),
         Card(
           child: Column(
             children: [
-              for (final row in accounts)
+              for (final row in accounts.where(
+                (row) => row['goal_deleted'] != true,
+              ))
                 ListTile(
                   leading: Icon(
                     row['goal_target_minor'] != null
@@ -697,31 +724,6 @@ class _LocalFinancesState extends State<LocalFinances> {
                   onTap: _openPayments,
                 ),
             ],
-          ),
-        ),
-      ],
-      if (goal != null) ...[
-        Card(
-          child: InkWell(
-            onTap: widget.onGoals,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ListTile(
-                  title: Text(text.overviewGoal),
-                  subtitle: Text(goal['name'] as String),
-                  trailing: const Icon(Icons.chevron_right),
-                ),
-                if (GoalModel.fromId(goal['goal_model']) case final model?)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                    child: GoalArtwork(
-                      model: model,
-                      progress: _goalFraction(goal),
-                    ),
-                  ),
-              ],
-            ),
           ),
         ),
       ],
@@ -1194,7 +1196,13 @@ class _LocalFinancesState extends State<LocalFinances> {
 
   List<Widget> _goals(List<JournalEntry> accounts, AppLocalizations text) {
     final goals =
-        accounts.where((row) => row['goal_target_minor'] != null).toList()
+        accounts
+            .where(
+              (row) =>
+                  row['goal_target_minor'] != null &&
+                  row['goal_deleted'] != true,
+            )
+            .toList()
           ..sort((first, second) {
             final archived = (first['archived'] == true ? 1 : 0).compareTo(
               second['archived'] == true ? 1 : 0,
@@ -1279,8 +1287,32 @@ class _LocalFinancesState extends State<LocalFinances> {
                       _exactMoney(plan.monthly, goal['currency'] as String),
                     ),
                   ),
-                if (goal['archived'] != true)
-                  TextButton(
+                const SizedBox(height: 18),
+                if (goal['archived'] == true)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(text.financeArchived),
+                  )
+                else ...[
+                  if (_active(accounts).any(
+                    (row) =>
+                        row['id'] != goal['id'] &&
+                        row['currency'] == goal['currency'],
+                  )) ...[
+                    FilledButton.icon(
+                      onPressed: () => openLocalFinanceEditor(
+                        context,
+                        widget.ledger,
+                        accounts: _active(accounts),
+                        kind: 'transfer',
+                        destination: goal['id'] as String,
+                      ),
+                      icon: const Icon(Icons.add_circle_outline),
+                      label: Text(text.fundGoal, textAlign: TextAlign.center),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  OutlinedButton.icon(
                     onPressed: () => Navigator.of(context).push<void>(
                       MaterialPageRoute(
                         builder: (_) => GoalAutomationPage(
@@ -1290,28 +1322,32 @@ class _LocalFinancesState extends State<LocalFinances> {
                         ),
                       ),
                     ),
-                    child: Text(text.goalAutoTitle),
-                  ),
-                if (goal['archived'] == true)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: Text(text.financeArchived),
-                  )
-                else if (_active(accounts).any(
-                  (row) =>
-                      row['id'] != goal['id'] &&
-                      row['currency'] == goal['currency'],
-                ))
-                  TextButton(
-                    onPressed: () => openLocalFinanceEditor(
-                      context,
-                      widget.ledger,
-                      accounts: _active(accounts),
-                      kind: 'transfer',
-                      destination: goal['id'] as String,
+                    icon: const Icon(Icons.autorenew),
+                    label: Text(
+                      text.goalAutoTitle,
+                      textAlign: TextAlign.center,
                     ),
-                    child: Text(text.fundGoal),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                    ),
                   ),
+                  const SizedBox(height: 8),
+                ],
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: () => _deleteGoal(goal, accounts, text),
+                    icon: const Icon(Icons.delete_outline, size: 19),
+                    label: Text(text.goalDelete),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Theme.of(context).colorScheme.error,
+                      minimumSize: const Size(48, 48),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -1322,6 +1358,86 @@ class _LocalFinancesState extends State<LocalFinances> {
         label: Text(text.addGoal),
       ),
     ];
+  }
+
+  Future<void> _deleteGoal(
+    JournalEntry goal,
+    List<JournalEntry> accounts,
+    AppLocalizations text,
+  ) async {
+    final balance = goal['balance_minor'] as int;
+    final canReturn =
+        balance != 0 &&
+        goal['archived'] != true &&
+        _active(accounts).any(
+          (row) =>
+              row['id'] != goal['id'] && row['currency'] == goal['currency'],
+        );
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(text.goalDelete),
+        content: Text(
+          balance == 0 ? text.goalDeleteConfirm : text.goalDeleteBalance,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(text.close),
+          ),
+          if (balance == 0)
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(text.goalDelete),
+            )
+          else if (canReturn)
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(text.goalReturnFunds),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    if (balance != 0) {
+      await openLocalFinanceEditor(
+        context,
+        widget.ledger,
+        accounts: _active(accounts),
+        kind: 'transfer',
+        source: balance > 0 ? goal['id'] as String : null,
+        destination: balance < 0 ? goal['id'] as String : null,
+      );
+      return;
+    }
+    try {
+      await widget.ledger.deleteGoal(goal['id'] as String);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(text.goalDeleted),
+          action: SnackBarAction(
+            label: text.historyUndo,
+            onPressed: () async {
+              try {
+                await widget.ledger.restoreGoal(goal['id'] as String);
+              } on Exception {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(text.financeSaveFailed)),
+                  );
+                }
+              }
+            },
+          ),
+        ),
+      );
+    } on Exception {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(text.financeSaveFailed)));
+      }
+    }
   }
 
   Future<void> _goalCompletion(JournalEntry goal, AppLocalizations text) async {

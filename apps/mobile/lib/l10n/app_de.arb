@@ -556,5 +556,20 @@
   "businessTaxChooseAccount": "Zahlungskonto auswählen",
   "businessTaxBase": "Berechnungsgrundlage",
   "businessTaxRate": "Satz (%)",
-  "businessTaxReminder": "Erinnerungstage vor Fälligkeit (optional)"
+  "businessTaxReminder": "Erinnerungstage vor Fälligkeit (optional)",
+  "goalEditorSubtitle": "Mach deinen Wunsch zum Plan",
+  "goalEditorHint": "Wähle Betrag und Datum. Du kannst sie später ändern.",
+  "goalAmountWheel": "Betrag wählen",
+  "goalAmountManual": "Betrag eingeben",
+  "goalAllBalance": "Gesamtes Guthaben",
+  "goalAvailableBalance": "Kontostand",
+  "goalTransferNote": "Die Übertragung erfolgt nach dem Speichern.",
+  "goalSuggestedTarget": "Zielbetrag auswählen",
+  "goalCurrencyChoose": "Währung wählen",
+  "goalCurrencyCustom": "Währungscode eingeben",
+  "goalDelete": "Ziel löschen",
+  "goalDeleteConfirm": "Das Ziel wird entfernt. Der Transaktionsverlauf bleibt erhalten.",
+  "goalDeleteBalance": "Gleiche das Zielguthaben vor dem Löschen durch eine Übertragung aus.",
+  "goalReturnFunds": "Guthaben übertragen",
+  "goalDeleted": "Ziel gelöscht"
 }

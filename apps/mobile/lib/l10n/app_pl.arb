@@ -556,5 +556,20 @@
   "businessTaxChooseAccount": "Wybierz rachunek płatności",
   "businessTaxBase": "Podstawa obliczenia",
   "businessTaxRate": "Stawka (%)",
-  "businessTaxReminder": "Dni do przypomnienia (opcjonalnie)"
+  "businessTaxReminder": "Dni do przypomnienia (opcjonalnie)",
+  "goalEditorSubtitle": "Zamień marzenie w plan",
+  "goalEditorHint": "Wybierz kwotę i termin. Możesz je później zmienić.",
+  "goalAmountWheel": "Wybierz kwotę",
+  "goalAmountManual": "Wpisz kwotę",
+  "goalAllBalance": "Całe saldo",
+  "goalAvailableBalance": "Saldo konta",
+  "goalTransferNote": "Przelew nastąpi po zapisaniu.",
+  "goalSuggestedTarget": "Wybierz kwotę celu",
+  "goalCurrencyChoose": "Wybierz walutę",
+  "goalCurrencyCustom": "Wpisz kod waluty",
+  "goalDelete": "Usuń cel",
+  "goalDeleteConfirm": "Cel zostanie usunięty. Historia transakcji zostanie zachowana.",
+  "goalDeleteBalance": "Przed usunięciem wyrównaj saldo celu przelewem.",
+  "goalReturnFunds": "Przelej saldo",
+  "goalDeleted": "Cel usunięty"
 }

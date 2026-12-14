@@ -81,7 +81,15 @@ void main() {
       });
       await waitForText('Amount');
       await tester.enterText(find.byType(TextFormField).first, '3.50');
-      await tester.enterText(find.byType(TextFormField).last, 'Coffee');
+      await tester.ensureVisible(find.widgetWithText(ListTile, 'More'));
+      await tester.tap(find.widgetWithText(ListTile, 'More'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Title'),
+        'Coffee',
+      );
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
       await tester.runAsync(() async {
         await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       });

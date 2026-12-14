@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'finance_page.dart';
+import 'money.dart';
 import 'goal_automation.dart';
 import 'l10n/app_localizations.dart';
 import 'local_ledger.dart';

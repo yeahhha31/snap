@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'advanced_activity.dart';
 import 'finance_category_chart.dart';
 import 'finance_page.dart';
+import 'money.dart';
 import 'l10n/app_localizations.dart';
 import 'monthly_activity.dart';
 import 'offline_journal.dart';

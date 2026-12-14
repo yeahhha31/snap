@@ -159,6 +159,7 @@ class LocalLedger extends ChangeNotifier {
         final index = _accountIndex(accounts, id);
         final updated = [...accounts];
         final row = accounts[index];
+        if (row['goal_deleted'] == true) throw LedgerInvalid.account;
         updated[index] = {
           ...row,
           for (final field in [
@@ -177,6 +178,29 @@ class LocalLedger extends ChangeNotifier {
         };
         return snapshot.updated(accounts: updated);
       });
+
+  Future<void> deleteGoal(String id) => _write((snapshot) {
+    final index = _accountIndex(snapshot.accounts, id);
+    final goal = snapshot.accounts[index];
+    if (goal['goal_target_minor'] is! int || goal['balance_minor'] != 0) {
+      throw LedgerInvalid.account;
+    }
+    if (goal['goal_deleted'] == true) return snapshot;
+    final accounts = [...snapshot.accounts]
+      ..[index] = {...goal, 'goal_deleted': true, 'archived': true};
+    return snapshot.updated(accounts: accounts);
+  });
+
+  Future<void> restoreGoal(String id) => _write((snapshot) {
+    final index = _accountIndex(snapshot.accounts, id);
+    final goal = snapshot.accounts[index];
+    if (goal['goal_target_minor'] is! int || goal['goal_deleted'] != true) {
+      throw LedgerInvalid.account;
+    }
+    final accounts = [...snapshot.accounts]
+      ..[index] = {...goal, 'goal_deleted': false, 'archived': false};
+    return snapshot.updated(accounts: accounts);
+  });
 
   Future<void> markGoalReached(String id) => _write((snapshot) {
     final index = _accountIndex(snapshot.accounts, id);
@@ -437,6 +461,17 @@ class LocalLedger extends ChangeNotifier {
     JournalEntry? next,
     bool restore = false,
   }) {
+    for (final entry in [previous, next]) {
+      if (entry == null) continue;
+      if (accounts.any(
+        (account) =>
+            account['goal_deleted'] == true &&
+            (account['id'] == entry['account_id'] ||
+                account['id'] == entry['destination_id']),
+      )) {
+        throw LedgerInvalid.account;
+      }
+    }
     final delta = <int, int>{};
     if (previous != null) {
       for (final leg in _operationLegs(

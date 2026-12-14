@@ -730,5 +730,20 @@
   "businessTaxChooseAccount": "Choose payment account",
   "businessTaxBase": "Calculation base",
   "businessTaxRate": "Rate (%)",
-  "businessTaxReminder": "Reminder days before due (optional)"
+  "businessTaxReminder": "Reminder days before due (optional)",
+  "goalEditorSubtitle": "Give your goal a plan",
+  "goalEditorHint": "Choose an amount and a date. You can change them later.",
+  "goalAmountWheel": "Choose amount",
+  "goalAmountManual": "Enter amount",
+  "goalAllBalance": "Entire balance",
+  "goalAvailableBalance": "Available on account",
+  "goalTransferNote": "The transfer happens after you save.",
+  "goalSuggestedTarget": "Target presets",
+  "goalCurrencyChoose": "Choose currency",
+  "goalCurrencyCustom": "Enter currency code",
+  "goalDelete": "Delete goal",
+  "goalDeleteConfirm": "The goal will be removed. Its transaction history will be kept.",
+  "goalDeleteBalance": "Bring the goal balance to zero before deleting it.",
+  "goalReturnFunds": "Transfer balance",
+  "goalDeleted": "Goal deleted"
 }

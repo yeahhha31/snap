@@ -556,5 +556,20 @@
   "businessTaxChooseAccount": "Выбрать счёт оплаты",
   "businessTaxBase": "База расчёта",
   "businessTaxRate": "Ставка (%)",
-  "businessTaxReminder": "Напомнить за столько дней (необязательно)"
+  "businessTaxReminder": "Напомнить за столько дней (необязательно)",
+  "goalEditorSubtitle": "Превратим желание в план",
+  "goalEditorHint": "Выбери сумму и срок. Их можно изменить позже.",
+  "goalAmountWheel": "Выбрать сумму",
+  "goalAmountManual": "Ввести сумму",
+  "goalAllBalance": "Весь остаток",
+  "goalAvailableBalance": "Остаток на счёте",
+  "goalTransferNote": "Перевод выполнится после сохранения.",
+  "goalSuggestedTarget": "Быстрый выбор цели",
+  "goalCurrencyChoose": "Выбрать валюту",
+  "goalCurrencyCustom": "Ввести код валюты",
+  "goalDelete": "Удалить цель",
+  "goalDeleteConfirm": "Цель исчезнет из списка. История операций сохранится.",
+  "goalDeleteBalance": "Перед удалением доведи остаток цели до нуля с помощью перевода.",
+  "goalReturnFunds": "Перевести остаток",
+  "goalDeleted": "Цель удалена"
 }

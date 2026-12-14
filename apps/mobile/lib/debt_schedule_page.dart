@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'debt.dart';
 import 'debt_schedule.dart';
 import 'finance_page.dart';
+import 'money.dart';
 import 'l10n/app_localizations.dart';
 import 'local_ledger.dart';
 import 'planned_payment.dart';
