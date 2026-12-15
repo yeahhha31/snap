@@ -86,11 +86,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
 
-    await tester.tap(find.text('Open'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Expense'));
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(TextFormField, 'Amount'), findsOneWidget);
+    for (final kind in ['Expense', 'Income']) {
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(kind));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextFormField, 'Amount'), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, 'Note'), findsOneWidget);
+      expect(find.text('Category'), findsNothing);
+      expect(find.text('Title'), findsNothing);
+      expect(find.text('Tags (comma-separated)'), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('Capital opens transfers and currency exchange', (tester) async {

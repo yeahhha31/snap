@@ -155,6 +155,8 @@ class HistoryView extends StatelessWidget {
     final kind = entry['kind'] as String;
     final date = DateTime.parse(entry['occurred_at'] as String).toLocal();
     final category = activityCategory(entry);
+    final showEmptyFields = kind == 'income' || kind == 'expense';
+    final name = (entry['name'] as String?)?.trim() ?? '';
     final tags = (entry['tags'] is List ? entry['tags'] as List : const [])
         .whereType<String>()
         .join(' · ');
@@ -232,17 +234,23 @@ class HistoryView extends StatelessWidget {
                 title: Text(text.deviceSyncTitle),
                 subtitle: Text(text.historyLocalOperation),
               ),
-            if (category != 'none')
+            if (showEmptyFields || category != 'none')
               ListTile(
                 title: Text(text.paymentCategory),
                 subtitle: Text(categoryLabel(category, text)),
               ),
-            if (entry['name'] case final String name when name.isNotEmpty)
-              ListTile(title: Text(text.operationTitle), subtitle: Text(name)),
+            if (showEmptyFields || name.isNotEmpty)
+              ListTile(
+                title: Text(text.operationTitle),
+                subtitle: Text(name.isEmpty ? '—' : name),
+              ),
             if (note?.isNotEmpty == true)
               ListTile(title: Text(text.operationNote), subtitle: Text(note!)),
-            if (tags.isNotEmpty)
-              ListTile(title: Text(text.historyTags), subtitle: Text(tags)),
+            if (showEmptyFields || tags.isNotEmpty)
+              ListTile(
+                title: Text(text.historyTags),
+                subtitle: Text(tags.isEmpty ? '—' : tags),
+              ),
             if (entry['interest_minor'] case final int value when value > 0)
               ListTile(
                 title: Text(text.debtInterest),

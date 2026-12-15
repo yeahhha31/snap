@@ -110,6 +110,34 @@ void main() {
       expect(find.text('Coffee'), findsOneWidget);
       expect(find.text('−3.50 EUR'), findsOneWidget);
       expect(find.text('Expenses for the day: 3.50 EUR'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ListTile, 'Coffee'));
+      await tester.pumpAndSettle();
+      for (final label in ['Category', 'Title', 'Tags']) {
+        expect(find.widgetWithText(ListTile, label), findsOneWidget);
+      }
+      final edit = find.text('Edit transaction');
+      await tester.ensureVisible(edit);
+      await tester.tap(edit);
+      await waitForText('Tags (comma-separated)');
+      expect(find.text('Category'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Title'),
+        'Coffee',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Tags (comma-separated)'),
+        'morning',
+      );
+      final saveMetadata = find.widgetWithText(FilledButton, 'Save');
+      await tester.ensureVisible(saveMetadata);
+      await tester.runAsync(() async => tester.tap(saveMetadata));
+      await waitFor(find.widgetWithText(ListTile, 'Coffee').hitTestable());
+      await tester.runAsync(() async {
+        final entry = (await ledger.read())!.operations.single;
+        expect(entry['name'], 'Coffee');
+        expect(entry['tags'], ['morning']);
+        expect(entry['note'], 'Coffee');
+      });
       await tester.enterText(find.byType(TextField), 'unmatched');
       await tester.pumpAndSettle();
       expect(find.text('No matching transactions'), findsOneWidget);
@@ -220,6 +248,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.runAsync(() async => tester.tap(find.text('Coffee')));
       await tester.pumpAndSettle();
+      expect(find.widgetWithText(ListTile, 'morning'), findsOneWidget);
       await tester.runAsync(
         () async => tester.tap(find.text('Change category')),
       );
@@ -245,6 +274,20 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.history));
       final coffee = find.widgetWithText(ListTile, 'Coffee');
+      Future<void> waitForCopies(int count) async {
+        for (
+          var attempt = 0;
+          attempt < 30 && coffee.evaluate().length != count;
+          attempt++
+        ) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 25)),
+          );
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(coffee, findsNWidgets(count));
+      }
+
       await waitFor(coffee);
       await tester.ensureVisible(coffee);
       await tester.drag(coffee, const Offset(255, 0));
@@ -262,7 +305,7 @@ void main() {
       await tester.ensureVisible(repeat);
       await tester.runAsync(() async => tester.tap(repeat));
       await waitForText('Transaction repeated');
-      expect(find.text('Coffee'), findsNWidgets(2));
+      await waitForCopies(2);
 
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
@@ -276,20 +319,6 @@ void main() {
             tester.tap(find.widgetWithText(FilledButton, 'Delete transaction')),
       );
       await waitForText('Transaction deleted');
-      Future<void> waitForCopies(int count) async {
-        for (
-          var attempt = 0;
-          attempt < 30 && coffee.evaluate().length != count;
-          attempt++
-        ) {
-          await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 25)),
-          );
-          await tester.pump(const Duration(milliseconds: 50));
-        }
-        expect(coffee, findsNWidgets(count));
-      }
-
       await waitForCopies(1);
       final bulkAction = find.byTooltip(
         'Change categories for multiple transactions',
@@ -337,8 +366,16 @@ void main() {
       await tester.tap(coffee.first);
       await tester.pumpAndSettle();
       final refundAction = find.text('Record refund');
-      await tester.ensureVisible(refundAction);
-      await tester.runAsync(() async => tester.tap(refundAction));
+      await tester.scrollUntilVisible(
+        refundAction.hitTestable(),
+        120,
+        scrollable: find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async => tester.tap(refundAction.hitTestable()));
       await waitFor(find.widgetWithText(FilledButton, 'Record refund'));
       final refundField = find.descendant(
         of: find.byType(AlertDialog),

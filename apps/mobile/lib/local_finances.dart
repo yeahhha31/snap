@@ -90,6 +90,7 @@ Future<void> openLocalQuickAdd(
       context,
       ledger,
       kind: initialKind!,
+      quickEntry: true,
       accounts: accounts,
     );
     return;
@@ -144,6 +145,7 @@ Future<void> openLocalQuickAdd(
     ledger,
     account: choice == 'account',
     kind: choice == 'account' ? 'expense' : choice,
+    quickEntry: true,
     accounts: accounts,
   );
 }

@@ -384,6 +384,7 @@ class FinanceEditor extends StatefulWidget {
     this.goal = false,
     this.allowNote = false,
     this.allowCategory = false,
+    this.quickEntry = false,
     this.operationDraft,
     this.editOperation = false,
     required this.record,
@@ -396,6 +397,7 @@ class FinanceEditor extends StatefulWidget {
   final bool goal;
   final bool allowNote;
   final bool allowCategory;
+  final bool quickEntry;
   final JournalEntry? operationDraft;
   final bool editOperation;
   final List<JournalEntry> accounts;
@@ -523,6 +525,8 @@ class _FinanceEditorState extends State<FinanceEditor> {
       widget.operationDraft?['destination_id'] as String? ??
       widget.initialDestination;
 
+  bool get _showTitleAndTags => widget.allowNote && !widget.quickEntry;
+
   bool get _transfer => _kind == 'transfer' || _kind == 'exchange';
   String _code(String? identifier) =>
       widget.accounts
@@ -618,11 +622,11 @@ class _FinanceEditorState extends State<FinanceEditor> {
           'account_id': _source,
           'amount_minor': minorUnits(_amount.text, _code(_source)),
           'occurred_at': _time.toUtc().toIso8601String(),
-          if (widget.allowNote && _title.text.trim().isNotEmpty)
+          if (_showTitleAndTags && _title.text.trim().isNotEmpty)
             'name': _title.text.trim(),
           if (widget.allowNote && _note.text.trim().isNotEmpty)
             'note': _note.text.trim(),
-          if (widget.allowNote && tags.isNotEmpty) 'tags': tags.toList(),
+          if (_showTitleAndTags && tags.isNotEmpty) 'tags': tags.toList(),
           if (widget.allowCategory && _category != 'none')
             'category': _category,
           if (_transfer) 'destination_id': _destination,
@@ -981,20 +985,24 @@ class _FinanceEditorState extends State<FinanceEditor> {
                     ),
                     onTap: _saving ? null : _pickDate,
                   ),
-                  TextFormField(
-                    controller: _title,
-                    enabled: !_saving,
-                    maxLength: 100,
-                    decoration: InputDecoration(labelText: text.operationTitle),
-                  ),
-                  TextFormField(
-                    controller: _tags,
-                    enabled: !_saving,
-                    maxLength: 160,
-                    decoration: InputDecoration(
-                      labelText: text.operationTagsInput,
+                  if (_showTitleAndTags) ...[
+                    TextFormField(
+                      controller: _title,
+                      enabled: !_saving,
+                      maxLength: 100,
+                      decoration: InputDecoration(
+                        labelText: text.operationTitle,
+                      ),
                     ),
-                  ),
+                    TextFormField(
+                      controller: _tags,
+                      enabled: !_saving,
+                      maxLength: 160,
+                      decoration: InputDecoration(
+                        labelText: text.operationTagsInput,
+                      ),
+                    ),
+                  ],
                   TextFormField(
                     controller: _note,
                     enabled: !_saving,

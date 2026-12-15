@@ -15,6 +15,7 @@ Future<bool?> openLocalFinanceEditor(
   bool goal = false,
   JournalEntry? operationDraft,
   bool editOperation = false,
+  bool quickEntry = false,
 }) => Navigator.of(context).push<bool>(
   MaterialPageRoute(
     builder: (_) => FinanceEditor(
@@ -32,7 +33,8 @@ Future<bool?> openLocalFinanceEditor(
       initialDestination: destination,
       goal: goal,
       allowNote: true,
-      allowCategory: true,
+      allowCategory: !quickEntry,
+      quickEntry: quickEntry,
     ),
   ),
 );
