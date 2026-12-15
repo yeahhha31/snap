@@ -105,5 +105,26 @@ void main() {
       await tester.pumpAndSettle();
     }
     await mouse.removePointer();
+
+    final tabIcons = find.descendant(
+      of: panel,
+      matching: find.byType(AnimatedScale),
+    );
+    List<double> scales() => tester
+        .widgetList<AnimatedScale>(tabIcons)
+        .map((icon) => icon.scale)
+        .toList();
+    expect(scales(), [1.16, 1, 1, 1]);
+    for (final icon in tabIcons.evaluate()) {
+      expect(
+        tester.getSize(find.byElementPredicate((e) => e == icon)),
+        const Size.square(24),
+      );
+    }
+    final plusSize = tester.getSize(plus);
+    await tester.tap(find.text('Capital').last);
+    await tester.pumpAndSettle();
+    expect(scales(), [1, 1, 1.16, 1]);
+    expect(tester.getSize(plus), plusSize);
   });
 }

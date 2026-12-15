@@ -370,11 +370,14 @@ class _SnapShellState extends State<SnapShell> {
               onDestinationSelected: _selectDestination,
               destinations: [
                 NavigationDestination(
-                  icon: const Icon(Icons.home_outlined),
+                  icon: _BottomNavIcon(icon: null, selected: _destination == 0),
                   label: text.home,
                 ),
                 NavigationDestination(
-                  icon: const Icon(Icons.receipt_long_outlined),
+                  icon: _BottomNavIcon(
+                    icon: Icons.receipt_long_outlined,
+                    selected: _destination == 1,
+                  ),
                   label: text.history,
                 ),
                 NavigationDestination(
@@ -382,11 +385,17 @@ class _SnapShellState extends State<SnapShell> {
                   label: text.quickAdd,
                 ),
                 NavigationDestination(
-                  icon: const Icon(Icons.account_balance_outlined),
+                  icon: _BottomNavIcon(
+                    icon: Icons.account_balance_outlined,
+                    selected: _destination == 3,
+                  ),
                   label: text.capitalTab,
                 ),
                 NavigationDestination(
-                  icon: const Icon(Icons.more_horiz),
+                  icon: _BottomNavIcon(
+                    icon: Icons.more_horiz,
+                    selected: _destination == 4,
+                  ),
                   label: text.more,
                 ),
               ],
@@ -410,7 +419,7 @@ class _FinanceNavigation extends StatelessWidget {
     final text = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final items = [
-      (Icons.home_outlined, text.home),
+      (null, text.home),
       (Icons.history, text.history),
       (Icons.add, text.quickAdd),
       (Icons.account_balance_outlined, text.capitalTab),
@@ -500,11 +509,9 @@ class _FinanceNavigation extends StatelessWidget {
                                     child: Column(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Icon(
-                                          item.$1,
-                                          color: selected == index
-                                              ? theme.colorScheme.onSurface
-                                              : null,
+                                        _BottomNavIcon(
+                                          icon: item.$1,
+                                          selected: selected == index,
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
@@ -536,6 +543,67 @@ class _FinanceNavigation extends StatelessWidget {
       ),
     );
   }
+}
+
+class _BottomNavIcon extends StatelessWidget {
+  const _BottomNavIcon({required this.icon, required this.selected});
+
+  final IconData? icon;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final color = selected
+        ? colors.onSurface
+        : IconTheme.of(context).color ?? colors.onSurfaceVariant;
+    return SizedBox.square(
+      dimension: 24,
+      child: AnimatedScale(
+        scale: selected ? 1.16 : 1,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 170),
+        curve: Curves.easeOutCubic,
+        child: icon == null
+            ? CustomPaint(painter: _HomeIconPainter(color))
+            : Icon(icon, size: 24, color: color),
+      ),
+    );
+  }
+}
+
+class _HomeIconPainter extends CustomPainter {
+  const _HomeIconPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final outline = Path()
+      ..moveTo(3.3, 10.5)
+      ..lineTo(12, 3.8)
+      ..lineTo(20.7, 10.5)
+      ..lineTo(20.7, 20.2)
+      ..lineTo(14.5, 20.2)
+      ..lineTo(14.5, 14.5)
+      ..lineTo(9.5, 14.5)
+      ..lineTo(9.5, 20.2)
+      ..lineTo(3.3, 20.2)
+      ..close();
+    canvas.drawPath(
+      outline,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.15
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_HomeIconPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class _Overview extends StatelessWidget {
