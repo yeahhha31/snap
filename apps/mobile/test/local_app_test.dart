@@ -174,9 +174,11 @@ void main() {
       await tester.tap(find.text('Home'));
       await waitFor(find.textContaining('Reserved for payments: 7.00 EUR'));
 
-      await tester.runAsync(() async {
-        await tester.tap(find.byKey(const ValueKey('quick-entry')));
-      });
+      await tester.tap(find.text('More').last);
+      await waitForText('Loans and debts');
+      await tester.runAsync(
+        () async => tester.tap(find.text('Loans and debts')),
+      );
       await waitForText('Add loan or debt');
       await tester.runAsync(
         () async => tester.tap(find.text('Add loan or debt')),
@@ -188,15 +190,10 @@ void main() {
       final saveDebt = find.widgetWithText(FilledButton, 'Save');
       await tester.ensureVisible(saveDebt);
       await tester.runAsync(() async => tester.tap(saveDebt));
-      await waitFor(find.byKey(const ValueKey('quick-entry')).hitTestable());
-      await tester.tap(find.text('More').last);
-      await waitForText('Loans and debts');
-      await tester.runAsync(
-        () async => tester.tap(find.text('Loans and debts')),
-      );
-      await waitForText('Test loan');
-      await tester.tap(find.text('Test loan'));
-      await tester.pumpAndSettle();
+      final loanRow = find.widgetWithText(ListTile, 'Test loan');
+      await waitFor(loanRow.hitTestable());
+      await tester.tap(loanRow);
+      await waitForText('Record repayment');
       await tester.tap(find.text('Record repayment'));
       await waitForText('Interest');
       await tester.enterText(fields.at(0), '2.00');

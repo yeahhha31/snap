@@ -6,7 +6,6 @@ import 'advanced_activity.dart';
 import 'debt.dart';
 import 'daily_budget.dart';
 import 'daily_budget_page.dart';
-import 'debts_page.dart';
 import 'device_sync.dart';
 import 'finance_categories.dart';
 import 'finance_category_chart.dart';
@@ -85,7 +84,6 @@ Future<void> openLocalQuickAdd(
   if (!context.mounted) return;
   final accounts = _active(data?.accounts ?? []);
   final kinds = operationKinds(text);
-  final currencies = accounts.map((row) => row['currency']).toSet();
   if ((initialKind == 'expense' || initialKind == 'income') &&
       accounts.isNotEmpty) {
     await openLocalFinanceEditor(
@@ -96,16 +94,6 @@ Future<void> openLocalQuickAdd(
     );
     return;
   }
-  final options = {
-    if (accounts.isEmpty) 'account': (Icons.add_card, text.financeAddAccount),
-    if (accounts.isNotEmpty) ...{
-      if (accounts.length > currencies.length)
-        'transfer': (Icons.swap_horiz, kinds['transfer']!),
-      if (currencies.length > 1)
-        'exchange': (Icons.currency_exchange, kinds['exchange']!),
-      'debt': (Icons.request_quote_outlined, text.debtAdd),
-    },
-  };
   final choice = await showModalBottomSheet<String>(
     context: context,
     useSafeArea: true,
@@ -156,21 +144,17 @@ Future<void> openLocalQuickAdd(
             ),
             const SizedBox(height: 16),
           ],
-          for (final option in options.entries)
+          if (accounts.isEmpty)
             ListTile(
-              leading: Icon(option.value.$1),
-              title: Text(option.value.$2),
-              onTap: () => Navigator.pop(context, option.key),
+              leading: const Icon(Icons.add_card),
+              title: Text(text.financeAddAccount),
+              onTap: () => Navigator.pop(context, 'account'),
             ),
         ],
       ),
     ),
   );
   if (choice == null || !context.mounted) return;
-  if (choice == 'debt') {
-    await openDebtEditor(context, ledger, data!);
-    return;
-  }
   await openLocalFinanceEditor(
     context,
     ledger,
@@ -351,7 +335,7 @@ class _LocalFinancesState extends State<LocalFinances> {
                 child: Text(
                   section == LocalSection.history
                       ? text.historyTitle
-                      : text.goalsTitle,
+                      : text.capitalTab,
                   style: theme.textTheme.headlineMedium,
                 ),
               ),
@@ -373,7 +357,10 @@ class _LocalFinancesState extends State<LocalFinances> {
                   text,
                 ),
                 LocalSection.history => [_emptyHistory(accounts, text)],
-                LocalSection.goals => _goals(accounts, text),
+                LocalSection.goals => [
+                  ..._capitalActions(accounts, text),
+                  ..._goals(accounts, text),
+                ],
               },
           ],
         );
@@ -1233,6 +1220,36 @@ class _LocalFinancesState extends State<LocalFinances> {
             .showSnackBar(SnackBar(content: Text(text.financeSaveFailed)));
       }
     }
+  }
+
+  List<Widget> _capitalActions(
+    List<JournalEntry> accounts,
+    AppLocalizations text,
+  ) {
+    final active = _active(accounts);
+    final currencies = active.map((row) => row['currency']).toSet();
+    final actions = [
+      if (active.length > currencies.length)
+        ('transfer', Icons.swap_horiz, text.financeTransfer),
+      if (currencies.length > 1)
+        ('exchange', Icons.currency_exchange, text.financeExchange),
+    ];
+    return [
+      for (final (kind, icon, label) in actions)
+        Card(
+          child: ListTile(
+            leading: Icon(icon),
+            title: Text(label),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => openLocalFinanceEditor(
+              context,
+              widget.ledger,
+              kind: kind,
+              accounts: active,
+            ),
+          ),
+        ),
+    ];
   }
 
   List<Widget> _goals(List<JournalEntry> accounts, AppLocalizations text) {

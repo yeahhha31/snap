@@ -65,7 +65,7 @@ void main() {
       expect(find.text('Your first transaction'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Add account'), findsOneWidget);
 
-      await tester.tap(find.text('Savings').last);
+      await tester.tap(find.text('Capital').last);
       await tester.pumpAndSettle();
       expect(find.text('Your first savings goal'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Add goal'), findsOneWidget);

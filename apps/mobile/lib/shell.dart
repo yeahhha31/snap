@@ -356,9 +356,9 @@ class _SnapShellState extends State<SnapShell> {
                   ),
                   const SizedBox.shrink(),
                   _Overview(
-                    heading: text.goalsTitle,
+                    heading: text.capitalTab,
                     description: text.goalsDescription,
-                    icon: Icons.savings_outlined,
+                    icon: Icons.account_balance_outlined,
                   ),
                   preferences(),
                 ],
@@ -382,8 +382,8 @@ class _SnapShellState extends State<SnapShell> {
                   label: text.quickAdd,
                 ),
                 NavigationDestination(
-                  icon: const Icon(Icons.savings_outlined),
-                  label: text.goals,
+                  icon: const Icon(Icons.account_balance_outlined),
+                  label: text.capitalTab,
                 ),
                 NavigationDestination(
                   icon: const Icon(Icons.more_horiz),
@@ -413,7 +413,7 @@ class _FinanceNavigation extends StatelessWidget {
       (Icons.home_outlined, text.home),
       (Icons.history, text.history),
       (Icons.add, text.quickAdd),
-      (Icons.savings_outlined, text.savingsTab),
+      (Icons.account_balance_outlined, text.capitalTab),
       (Icons.more_horiz, text.more),
     ];
     return SafeArea(

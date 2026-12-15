@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:snap_mobile/daily_budget.dart';
+import 'package:snap_mobile/finance_page.dart';
 import 'package:snap_mobile/l10n/app_localizations.dart';
 import 'package:snap_mobile/local_finances.dart';
 import 'package:snap_mobile/local_ledger.dart';
@@ -14,6 +16,8 @@ class _QuickEntryLedger extends LocalLedger {
     syncedAt: DateTime(2026, 12, 9),
     accounts: [
       {'id': 'cash', 'name': 'Cash', 'currency': 'EUR'},
+      {'id': 'card', 'name': 'Card', 'currency': 'EUR'},
+      {'id': 'usd', 'name': 'USD', 'currency': 'USD'},
     ],
     operations: [],
   );
@@ -53,6 +57,9 @@ void main() {
     expect(circles, findsNWidgets(2));
     expect(find.text('Income'), findsOneWidget);
     expect(find.text('Expense'), findsOneWidget);
+    expect(find.text('Transfer'), findsNothing);
+    expect(find.text('Currency exchange'), findsNothing);
+    expect(find.text('Add loan or debt'), findsNothing);
     expect(find.byTooltip('Income'), findsNothing);
     expect(find.byTooltip('Expense'), findsNothing);
     final arrow = find.widgetWithIcon(IconButton, Icons.north_east);
@@ -65,6 +72,43 @@ void main() {
     await tester.tap(find.text('Expense'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextFormField, 'Amount'), findsOneWidget);
+  });
+
+  testWidgets('Capital opens transfers and currency exchange', (tester) async {
+    final ledger = _QuickEntryLedger();
+    addTearDown(ledger.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Scaffold(
+          body: LocalFinances(
+            ledger: ledger,
+            section: LocalSection.goals,
+            onHistory: () {},
+            onPreferences: () {},
+            onGoals: () {},
+            hideAmounts: false,
+            onToggleAmounts: () {},
+            dailyBudget: const DailyBudgetSettings(),
+            onDailyBudgetChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final (label, kind) in [
+      ('Transfer', 'transfer'),
+      ('Currency exchange', 'exchange'),
+    ]) {
+      await tester.tap(find.widgetWithText(ListTile, label));
+      await tester.pumpAndSettle();
+      final editor = find.byType(FinanceEditor);
+      expect(tester.widget<FinanceEditor>(editor).initialKind, kind);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
   });
 
   test('modal surfaces share the app palette in both themes', () {
