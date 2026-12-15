@@ -89,7 +89,7 @@ void main() {
       await tester.pumpAndSettle();
       final recentCoffee = find.widgetWithText(ListTile, 'Coffee');
       await tester.scrollUntilVisible(
-        recentCoffee,
+        recentCoffee.hitTestable(),
         150,
         scrollable: find
             .descendant(
@@ -104,8 +104,9 @@ void main() {
           borderRadius: BorderRadius.all(Radius.circular(12)),
         ),
       );
-      await tester.tap(recentCoffee);
-      await waitForText('Coffee');
+      await tester.pumpAndSettle();
+      await tester.tap(recentCoffee.hitTestable());
+      await waitForText('−3.50 EUR');
       expect(find.text('Coffee'), findsOneWidget);
       expect(find.text('−3.50 EUR'), findsOneWidget);
       expect(find.text('Expenses for the day: 3.50 EUR'), findsOneWidget);
@@ -169,8 +170,10 @@ void main() {
         expect(snapshot!.payments.single.amountMinor, 700);
         expect(snapshot.payments.single.includeInBudget, true);
       });
-      tester.state<NavigatorState>(find.byType(Navigator)).pop();
       await tester.pumpAndSettle();
+      await tester.dragFrom(const Offset(10, 350), const Offset(320, 0));
+      await tester.pumpAndSettle();
+      await waitFor(find.text('Home').hitTestable());
       await tester.tap(find.text('Home'));
       await waitFor(find.textContaining('Reserved for payments: 7.00 EUR'));
 

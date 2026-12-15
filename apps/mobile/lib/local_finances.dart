@@ -101,25 +101,9 @@ Future<void> openLocalQuickAdd(
       top: false,
       child: ListView(
         shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  r'$nap',
-                  style: Theme.of(context).textTheme.headlineMedium,
-                ),
-              ),
-              IconButton(
-                tooltip: text.close,
-                icon: const Icon(Icons.close),
-                onPressed: () => Navigator.pop(context),
-              ),
-            ],
-          ),
           if (accounts.isNotEmpty) ...[
-            const SizedBox(height: 16),
             Text(
               text.quickEntryPrompt,
               textAlign: TextAlign.center,

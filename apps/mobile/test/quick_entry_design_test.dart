@@ -57,6 +57,8 @@ void main() {
     expect(circles, findsNWidgets(2));
     expect(find.text('Income'), findsOneWidget);
     expect(find.text('Expense'), findsOneWidget);
+    expect(find.text(r'$nap'), findsNothing);
+    expect(find.byIcon(Icons.close), findsNothing);
     expect(find.text('Transfer'), findsNothing);
     expect(find.text('Currency exchange'), findsNothing);
     expect(find.text('Add loan or debt'), findsNothing);
@@ -69,6 +71,23 @@ void main() {
       tester.getRect(find.text('Expense')).top,
       greaterThan(tester.getRect(arrow).bottom),
     );
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final sheet = tester.getRect(find.byType(BottomSheet));
+    await tester.flingFrom(
+      sheet.topCenter + const Offset(0, 16),
+      const Offset(0, 180),
+      1100,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Expense'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextFormField, 'Amount'), findsOneWidget);

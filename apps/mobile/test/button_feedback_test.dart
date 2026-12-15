@@ -48,14 +48,7 @@ void main() {
       of: quickEntry,
       matching: find.byIcon(Icons.add),
     );
-    final caption = find.descendant(
-      of: quickEntry,
-      matching: find.text('Quick add'),
-    );
-    expect(
-      tester.getRect(caption).top,
-      greaterThan(tester.getRect(plus).bottom),
-    );
+    expect(find.text('Quick add'), findsNothing);
     expect(find.byTooltip('Quick add'), findsNothing);
     final panel = find.ancestor(
       of: quickEntry,
@@ -121,10 +114,32 @@ void main() {
         const Size.square(24),
       );
     }
+    final bank = find.byIcon(Icons.account_balance_outlined);
+    expect(
+      tester.widget<Icon>(bank).size,
+      lessThan(tester.widget<Icon>(find.byIcon(Icons.history)).size!),
+    );
     final plusSize = tester.getSize(plus);
     await tester.tap(find.text('Capital').last);
     await tester.pumpAndSettle();
     expect(scales(), [1, 1, 1.16, 1]);
     expect(tester.getSize(plus), plusSize);
+    await tester.tap(find.text('History').last);
+    await tester.pumpAndSettle();
+    expect(scales(), [1, 1.16, 1, 1]);
+    await tester.dragFrom(const Offset(120, 400), const Offset(160, 0));
+    await tester.pumpAndSettle();
+    expect(scales(), [1, 1.16, 1, 1]);
+    await tester.dragFrom(const Offset(10, 400), const Offset(160, 0));
+    await tester.pumpAndSettle();
+    expect(scales(), [1.16, 1, 1, 1]);
+    for (final (label, activeIcon) in [('Capital', 2), ('More', 3)]) {
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+      expect(scales()[activeIcon], 1.16);
+      await tester.dragFrom(const Offset(10, 400), const Offset(160, 0));
+      await tester.pumpAndSettle();
+      expect(scales(), [1.16, 1, 1, 1]);
+    }
   });
 }

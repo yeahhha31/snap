@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:material_ui/material_ui.dart';
 
 const snapCardGap = 12.0;
@@ -40,6 +41,12 @@ ThemeData snapTheme(Brightness brightness) {
     colorScheme: colors,
     scaffoldBackgroundColor: background,
     useMaterial3: true,
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {
+        for (final platform in TargetPlatform.values)
+          platform: const CupertinoPageTransitionsBuilder(),
+      },
+    ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: card,
       indicatorColor: secondary,

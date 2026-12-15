@@ -63,8 +63,10 @@ class SnapShell extends StatefulWidget {
 }
 
 class _SnapShellState extends State<SnapShell> {
+  static const _historyIndex = 1;
   static const _quickIndex = 2;
   int _destination = 0;
+  double _backSwipeDistance = 0;
   bool _quickOpen = false;
   bool _hideAmounts = false;
   Timer? _companionTimer;
@@ -305,64 +307,102 @@ class _SnapShellState extends State<SnapShell> {
       showCompanionAmounts: widget.showCompanionAmounts,
       onCompanionAmountsChanged: widget.onCompanionAmountsChanged,
     );
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: ledger != null
-            ? switch (_destination) {
-                4 => preferences(),
-                _ => LocalFinances(
-                  ledger: ledger,
-                  membership: widget.membership,
-                  deviceSync: widget.deviceSync,
-                  dailyBudget: widget.dailyBudget,
-                  onDailyBudgetChanged: widget.onDailyBudgetChanged,
-                  section: switch (_destination) {
-                    1 => LocalSection.history,
-                    3 => LocalSection.goals,
-                    _ => LocalSection.home,
-                  },
-                  hideAmounts: _hideAmounts,
-                  onToggleAmounts: () {
-                    setState(() => _hideAmounts = !_hideAmounts);
-                    _queueCompanion();
-                  },
-                  onHistory: () => _selectDestination(1),
-                  onGoals: () => _selectDestination(3),
-                  onPreferences: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute(
-                      builder: (_) => Scaffold(
-                        appBar: AppBar(),
-                        body: preferences(profile: true),
-                      ),
+    final content = SafeArea(
+      bottom: false,
+      child: ledger != null
+          ? switch (_destination) {
+              4 => preferences(),
+              _ => LocalFinances(
+                ledger: ledger,
+                membership: widget.membership,
+                deviceSync: widget.deviceSync,
+                dailyBudget: widget.dailyBudget,
+                onDailyBudgetChanged: widget.onDailyBudgetChanged,
+                section: switch (_destination) {
+                  _historyIndex => LocalSection.history,
+                  3 => LocalSection.goals,
+                  _ => LocalSection.home,
+                },
+                hideAmounts: _hideAmounts,
+                onToggleAmounts: () {
+                  setState(() => _hideAmounts = !_hideAmounts);
+                  _queueCompanion();
+                },
+                onHistory: () => _selectDestination(_historyIndex),
+                onGoals: () => _selectDestination(3),
+                onPreferences: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => Scaffold(
+                      appBar: AppBar(),
+                      body: preferences(profile: true),
                     ),
                   ),
                 ),
-              }
-            : IndexedStack(
-                index: _destination,
-                children: [
-                  _Overview(
-                    heading: text.homeTitle,
-                    description: text.homeDescription,
-                    action: widget.auth == null ? null : _openFinance,
-                    icon: Icons.account_balance_wallet_outlined,
-                  ),
-                  _Overview(
-                    heading: text.historyTitle,
-                    description: text.historyDescription,
-                    action: widget.auth == null ? null : _openFinance,
-                    icon: Icons.receipt_long_outlined,
-                  ),
-                  const SizedBox.shrink(),
-                  _Overview(
-                    heading: text.capitalTab,
-                    description: text.goalsDescription,
-                    icon: Icons.account_balance_outlined,
-                  ),
-                  preferences(),
-                ],
               ),
+            }
+          : IndexedStack(
+              index: _destination,
+              children: [
+                _Overview(
+                  heading: text.homeTitle,
+                  description: text.homeDescription,
+                  action: widget.auth == null ? null : _openFinance,
+                  icon: Icons.account_balance_wallet_outlined,
+                ),
+                _Overview(
+                  heading: text.historyTitle,
+                  description: text.historyDescription,
+                  action: widget.auth == null ? null : _openFinance,
+                  icon: Icons.receipt_long_outlined,
+                ),
+                const SizedBox.shrink(),
+                _Overview(
+                  heading: text.capitalTab,
+                  description: text.goalsDescription,
+                  icon: Icons.account_balance_outlined,
+                ),
+                preferences(),
+              ],
+            ),
+    );
+    final backDirection = Directionality.of(context) == TextDirection.ltr
+        ? 1
+        : -1;
+    final atHome = _destination == 0;
+    return Scaffold(
+      body: PopScope(
+        canPop: atHome,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && !atHome) unawaited(_selectDestination(0));
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            content,
+            if (!atHome)
+              PositionedDirectional(
+                start: 0,
+                top: 0,
+                bottom: 0,
+                width: 20,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onHorizontalDragStart: (_) => _backSwipeDistance = 0,
+                  onHorizontalDragUpdate: (details) {
+                    _backSwipeDistance += details.delta.dx * backDirection;
+                  },
+                  onHorizontalDragEnd: (details) {
+                    final velocity =
+                        (details.primaryVelocity ?? 0) * backDirection;
+                    if (_backSwipeDistance >= 56 ||
+                        (_backSwipeDistance >= 18 && velocity > 450)) {
+                      unawaited(_selectDestination(0));
+                    }
+                  },
+                ),
+              ),
+          ],
+        ),
       ),
       bottomNavigationBar: ledger == null
           ? NavigationBar(
@@ -376,7 +416,7 @@ class _SnapShellState extends State<SnapShell> {
                 NavigationDestination(
                   icon: _BottomNavIcon(
                     icon: Icons.receipt_long_outlined,
-                    selected: _destination == 1,
+                    selected: _destination == _historyIndex,
                   ),
                   label: text.history,
                 ),
@@ -447,9 +487,9 @@ class _FinanceNavigation extends StatelessWidget {
                   children: [
                     for (final (index, item) in items.indexed)
                       Expanded(
-                        flex: index == 2 ? 5 : 4,
                         child: index == 2
                             ? Semantics(
+                                label: text.quickAdd,
                                 button: true,
                                 child: InkWell(
                                   key: const ValueKey('quick-entry'),
@@ -457,41 +497,24 @@ class _FinanceNavigation extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(20),
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 2,
                                       vertical: 6,
                                     ),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            color: theme.colorScheme.primary,
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: SizedBox.square(
-                                            dimension: 42,
-                                            child: Icon(
-                                              item.$1,
-                                              size: 23,
-                                              color:
-                                                  theme.colorScheme.onPrimary,
-                                            ),
+                                    child: Center(
+                                      heightFactor: 1,
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          color: theme.colorScheme.primary,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: SizedBox.square(
+                                          dimension: 42,
+                                          child: Icon(
+                                            item.$1,
+                                            size: 23,
+                                            color: theme.colorScheme.onPrimary,
                                           ),
                                         ),
-                                        const SizedBox(height: 3),
-                                        Text(
-                                          item.$2,
-                                          textAlign: TextAlign.center,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: theme.textTheme.labelSmall
-                                              ?.copyWith(
-                                                color: theme
-                                                    .colorScheme
-                                                    .onSurfaceVariant,
-                                              ),
-                                        ),
-                                      ],
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -567,7 +590,12 @@ class _BottomNavIcon extends StatelessWidget {
         curve: Curves.easeOutCubic,
         child: icon == null
             ? CustomPaint(painter: _HomeIconPainter(color))
-            : Icon(icon, size: 24, color: color),
+            : Icon(
+                icon,
+                // The bank glyph nearly fills its box, unlike the other tabs.
+                size: icon == Icons.account_balance_outlined ? 21 : 24,
+                color: color,
+              ),
       ),
     );
   }
