@@ -547,6 +547,9 @@
   "goalKeepSaving": "Keep saving",
   "goalRecordPurchase": "Record a purchase",
   "goalArchive": "Archive goal",
+  "goalRestore": "Restore goal",
+  "goalArchiveConfirm": "This goal will leave active savings and its balance will be excluded from the total. Transaction history is kept. You can restore the goal later.",
+  "goalFundingNeedsAccount": "Add another account to fund this goal.",
   "goalMilestone": "You reached {percent}% of a savings goal.",
   "@goalMilestone": {
     "placeholders": {

@@ -10,6 +10,18 @@ import 'package:snap_mobile/theme.dart';
 
 class _QuickEntryLedger extends LocalLedger {
   _QuickEntryLedger() : super(() async => throw UnsupportedError('Test only'));
+  bool laptopArchived = false;
+  JournalEntry? recorded;
+
+  @override
+  Future<void> record(JournalEntry entry) async => recorded = entry;
+
+  @override
+  Future<void> updateAccount(String id, JournalEntry settings) async {
+    if (id != 'card') throw ArgumentError.value(id);
+    laptopArchived = settings['archived'] as bool;
+    notifyListeners();
+  }
 
   @override
   Future<LedgerSnapshot?> read() async => LedgerSnapshot(
@@ -22,6 +34,7 @@ class _QuickEntryLedger extends LocalLedger {
         'currency': 'EUR',
         'balance_minor': 10000,
         'goal_target_minor': 30000,
+        'archived': laptopArchived,
       },
       {'id': 'usd', 'name': 'USD', 'currency': 'USD'},
     ],
@@ -171,6 +184,68 @@ void main() {
     expect(find.text('Laptop'), findsOneWidget);
     expect(find.text('100.00 EUR'), findsOneWidget);
     expect(find.text('200.00 EUR'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    final archive = find.widgetWithText(TextButton, 'Archive goal');
+    await tester.ensureVisible(archive);
+    await tester.tap(archive);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Archive goal'));
+    await tester.pumpAndSettle();
+    expect(ledger.laptopArchived, isTrue);
+    expect(find.text('Laptop'), findsNothing);
+    await tester.tap(find.widgetWithText(TextButton, 'Archived'));
+    await tester.pumpAndSettle();
+    final restore = find.widgetWithText(OutlinedButton, 'Restore goal');
+    await tester.ensureVisible(restore);
+    await tester.tap(restore);
+    await tester.pumpAndSettle();
+    expect(ledger.laptopArchived, isFalse);
+    expect(find.text('Laptop'), findsOneWidget);
+  });
+
+  testWidgets('a fixed goal accepts an explicitly priced currency exchange', (
+    tester,
+  ) async {
+    final ledger = _QuickEntryLedger();
+    addTearDown(ledger.dispose);
+    final bank = {'id': 'bank', 'name': 'Bank', 'currency': 'EUR'};
+    final goal = {
+      'id': 'goal',
+      'name': 'Laptop',
+      'currency': 'BYN',
+      'balance_minor': 10000,
+      'goal_target_minor': 30000,
+    };
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: FinanceEditor(
+          createAccount: ledger.createAccount,
+          updateAccount: ledger.updateAccount,
+          record: ledger.record,
+          accounts: [bank, goal],
+          account: false,
+          initialKind: 'exchange',
+          initialDestination: 'goal',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Bank · EUR'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Amount'), '10');
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Amount received'),
+      '35',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(ledger.recorded, containsPair('account_id', 'bank'));
+    expect(ledger.recorded, containsPair('destination_id', 'goal'));
+    expect(ledger.recorded, containsPair('amount_minor', 1000));
+    expect(ledger.recorded, containsPair('destination_amount_minor', 3500));
   });
 
   test('modal surfaces share the app palette in both themes', () {

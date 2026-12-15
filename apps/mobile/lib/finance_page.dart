@@ -570,7 +570,8 @@ class _FinanceEditorState extends State<FinanceEditor> {
           .where(
             (row) =>
                 row['id'] != destination &&
-                row['currency'] == _code(destination),
+                (row['currency'] == _code(destination)) ==
+                    (_kind == 'transfer'),
           )
           .toList();
     }
