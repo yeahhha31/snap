@@ -217,7 +217,12 @@ class _SnapShellState extends State<SnapShell> {
       }
       _quickOpen = true;
       try {
-        await openLocalQuickAdd(context, ledger, initialKind: kind);
+        await openLocalQuickAdd(
+          context,
+          ledger,
+          initialKind: kind,
+          hideAmounts: _hideAmounts,
+        );
       } finally {
         _quickOpen = false;
       }
@@ -237,7 +242,7 @@ class _SnapShellState extends State<SnapShell> {
       if (_quickOpen) return;
       _quickOpen = true;
       try {
-        await openLocalQuickAdd(context, ledger);
+        await openLocalQuickAdd(context, ledger, hideAmounts: _hideAmounts);
       } finally {
         _quickOpen = false;
       }
@@ -468,7 +473,7 @@ class _FinanceNavigation extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, selected == 0 ? 0 : 8),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(34),
           child: BackdropFilter(

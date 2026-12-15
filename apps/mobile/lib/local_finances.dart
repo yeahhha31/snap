@@ -69,6 +69,7 @@ Future<void> openLocalQuickAdd(
   BuildContext context,
   LocalLedger ledger, {
   String? initialKind,
+  bool hideAmounts = false,
 }) async {
   final text = AppLocalizations.of(context)!;
   final LedgerSnapshot? data;
@@ -95,21 +96,26 @@ Future<void> openLocalQuickAdd(
     );
     return;
   }
+  final goals = accounts.where((row) => row['goal_target_minor'] is int);
   final choice = await showModalBottomSheet<String>(
     context: context,
     useSafeArea: true,
+    isScrollControlled: true,
+    constraints: BoxConstraints(
+      maxHeight: MediaQuery.sizeOf(context).height * .82,
+    ),
     builder: (context) => SafeArea(
       top: false,
       child: ListView(
         shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
         children: [
+          Text(
+            text.quickAdd,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           if (accounts.isNotEmpty) ...[
-            Text(
-              text.quickEntryPrompt,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
             const SizedBox(height: 18),
             Wrap(
               alignment: WrapAlignment.center,
@@ -135,16 +141,26 @@ Future<void> openLocalQuickAdd(
               title: Text(text.financeAddAccount),
               onTap: () => Navigator.pop(context, 'account'),
             ),
+          for (final goal in goals)
+            GoalBalanceSummary(goal: goal, hideAmounts: hideAmounts),
+          ListTile(
+            leading: const Icon(Icons.add),
+            title: Text(text.addGoal),
+            onTap: () => Navigator.pop(context, 'goal'),
+          ),
         ],
       ),
     ),
   );
   if (choice == null || !context.mounted) return;
+  final addGoal = choice == 'goal';
+  final addAccount = addGoal || choice == 'account';
   await openLocalFinanceEditor(
     context,
     ledger,
-    account: choice == 'account',
-    kind: choice == 'account' ? 'expense' : choice,
+    account: addAccount,
+    goal: addGoal,
+    kind: addAccount ? 'expense' : choice,
     quickEntry: true,
     accounts: accounts,
   );
@@ -858,10 +874,11 @@ class _LocalFinancesState extends State<LocalFinances> {
       description: needsAccount
           ? text.firstAccountDescription
           : text.firstTransactionDescription,
-      actionLabel: needsAccount ? text.financeAddAccount : text.quickAdd,
+      actionLabel: needsAccount ? text.financeAddAccount : text.operationEntry,
       onAction: needsAccount
           ? () => _account()
-          : () => openLocalQuickAdd(context, widget.ledger),
+          : () =>
+                openLocalQuickAdd(context, widget.ledger, hideAmounts: _hidden),
     );
   }
 
@@ -1355,6 +1372,7 @@ class _LocalFinancesState extends State<LocalFinances> {
                       accounts: _active(accounts),
                       kind: 'transfer',
                       destination: goal['id'] as String,
+                      hideGoalAmounts: _hidden,
                     ),
                     child: Text(text.fundGoal),
                   ),

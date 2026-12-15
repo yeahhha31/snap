@@ -16,7 +16,13 @@ class _QuickEntryLedger extends LocalLedger {
     syncedAt: DateTime(2026, 12, 9),
     accounts: [
       {'id': 'cash', 'name': 'Cash', 'currency': 'EUR'},
-      {'id': 'card', 'name': 'Card', 'currency': 'EUR'},
+      {
+        'id': 'card',
+        'name': 'Laptop',
+        'currency': 'EUR',
+        'balance_minor': 10000,
+        'goal_target_minor': 30000,
+      },
       {'id': 'usd', 'name': 'USD', 'currency': 'USD'},
     ],
     operations: [],
@@ -55,6 +61,12 @@ void main() {
           widget.clipBehavior == Clip.antiAlias,
     );
     expect(circles, findsNWidgets(2));
+    expect(find.text('Quick add'), findsOneWidget);
+    expect(find.text('Laptop'), findsOneWidget);
+    expect(find.text('Saved'), findsOneWidget);
+    expect(find.text('100.00 EUR'), findsOneWidget);
+    expect(find.text('Left to save'), findsOneWidget);
+    expect(find.text('200.00 EUR'), findsOneWidget);
     expect(find.text('Income'), findsOneWidget);
     expect(find.text('Expense'), findsOneWidget);
     expect(find.text(r'$nap'), findsNothing);
@@ -92,13 +104,28 @@ void main() {
       await tester.tap(find.text(kind));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(TextFormField, 'Amount'), findsOneWidget);
-      expect(find.widgetWithText(TextFormField, 'Note'), findsOneWidget);
+      final note = find.widgetWithText(TextFormField, 'Note');
+      expect(note, findsOneWidget);
+      expect(find.text('Entry'), findsOneWidget);
+      expect(find.text('Quick add'), findsNothing);
+      final save = find.widgetWithText(FilledButton, 'Save');
+      expect(tester.getRect(note).bottom, lessThan(tester.getRect(save).top));
       expect(find.text('Category'), findsNothing);
       expect(find.text('Title'), findsNothing);
       expect(find.text('Tags (comma-separated)'), findsNothing);
       await tester.pageBack();
       await tester.pumpAndSettle();
     }
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final addGoal = find.widgetWithText(ListTile, 'Add goal');
+    await tester.ensureVisible(addGoal);
+    await tester.tap(addGoal);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<FinanceEditor>(find.byType(FinanceEditor)).goal,
+      isTrue,
+    );
   });
 
   testWidgets('Capital opens transfers and currency exchange', (tester) async {
@@ -136,6 +163,14 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
     }
+    final fund = find.text('Fund goal');
+    await tester.ensureVisible(fund);
+    await tester.tap(fund);
+    await tester.pumpAndSettle();
+    expect(find.text('Entry'), findsOneWidget);
+    expect(find.text('Laptop'), findsOneWidget);
+    expect(find.text('100.00 EUR'), findsOneWidget);
+    expect(find.text('200.00 EUR'), findsOneWidget);
   });
 
   test('modal surfaces share the app palette in both themes', () {

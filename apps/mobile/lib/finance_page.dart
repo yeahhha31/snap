@@ -69,6 +69,69 @@ Map<String, String> operationKinds(AppLocalizations text) => {
   'exchange': text.financeExchange,
 };
 
+class GoalBalanceSummary extends StatelessWidget {
+  const GoalBalanceSummary({
+    super.key,
+    required this.goal,
+    required this.hideAmounts,
+  });
+
+  final JournalEntry goal;
+  final bool hideAmounts;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final currency = goal['currency'] as String;
+    final balance = BigInt.from(goal['balance_minor'] as int);
+    final remainder = BigInt.from(goal['goal_target_minor'] as int) - balance;
+    String money(BigInt amount) => hideAmounts
+        ? '•••• $currency'
+        : formatExactMoney(amount, currency, locale);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(goal['name'] as String, style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 24,
+              runSpacing: 8,
+              children: [
+                for (final (label, amount) in [
+                  (text.goalSaved, balance),
+                  (
+                    text.goalRemaining,
+                    remainder.isNegative ? BigInt.zero : remainder,
+                  ),
+                ])
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      Text(money(amount), style: theme.textTheme.titleSmall),
+                    ],
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class FinancePage extends StatefulWidget {
   const FinancePage({super.key, required this.client, this.quickEntry = false});
 
@@ -321,7 +384,7 @@ class _FinancePageState extends State<FinancePage> {
               if (_accounts.any((row) => row['archived'] != true))
                 FilledButton(
                   onPressed: _busy ? null : _editor,
-                  child: Text(text.quickAdd),
+                  child: Text(text.operationEntry),
                 ),
               const SizedBox(height: 24),
               Text(
@@ -385,6 +448,7 @@ class FinanceEditor extends StatefulWidget {
     this.allowNote = false,
     this.allowCategory = false,
     this.quickEntry = false,
+    this.hideGoalAmounts = false,
     this.operationDraft,
     this.editOperation = false,
     required this.record,
@@ -398,6 +462,7 @@ class FinanceEditor extends StatefulWidget {
   final bool allowNote;
   final bool allowCategory;
   final bool quickEntry;
+  final bool hideGoalAmounts;
   final JournalEntry? operationDraft;
   final bool editOperation;
   final List<JournalEntry> accounts;
@@ -697,7 +762,14 @@ class _FinanceEditorState extends State<FinanceEditor> {
         ? text.financeEdit
         : widget.account
         ? text.financeAddAccount
-        : text.quickAdd;
+        : text.operationEntry;
+    final fundingGoal = widget.accounts
+        .where(
+          (row) =>
+              row['id'] == widget.initialDestination &&
+              row['goal_target_minor'] is int,
+        )
+        .firstOrNull;
     final types = {
       'custom': text.financeCustom,
       'cash': text.setupCash,
@@ -887,6 +959,13 @@ class _FinanceEditorState extends State<FinanceEditor> {
                         : (value) => setState(() => _archive = value),
                   ),
               ] else ...[
+                if (fundingGoal != null) ...[
+                  GoalBalanceSummary(
+                    goal: fundingGoal,
+                    hideAmounts: widget.hideGoalAmounts,
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 if (widget.initialDestination == null)
                   DropdownButtonFormField<String>(
                     initialValue: _kind,

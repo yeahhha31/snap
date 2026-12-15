@@ -55,6 +55,7 @@ void main() {
       matching: find.byType(ClipRRect),
     );
     final bounds = tester.getRect(panel);
+    expect(bounds.bottom, 930);
 
     Future<(int, int)> sample(Offset outer, Offset inner) async {
       final image = frame.toImageSync();
@@ -123,6 +124,7 @@ void main() {
     await tester.tap(find.text('Capital').last);
     await tester.pumpAndSettle();
     expect(scales(), [1, 1, 1.16, 1]);
+    expect(tester.getRect(panel).bottom, 922);
     expect(tester.getSize(plus), plusSize);
     await tester.tap(find.text('History').last);
     await tester.pumpAndSettle();
