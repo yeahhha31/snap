@@ -96,6 +96,8 @@
   "financeDestination": "Рахунок зарахування",
   "financeAmount": "Сума",
   "financeReceived": "Отримана сума",
+  "goalFundingDebit": "З рахунку",
+  "goalFundingCredit": "На ціль",
   "financeSaveFailed": "Не вдалося зберегти. Перевір дані й спробуй знову.",
   "financeSave": "Зберегти",
   "financeEdit": "Редагувати рахунок",

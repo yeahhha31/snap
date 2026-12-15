@@ -96,6 +96,8 @@
   "financeDestination": "Счёт зачисления",
   "financeAmount": "Сумма",
   "financeReceived": "Полученная сумма",
+  "goalFundingDebit": "Со счёта",
+  "goalFundingCredit": "В цель",
   "financeSaveFailed": "Не удалось сохранить. Проверь данные и попробуй снова.",
   "financeSave": "Сохранить",
   "financeEdit": "Редактировать счёт",

@@ -96,6 +96,8 @@
   "financeDestination": "Destination account",
   "financeAmount": "Amount",
   "financeReceived": "Amount received",
+  "goalFundingDebit": "From account",
+  "goalFundingCredit": "To goal",
   "financeSaveFailed": "Couldn’t save. Check the details and try again.",
   "financeSave": "Save",
   "financeEdit": "Edit account",

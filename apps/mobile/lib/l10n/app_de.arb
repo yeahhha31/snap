@@ -96,6 +96,8 @@
   "financeDestination": "Zielkonto",
   "financeAmount": "Betrag",
   "financeReceived": "Erhaltener Betrag",
+  "goalFundingDebit": "Vom Konto",
+  "goalFundingCredit": "Zum Sparziel",
   "financeSaveFailed": "Speichern fehlgeschlagen. Prüfe deine Angaben und versuche es erneut.",
   "financeSave": "Speichern",
   "financeEdit": "Konto bearbeiten",

@@ -180,7 +180,12 @@ void main() {
     await tester.ensureVisible(fund);
     await tester.tap(fund);
     await tester.pumpAndSettle();
-    expect(find.text('Entry'), findsOneWidget);
+    expect(find.text('Fund goal'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'To goal · EUR'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Note'), findsOneWidget);
+    expect(find.text('Title'), findsNothing);
+    expect(find.text('Tags (comma-separated)'), findsNothing);
+    expect(find.text('Amount received'), findsNothing);
     expect(find.text('Laptop'), findsOneWidget);
     expect(find.text('100.00 EUR'), findsOneWidget);
     expect(find.text('200.00 EUR'), findsOneWidget);
@@ -235,9 +240,12 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Bank · EUR'), findsOneWidget);
-    await tester.enterText(find.widgetWithText(TextFormField, 'Amount'), '10');
     await tester.enterText(
-      find.widgetWithText(TextFormField, 'Amount received'),
+      find.widgetWithText(TextFormField, 'From account · EUR'),
+      '10',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'To goal · BYN'),
       '35',
     );
     await tester.tap(find.widgetWithText(FilledButton, 'Save'));

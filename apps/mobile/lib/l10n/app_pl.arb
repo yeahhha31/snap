@@ -96,6 +96,8 @@
   "financeDestination": "Konto docelowe",
   "financeAmount": "Kwota",
   "financeReceived": "Otrzymana kwota",
+  "goalFundingDebit": "Z konta",
+  "goalFundingCredit": "Na cel",
   "financeSaveFailed": "Nie udało się zapisać. Sprawdź dane i spróbuj ponownie.",
   "financeSave": "Zapisz",
   "financeEdit": "Edytuj konto",

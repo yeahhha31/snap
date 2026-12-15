@@ -96,6 +96,8 @@
   "financeDestination": "Рахунак залічэння",
   "financeAmount": "Сума",
   "financeReceived": "Атрыманая сума",
+  "goalFundingDebit": "З рахунку",
+  "goalFundingCredit": "У мэту",
   "financeSaveFailed": "Не ўдалося захаваць. Правер даныя і паспрабуй зноў.",
   "financeSave": "Захаваць",
   "financeEdit": "Рэдагаваць рахунак",

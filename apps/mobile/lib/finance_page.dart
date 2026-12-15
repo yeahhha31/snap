@@ -591,7 +591,16 @@ class _FinanceEditorState extends State<FinanceEditor> {
       widget.operationDraft?['destination_id'] as String? ??
       widget.initialDestination;
 
-  bool get _showTitleAndTags => widget.allowNote && !widget.quickEntry;
+  JournalEntry? get _fundingGoal => widget.accounts
+      .where(
+        (row) =>
+            row['id'] == widget.initialDestination &&
+            row['goal_target_minor'] is int,
+      )
+      .firstOrNull;
+
+  bool get _showTitleAndTags =>
+      widget.allowNote && !widget.quickEntry && _fundingGoal == null;
 
   bool get _transfer => _kind == 'transfer' || _kind == 'exchange';
   String _code(String? identifier) =>
@@ -755,6 +764,7 @@ class _FinanceEditorState extends State<FinanceEditor> {
   @override
   Widget build(BuildContext context) {
     final text = AppLocalizations.of(context)!;
+    final fundingGoal = _fundingGoal;
     final title = widget.operationDraft != null
         ? (widget.editOperation ? text.historyEdit : text.historyRepeat)
         : widget.goal
@@ -763,14 +773,9 @@ class _FinanceEditorState extends State<FinanceEditor> {
         ? text.financeEdit
         : widget.account
         ? text.financeAddAccount
+        : fundingGoal != null
+        ? text.fundGoal
         : text.operationEntry;
-    final fundingGoal = widget.accounts
-        .where(
-          (row) =>
-              row['id'] == widget.initialDestination &&
-              row['goal_target_minor'] is int,
-        )
-        .firstOrNull;
     final types = {
       'custom': text.financeCustom,
       'cash': text.setupCash,
@@ -1025,13 +1030,19 @@ class _FinanceEditorState extends State<FinanceEditor> {
                   ),
                 _money(
                   _amount,
-                  text.financeAmount,
+                  fundingGoal == null
+                      ? text.financeAmount
+                      : _kind == 'exchange'
+                      ? '${text.goalFundingDebit} · ${_code(_source)}'
+                      : '${text.goalFundingCredit} · ${_code(_destination)}',
                   (value) => requireAmount(value, _code(_source)),
                 ),
                 if (_kind == 'exchange')
                   _money(
                     _received,
-                    text.financeReceived,
+                    fundingGoal == null
+                        ? text.financeReceived
+                        : '${text.goalFundingCredit} · ${_code(_destination)}',
                     (value) => requireAmount(value, _code(_destination)),
                   ),
                 if (widget.allowCategory && categoriesFor(_kind).isNotEmpty)
